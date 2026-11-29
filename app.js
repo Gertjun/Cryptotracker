@@ -84,12 +84,12 @@ function inUnit(fn){const o=UNIT_ON;UNIT_ON=true;try{return fn()}finally{UNIT_ON
 function inEUR(fn){const o=UNIT_ON;UNIT_ON=false;try{return fn()}finally{UNIT_ON=o}}
 // Gebruik uitsluitend een beschikbare koers rond het gevraagde tijdstip.
 function btcAt(ts){const now=Date.now(),q=ts<=now&&now-ts<15*6e4?quoteQuality({price:fx.btcEur,ts:fx.ts},now):chartValuation('bitcoin',ts,now),p=q.status==='observed'?q.price:null;return Number.isFinite(p)&&p>0?p:null}
-function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>t.type!=='transfer'&&t.type!=='receive'&&btcAt(txTime(t))==null)}
+function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>t.type!=='transfer'&&t.type!=='receive'&&!Number.isFinite(K(txTime(t),t)))}
 function btcHistoryNotice(){return btcHistoryMissing()?'<p class="hint">Historische Bitcoin-koersen ontbreken; bedragen en resultaten die daarvan afhangen zijn onbekend.</p>':''}
 // 7/30-dagenverandering; in bitcoin-weergave ten opzichte van bitcoin over dezelfde periode
 function chP(ch,days){if(ch==null||unitNow()!=='BTC')return ch??null;const b0=btcAt(Date.now()-days*864e5);return b0>0&&fx.btcEur?((1+ch/100)/(fx.btcEur/b0)-1)*100:null}
-function K(ts){if(unitNow()!=='BTC')return 1;const b=btcAt(ts);return b>0?fx.btcEur/b:NaN}
-const atT=(v,t)=>v==null||v===0?v:v*K(typeof t==='number'?t:txTime(t));
+function K(ts,trade){if(unitNow()!=='BTC')return 1;const b=trade?.coinId==='bitcoin'&&['buy','sell'].includes(trade.type)&&Number.isFinite(trade.price)&&trade.price>0?trade.price:btcAt(ts);return b>0?fx.btcEur/b:NaN}
+const atT=(v,t)=>v==null||v===0?v:v*K(typeof t==='number'?t:txTime(t),typeof t==='number'?null:t);
 const chU=ch=>ch==null||unitNow()!=='BTC'?ch:fx.btcCh24==null?null:((1+ch/100)/(1+fx.btcCh24/100)-1)*100;   // 24-uursverandering t.o.v. bitcoin
 function money(v,d){if(v==null||!isFinite(v))return '–';const u=unitNow();
   if(u==='BTC'){v=v/fx.btcEur;if(Math.abs(v)<1e-13)v=0;const a=Math.abs(v),dd=d!=null&&d<=2?8:a>=1?4:Math.min(12,Math.max(4,decFor(v)));
@@ -266,7 +266,7 @@ function computeCoin(coinId){
   const lots=[],sellInfo={};let realized=0,totalBought=0;
   for(const t of txs){
     const fee=t.fee||0;
-    if(isIn(t)){const pr=t.price||0,k=K(txTime(t)),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
+    if(isIn(t)){const pr=t.price||0,k=K(txTime(t),t),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
     else if(t.type==='transfer'){   // overboeking: alleen de netwerkkosten (in munten) verdwijnen uit je bezit
       let left=t.feeQty||0,cost=0;
       for(const l of lots){if(left<=1e-12)break;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
@@ -276,7 +276,7 @@ function computeCoin(coinId){
       let left=t.qty,cost=0;
       for(const l of lots){if(left<=1e-12)break;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
       const matched=t.qty-left;
-      const proceeds=(matched*t.price-fee*(t.qty?matched/t.qty:1))*K(txTime(t));
+      const proceeds=(matched*t.price-fee*(t.qty?matched/t.qty:1))*K(txTime(t),t);
       const pl=proceeds-cost;realized+=pl;
       sellInfo[t.id]={pl,cost,pct:cost>0?(proceeds/cost-1)*100:null,oversold:left>1e-12};
     }
@@ -1900,9 +1900,9 @@ function coinStates(id){
   const lots=[],st=[];let q=0,real=0;
   for(const t of txs){
     const fee=t.fee||0;
-    if(isIn(t)){lots.push({rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t))});q+=t.qty}
+    if(isIn(t)){lots.push({rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
     else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}real-=c;q-=(t.feeQty||0)-left}
-    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t))-c;q-=m}
+    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
     st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+(l.rem>0?l.rem*l.unit:0),0),real]);
   }
   return st;
