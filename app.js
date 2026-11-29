@@ -259,7 +259,7 @@ function quoteNotice(q){
   return 'Laatst bekende koers'+(q.ts?' ('+fmtDate(new Date(q.ts).toISOString())+')':' (tijdstip onbekend)');
 }
 function computeCoin(coinId){
-  const txs=TX().filter(t=>t.coinId===coinId).sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0));
+  const txs=TX().filter(t=>t.coinId===coinId).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
   const last=txs[txs.length-1]||{};
   const w=live(data.watch).find(x=>x.id===coinId)||live(data.alerts).find(x=>x.coinId===coinId)||{};
   const meta={coinId,name:last.name||w.name,symbol:last.symbol||w.symbol,image:last.image||w.image};
@@ -269,12 +269,12 @@ function computeCoin(coinId){
     if(isIn(t)){const pr=t.price||0,k=K(txTime(t),t),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
     else if(t.type==='transfer'){   // overboeking: alleen de netwerkkosten (in munten) verdwijnen uit je bezit
       let left=t.feeQty||0,cost=0;
-      for(const l of lots){if(left<=1e-12)break;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
+      for(const l of lots){if(left<=1e-12)break;if(pfOf(l.tx)!==pfOf(t)||l.remaining<=0)continue;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
       realized-=cost;sellInfo[t.id]={pl:cost?-cost:null,cost,pct:null,transfer:true};
     }
     else{
       let left=t.qty,cost=0;
-      for(const l of lots){if(left<=1e-12)break;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
+      for(const l of lots){if(left<=1e-12)break;if(pfOf(l.tx)!==pfOf(t)||l.remaining<=0)continue;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
       const matched=t.qty-left;
       const proceeds=(matched*t.price-fee*(t.qty?matched/t.qty:1))*K(txTime(t),t);
       const pl=proceeds-cost;realized+=pl;
@@ -1896,13 +1896,13 @@ function sorter(){
 // Per tijdstip: wat je toen in bezit had × de koers van dat moment, plus je geïnvesteerde bedrag (FIFO).
 const txTime=t=>new Date(t.date).getTime();
 function coinStates(id){
-  const txs=TX().filter(t=>t.coinId===id).sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0));
+  const txs=TX().filter(t=>t.coinId===id).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
   const lots=[],st=[];let q=0,real=0;
   for(const t of txs){
     const fee=t.fee||0;
-    if(isIn(t)){lots.push({rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
-    else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}real-=c;q-=(t.feeQty||0)-left}
-    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
+    if(isIn(t)){lots.push({pf:pfOf(t),rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
+    else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}real-=c;q-=(t.feeQty||0)-left}
+    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
     st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+(l.rem>0?l.rem*l.unit:0),0),real]);
   }
   return st;
