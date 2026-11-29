@@ -501,13 +501,21 @@ function saveCharts(){clearTimeout(chartSaveT);chartSaveT=setTimeout(()=>{
 const DAY=864e5;
 let histT=null;
 function histDirty(){clearTimeout(histT);histT=setTimeout(()=>{if(!locked)saveData()},3000)}
+// Eerder dagpunt wint; bij gelijke tijdstippen wint de laagste koers als vaste tie-break.
+// De tie-break is geen oordeel over de werkelijke marktkoers.
+function preferHistoryPoint(candidate,current){
+  const valid=p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&Number.isFinite(p[1])&&p[1]>0;
+  if(!valid(candidate))return valid(current)?current:null;
+  if(!valid(current))return candidate;
+  return candidate[0]<current[0]||(candidate[0]===current[0]&&candidate[1]<current[1])?candidate:current;
+}
 function addHist(id,pts){
   if(!pts?.length)return;
   const h=((data.hist||(data.hist={}))[id])||(data.hist[id]={});let ch=false;
   for(const [t,v] of pts){
-    if(!(v>0))continue;
-    const d=Math.floor(t/DAY),e=h[d];
-    if(!e||t-d*DAY<e[0]-d*DAY){h[d]=[Math.round(t/6e4)*6e4,+(+v).toPrecision(7)];ch=true}
+    if(!Number.isFinite(t)||t<0||!Number.isFinite(v)||v<=0)continue;
+    const d=Math.floor(t/DAY),e=h[d],p=[Math.round(t/6e4)*6e4,+(+v).toPrecision(7)];
+    if(preferHistoryPoint(p,e)===p){h[d]=p;ch=true}
   }
   if(ch){invalidateEstPts();histDirty()}
 }
@@ -2782,7 +2790,7 @@ function merge(a,b){
   const cfg=mergeConfig(a.cfg||{mod:0},b.cfg||{mod:0});
   const hist={};   // koersarchief: alle dagen van beide kanten samenvoegen
   for(const src of [a.hist,b.hist])if(src)for(const id in src){const h=hist[id]||(hist[id]={});
-    for(const d in src[id]){const e=src[id][d],x=h[d];if(!x||e[0]-d*DAY<x[0]-d*DAY)h[d]=e}}
+    for(const d in src[id]){const p=preferHistoryPoint(src[id][d],h[d]);if(p)h[d]=p}}
   return{...a,...b,v:Math.max(a.v||0,b.v||0),txs:[...m.values()],deleted,updated:Math.max(a.updated||0,b.updated||0),...(cfg.mod?{cfg}:{}),hist,watch:mergeList(a.watch,b.watch),alerts:mergeList(a.alerts,b.alerts),goals:mergeList(a.goals,b.goals),plans:mergeList(a.plans,b.plans),portfolios:mergeList(a.portfolios,b.portfolios),allocs:mergeList(a.allocs,b.allocs)};
 }
 const sig=d=>JSON.stringify([[...d.txs].sort((x,y)=>x.id<y.id?-1:1).map(t=>[t.id,t.mod]),[...(d.deleted||[])].sort(),d.cfg?.mod||0,[...(d.watch||[]),...(d.alerts||[]),...(d.goals||[]),...(d.plans||[]),...(d.portfolios||[]),...(d.allocs||[])].map(x=>x.id+':'+x.mod).sort().join(),Object.keys(d.hist||{}).sort().map(id=>[id,Object.keys(d.hist[id]||{}).sort().map(day=>[day,d.hist[id][day]])])] );
