@@ -1,0 +1,25 @@
+# Mobile-first ontwerpstandaard
+
+Status: overeengekomen ontwerprichting, 29 november 2026. Visuele praktijkacceptatie nog open.
+Basis: main b4266226f68777a96eeb3c4dd4384ecdc5a96813, app 4.4.0, Core 1.4.0.
+
+## Uitgangspunten
+- Professionele, rustige financiële interface; mobile-first, details op aanvraag.
+- Behoud de vier hoofdbestemmingen en gedeelde Core-navigatie; wijzig geen vastgepinde Core-bestanden.
+- Rustig standaard op telefoon, uitgebreid op desktop; keuze per apparaat, tablet configureerbaar. Bestaande voorkeuren en functionaliteit behouden.
+- Overzicht: waarde, expliciet benoemd resultaat en grafiek eerst, daarna bezittingen; cash, doelen, verdeling, sentiment en volglijst secundair en configureerbaar.
+- Bezittingen: naam, aantal, waarde en gekozen resultaat; overige periodes en gemiddelde aankoopprijs in uitgebreide modus. Maak onderscheid tussen koersverandering en portefeuilleresultaat.
+- Muntpagina: Positie, Transacties, Markt, Tools; behoud alle acties en bestaande routes.
+- Analyse: Rendement, Vergelijken, Risico, Plannen, Administratie; details uitklapbaar; toekomstige metrics pas na financiële validatie.
+- Transacties: zoekveld, inklapbare filters en totalen, bestaande edit/exportacties. Instellingen: uitklapbare categorieën.
+- Grafieken: één primaire lijn, maximaal één rustige referentielijn standaard; overige lijnen en transactiemarkeringen optioneel; 3–4 subtiele horizontale rasterlijnen, leesbare tijd- en waardeschaal, geen misleidende ontbrekende data. Alle bestaande perioden behouden via aanvullende keuze. Aanraken/toetsenbord en vergroting behouden.
+- Centrale CSS-tokens voor kleur, ruimte, typografie en grafieken; alle bestaande thema's behouden. Voorgestelde donkere kleuren bg #101722, panel #192330, tekst #E6EDF5, accent #90B5E5, positief #62CBA0, negatief #DF8585. Licht bg #F4F6F9, panel #FFFFFF, tekst #202B39, accent #38659B, positief #227A52, negatief #B84343. Pas aan indien contrast onvoldoende.
+- Bedragen 32–36px, secties 17–20px, tekst 14–16px, secundair 12–13px; aanraakdoelen minimaal 44px, ruimte 16–24px waar passend; geen kleur als enige informatiedrager.
+
+## Acceptatie
+- 320, 393, 768, 1024, 1920 en 3840 CSS-pixels; portrait/landscape, 100–200% zoom, safe areas, geen horizontale pagina-overflow.
+- Alle thema's, WCAG 2.2 AA, toetsenbord, focus, VoiceOver; relevante tests met lange bedragen, lege data, ontbrekende koersen en grote datasets.
+- Alle bestaande acties, routes, gegevens, offline modus, privacy en Core-lock/sync behouden. Geen schemawijziging voor louter presentatie.
+- Vergelijk screenshots voor en na, fysieke iPhone/iPad Safari en geïnstalleerde PWA, Windows Chrome/Edge.
+- Prototype v1: 160 Chromium-controles geslaagd op 320x568, 393x852, 768x1024, 1920x1080, 3840x2160, twee thema's en twee dichtheden; scherminhoud/overflow/JS-fouten. Geen echte data, geen volledige interactie- of contrasttest, geen visuele praktijkacceptatie. Lokaal bestand werd door browserbeleid geblokkeerd; HTML rechtstreeks geladen.
+- Prototype is illustratief, geen financiële rekenkern of productiecode. Geen release zonder afzonderlijke acceptatie.
