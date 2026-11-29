@@ -61,7 +61,7 @@ test('wijzigingen gaan samen naar GitHub, en direct bij het verlaten van de app'
 test('twee tabbladen overschrijven elkaars wijzigingen niet',async({context})=>{
   const A=await context.newPage();await openApp(A);
   const B=await context.newPage();await openApp(B);
-  const add=(p,id)=>p.evaluate(id=>{data.txs.push({id,type:'deposit',qty:100,price:1,fee:0,date:'2026-10-01',created:Date.now(),mod:Date.now()});saveData(false)},id);
+  const add=(p,id)=>p.evaluate(id=>{data.txs.push({id,type:'deposit',amount:100,fee:0,date:'2026-10-01',created:Date.now(),mod:Date.now()});if(backupTransactionError(data.txs.at(-1)))throw new Error('Ongeldige testtransactie');saveData(false)},id);
   await add(A,'tA');
   await B.waitForFunction(()=>data.txs.some(t=>t.id==='tA'));   // B neemt de wijziging van A over
   await add(B,'tB');
