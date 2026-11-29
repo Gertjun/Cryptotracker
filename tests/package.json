@@ -6,7 +6,8 @@
   "scripts": {
     "test": "playwright test",
     "test:html": "html-validate ../index.html",
-    "test:all": "npm run test:html && npm test"
+    "test:all": "npm run test:unit && npm run test:html && npm test",
+    "test:unit": "node --test valuation.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
