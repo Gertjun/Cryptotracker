@@ -205,20 +205,37 @@ function preferMergeRecord(candidate,current){
   return canonicalValue(candidate)>canonicalValue(current)?candidate:current;
 }
 function mergeList(a,b){const m=new Map();for(const x of [...(a||[]),...(b||[])]){const e=m.get(x.id);m.set(x.id,e?preferMergeRecord(x,e):x)}return[...m.values()]}
+// Per instelling een wijzigingstijd; afwezig met tijdstempel betekent expliciet verwijderd.
+function configFields(cfg){
+  const clocks=cfg?._fieldMod||{},keys=new Set([...Object.keys(cfg||{}),...Object.keys(clocks)]);
+  keys.delete('mod');keys.delete('_fieldMod');
+  return [...keys].filter(k=>!['__proto__','constructor','prototype'].includes(k));
+}
+function configTime(cfg,k){
+  const v=cfg?._fieldMod?.[k]??cfg?.mod??0;
+  return Number.isFinite(v)&&v>=0?v:0;
+}
 function mergeConfig(a,b){
-  const am=Number(a?.mod)||0,bm=Number(b?.mod)||0;
-  if(am>bm)return a;if(bm>am)return b;
-  const out={...a,...b};
-  for(const key of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){
-    if(key==='mod')continue;
-    const hasA=Object.hasOwn(a||{},key),hasB=Object.hasOwn(b||{},key);
-    if(hasA&&!hasB)out[key]=a[key];
-    else if(hasA&&hasB&&canonicalValue(a[key])!==canonicalValue(b[key])){
-      out[key]=canonicalValue(a[key])>canonicalValue(b[key])?a[key]:b[key];
-    }
+  const out={},clocks={};
+  for(const k of new Set([...configFields(a),...configFields(b)])){
+    const has=(c)=>Object.hasOwn(c||{},k)||Object.hasOwn(c?._fieldMod||{},k);
+    const aa=has(a),bb=has(b),at=configTime(a,k),bt=configTime(b,k);
+    let winner;
+    if(!aa)winner=b;else if(!bb)winner=a;
+    else if(at!==bt)winner=at>bt?a:b;
+    else if(Object.hasOwn(a,k)!==Object.hasOwn(b,k))winner=Object.hasOwn(a,k)?b:a;
+    else winner=canonicalValue(a[k])>=canonicalValue(b[k])?a:b;
+    clocks[k]=configTime(winner,k);
+    if(Object.hasOwn(winner,k))out[k]=winner[k];
   }
-  out.mod=Math.max(am,bm);
+  out.mod=Math.max(Number(a?.mod)||0,Number(b?.mod)||0,...Object.values(clocks));
+  out._fieldMod=clocks;
   return out;
+}
+function updateConfigField(cfg,k,value,now=Date.now()){
+  const out=mergeConfig(cfg||{},{}),ts=Math.max(now,configTime(out,k)+1);
+  if(value===undefined)delete out[k];else out[k]=value;
+  out._fieldMod[k]=ts;out.mod=Math.max(out.mod,ts);return out;
 }
 const isWatched=id=>live(data.watch).some(w=>w.id===id);
 const watchOnly=()=>{const held=new Set(coinIds().filter(id=>computeCoin(id).qty>1e-12));return live(data.watch).filter(w=>!held.has(w.id))};   // munten die je al hebt staan al bij Bezittingen
@@ -749,7 +766,7 @@ function holdCols(){const h=data.cfg?.hcols||{},by=Object.fromEntries(HCOLS.map(
   return keys.map(k=>({...by[k],hide:by[k].off?!show.has(k):hide.has(k)}))}
 function setHoldCols(cols){const order=cols.map(x=>x.k),hide=cols.filter(x=>x.hide&&!x.off).map(x=>x.k),show=cols.filter(x=>!x.hide&&x.off).map(x=>x.k);
   const def=!hide.length&&!show.length&&order.join()===HCOLS.map(x=>x.k).join();
-  const cfg={...(data.cfg||{}),mod:Date.now()};if(def)delete cfg.hcols;else cfg.hcols={order,hide,...(show.length?{show}:{})};data.cfg=cfg;saveData()}
+  data.cfg=updateConfigField(data.cfg,'hcols',def?undefined:{order,hide,...(show.length?{show}:{})});saveData()}
 // 4 uur: CoinGecko geeft die niet; we rekenen hem uit de koersgrafiek van 24 uur (die de portfoliografiek ook gebruikt)
 function ch4h(id){const pts=chartCache[id+'|1']?.pts,P=prices[id];if(!pts?.length||!(P?.price>0))return null;
   const t=Date.now()-4*3600e3;let best=null;for(const p of pts)if(!best||Math.abs(p[0]-t)<Math.abs(best[0]-t))best=p;
@@ -2793,7 +2810,7 @@ function merge(a,b){
     for(const d in src[id]){const p=preferHistoryPoint(src[id][d],h[d]);if(p)h[d]=p}}
   return{...a,...b,v:Math.max(a.v||0,b.v||0),txs:[...m.values()],deleted,updated:Math.max(a.updated||0,b.updated||0),...(cfg.mod?{cfg}:{}),hist,watch:mergeList(a.watch,b.watch),alerts:mergeList(a.alerts,b.alerts),goals:mergeList(a.goals,b.goals),plans:mergeList(a.plans,b.plans),portfolios:mergeList(a.portfolios,b.portfolios),allocs:mergeList(a.allocs,b.allocs)};
 }
-const sig=d=>JSON.stringify([[...d.txs].sort((x,y)=>x.id<y.id?-1:1).map(t=>[t.id,t.mod]),[...(d.deleted||[])].sort(),d.cfg?.mod||0,[...(d.watch||[]),...(d.alerts||[]),...(d.goals||[]),...(d.plans||[]),...(d.portfolios||[]),...(d.allocs||[])].map(x=>x.id+':'+x.mod).sort().join(),Object.keys(d.hist||{}).sort().map(id=>[id,Object.keys(d.hist[id]||{}).sort().map(day=>[day,d.hist[id][day]])])] );
+const sig=d=>JSON.stringify([[...d.txs].sort((x,y)=>x.id<y.id?-1:1).map(t=>[t.id,t.mod]),[...(d.deleted||[])].sort(),canonicalValue(d.cfg||{}),[...(d.watch||[]),...(d.alerts||[]),...(d.goals||[]),...(d.plans||[]),...(d.portfolios||[]),...(d.allocs||[])].map(x=>x.id+':'+x.mod).sort().join(),Object.keys(d.hist||{}).sort().map(id=>[id,Object.keys(d.hist[id]||{}).sort().map(day=>[day,d.hist[id][day]])])] );
 // 20 s wachten, zodat meerdere wijzigingen samen één versie op GitHub worden; bij het verlaten van de app direct (flushSync).
 // Een kort versleutelwachtwoord mag alleen als er op GitHub al een bestand is (dan is het het bestaande wachtwoord).
 async function saveSyncForm(btn){
@@ -3196,7 +3213,7 @@ document.addEventListener('click',e=>{
     case 'addcash':openTx({type:'deposit'});break;
     case 'cashtx':txf.type='cash';txf.coin='all';if(location.hash==='#transacties'){lastView=null;render()}else location.hash='#transacties';break;
     case 'syncinfo':syncNow(false);refreshPrices(true);break;
-    case 'savecg':(async()=>{const nk=$('#s_cg').value.trim();if(nk!==(data.cfg?.cgKey||'')){data.cfg={...(data.cfg||{}),cgKey:nk,mod:Date.now()};saveData()}
+    case 'savecg':(async()=>{const nk=$('#s_cg').value.trim();if(nk!==(data.cfg?.cgKey||'')){data.cfg=updateConfigField(data.cfg,'cgKey',nk);saveData()}
       try{const r=await cg('/ping');toast(r.ok?(nk?'Sleutel werkt':'Sleutel verwijderd'):r.status===401||r.status===400?'Sleutel ongeldig':'CoinGecko gaf fout '+r.status)}catch(e){toast(e.message)}
       refreshPrices()})();break;
     case 'add':$('#btnAdd').click();break;
@@ -3295,7 +3312,7 @@ setInterval(()=>{if(!document.hidden)collectHistory()},6*3600e3);
 
 let histTimer=null;
 function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList.remove('locked');navigator.storage?.persist?.().catch(()=>{});if(settings.unit&&settings.unit!=='EUR')refreshFx().then(ensureBtcHist).then(()=>render());prevVisit=getVisit(curPf())?{...getVisit(curPf())}:null;sinceDismissed=false;migrateAccounts();clearTimeout(histTimer);histTimer=setTimeout(collectHistory,8000);
-  if(settings.gh.cgKey){if(!data.cfg?.cgKey){data.cfg={cgKey:settings.gh.cgKey,mod:Date.now()};saveData()}settings.gh.cgKey='';saveSettings()}
+  if(settings.gh.cgKey){if(!data.cfg?.cgKey){data.cfg=updateConfigField(data.cfg,'cgKey',settings.gh.cgKey);saveData()}settings.gh.cgKey='';saveSettings()}
   render();refreshPrices();refreshFng();syncNow(true)}
 window.CryptoPortfolioLegacy=Object.freeze({
   snapshot:()=>({data:structuredClone(data),settings:structuredClone(settings),prices:structuredClone(prices),visit:settings.visit??null,chartCache:structuredClone(chartCache)}),
