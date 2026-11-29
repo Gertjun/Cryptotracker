@@ -391,3 +391,15 @@ Vorm: `D<n> – titel (datum, versie)` · **Besluit** · **Waarom** · **Niet ge
 - **Waarom:** één koppelflow voor alle apps volgens de Core-besluiten D24/D25. De eigen app-adapter en bestaande kluis, passkeys en gegevens blijven behouden.
 - **Risico:** de gebruiker accepteerde Core D25; v3 bevat de datasleutel en GitHub-token. De app toont de Core-waarschuwing en vraagt bevestiging. Een gekopieerde sleutel of token blijft ook na de geldigheid bruikbaar. Alleen gebruiken tussen eigen apparaten.
 - **Niet gekozen:** een aanwezige lokale kluis door een link vervangen of app-specifieke cryptografie toevoegen. Legacy-modus blijft voor herstel/compatibiliteit beschikbaar.
+
+### D70 – Betrouwbare waardering en koerskwaliteit (29 november 2026, W57)
+- Ontbrekende koersen leiden tot onbekend rendement; bekende deelwaarden blijven herkenbaar. Koersen vanaf 15 minuten ouderdom zijn verouderd.
+- Historische waarnemingen liggen op of vóór de peildatum, maximaal 36 uur terug; schattingen worden afzonderlijk aangemerkt. Ontbrekende BTC-referenties zijn onbekend, behalve waar de werkelijke BTC-transactiekoers zelf beschikbaar is.
+- Technische regressie: commit 9a708d23e9f66096bbef5a6a9e05395fd1d33061, runs 46255952879 en 46255952839, 10 Node-tests en 167 browsertests geslaagd, 35 overgeslagen. Praktijkacceptatie blijft open.
+
+### D71 – Financiële integriteit en FIFO per portefeuille (29 november 2026, W58; aanvulling D3/D6)
+- Door gebruiker bevestigd: FIFO per afzonderlijke portefeuille; Alles samen telt de uitkomsten op. Wallets binnen een portefeuille delen FIFO. Werkelijke tijdstippen, vervolgens aanmaaktijd en ID bepalen de volgorde.
+- Onvoldoende geregistreerd bezit of ongeldige verkoopkosten maken betrokken rendement onbekend; kasboekingen en brontransacties blijven ongewijzigd.
+- Toekomstige transacties blijven zichtbaar maar worden vóór hun tijdstip niet meegerekend. Nieuwe verkoopkosten mogen niet negatief of hoger dan bruto-opbrengst zijn; netto nul is geldig.
+- Historisch negatief walletbezit en ongeldige overboekingen worden gesignaleerd per portefeuille/wallet/munt; geen automatische reparatie.
+- Implementatiecommit 452185046ef704252f46fab8603b6ed57a7bc5f0: runs 46282117378 en 46282117380 geslaagd. Uitgebreide referentietests op 538517baab7d35979b17fdc5fe809ab18d2f44e2: 21/21 in geïsoleerde uitvoering; CI op actuele head en fysieke acceptatie blijven vereist.
