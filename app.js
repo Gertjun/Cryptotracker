@@ -37,6 +37,7 @@ let coreMode=false,coreGateActive=true,coreHandoffPending=false,coreRuntime=null
 
 // Met vergrendeling aan staan transacties, koersen en GitHub-gegevens alleen versleuteld in de 'vault'.
 function persist(){
+  if(!locked&&transactionIntegrityError())return;
   if(coreMode){
     const snapshot={data:structuredClone(data),settings:structuredClone(settings),prices:structuredClone(prices),visit:settings.visit??null,chartCache:structuredClone(chartCache)};
     coreRuntime?.save(snapshot).catch(e=>setSync('err',e.message||'Opslaan in Core mislukt'));
@@ -441,6 +442,7 @@ async function setUnit(u,btn){settings.unit=u;saveSettings();updSetNav();documen
   const fromMenu=!!btn?.closest?.('#unitMenu');try{$('#unitMenu')?.hidePopover?.()}catch(e){}
   render();if(fromMenu)$('.unit-btn')?.focus();toast(u==='EUR'?'Bedragen in euro':u==='USD'?'Bedragen in dollar':'Bedragen in bitcoin')}
 async function refreshPrices(force){
+  if(locked||transactionIntegrityError())return;
   const ids=priceIds();if(locked||!ids.length||priceBusy)return;
   priceBusy=true;cgState={s:'busy',msg:''};updBadges();
   try{
@@ -543,6 +545,7 @@ function withHist(id,pts){   // archiefpunten toevoegen vóór het begin van de 
   return old.length?[...old,...pts]:pts;
 }
 async function collectHistory(){
+  if(locked||transactionIntegrityError())return;
   if(locked)return;
   const today=Math.floor(Date.now()/DAY);
   for(const id of coinIds()){
@@ -580,8 +583,31 @@ function focusKey(e){if(!e||e===document.body)return null;if(e.id)return '#'+CSS
   return null}
 function keepFocus(fn){const k=focusKey(document.activeElement);fn();if(k&&(document.activeElement===document.body||!document.activeElement)){const el=[...document.querySelectorAll(k)].find(x=>x.getClientRects().length);if(el)el.focus({preventScroll:true})}}
 function render(){if($('#core-gate')||$('#core-bootstrap-error'))return;keepFocus(()=>inUnit(renderInner));fitTables();setTimeout(markScrollers,0)}
+// Een beschadigde administratie blijft intact; geen financiële schermen of automatische mutaties.
+function transactionIntegrityError(d=data){
+  if(!Array.isArray(d?.txs))return 'Transactielijst ontbreekt of is ongeldig.';
+  const ids=new Set();
+  for(let i=0;i<d.txs.length;i++){
+    const t=d.txs[i],err=backupTransactionError(t);
+    if(err)return 'Transactie '+(i+1)+' · '+err;
+    if(ids.has(t.id))return 'Dubbel transactie-ID op positie '+(i+1);
+    ids.add(t.id);
+  }
+  return null;
+}
+function renderIntegrityRecovery(err){
+  closeSheet();closeZoom();
+  $('#topbar').textContent='Cryptotracker · Gegevenscontrole';
+  $('#view').innerHTML='<section class="card" role="alert" id="integrity-recovery"><h2 class="h3">Administratie vereist herstel</h2><p>'+esc(err)+'</p><p>Financiële schermen zijn geblokkeerd. De oorspronkelijke gegevens zijn niet verwijderd of aangepast. Bewaar een kopie voordat je herstel uitvoert.</p><button type="button" class="btn sec" data-act="integrityexport">Herstelkopie exporteren</button><button type="button" class="btn sec" data-act="reload">Opnieuw laden</button>'+(coreMode||lockCfg?'<button type="button" class="btn sec" data-act="lock">Vergrendelen</button>':'')+'</section>';
+  lastView=null;
+}
+function exportIntegrityCopy(){
+  if(!confirmPlainExport('Herstelkopie (mogelijk inclusief CoinGecko-sleutel)'))return;
+  download('crypto-portfolio-herstel-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify({app:'crypto-portfolio',...data},null,2)],{type:'application/json'}),'application/json');
+}
 function renderInner(){
   if(locked)return renderLock();
+  const integrityError=transactionIntegrityError();if(integrityError)return renderIntegrityRecovery(integrityError);
   document.body.classList.toggle('private',!!settings.privacy);
   const m=location.hash.match(/^#coin\/(.+)$/);
   const cid=m&&(TX().some(t=>t.coinId===decodeURIComponent(m[1]))||isWatched(decodeURIComponent(m[1])))?decodeURIComponent(m[1]):null;
@@ -621,6 +647,7 @@ const lockBtn=()=>coreMode||lockCfg?`<button type="button" class="icon-btn heade
 // Knoppen rechtsboven (laptop en iPad). Op de laptop staat + Transactie in de zijbalk (D47); op de telefoon staan ze in .m-top.
 const deskActHTML=()=>`<div class="tb-act">${syncBadge()}${eyeBtn()}${lockBtn()}<button type="button" class="btn-add" data-act="add">${ICONS.plus} Transactie</button></div>`;
 function headerSyncHTML(){
+  if(!locked&&transactionIntegrityError())return '';
   let state='off',label='Synchronisatie uitgeschakeld';
   if(coreMode){const s=coreSyncStatus();state=s.state;label=s.label}
   else if(syncState.s==='busy'){state='busy';label='Synchroniseren…'}
@@ -1349,7 +1376,7 @@ function visitNow(){const p=portfolio(),P={};coinIds().forEach(id=>{const pr=pri
 function devId(){if(!settings.dev){settings.dev=uid();saveSettings()}return settings.dev}   // herkent transacties die op dít apparaat zijn gemaakt
 function getVisit(pf){const v=settings.visit;if(!v)return null;if(v.ts)return pf==='main'?v:null;return v[pf]||null}   // oud formaat: één bezoek
 function setVisit(pf,val){let v=settings.visit;if(!v||v.ts)v=v?.ts?{main:v}:{};v[pf]=val;settings.visit=v}
-function saveVisit(){if(locked||!TX().length)return;const v=visitNow();if(v.missing)return;delete v.missing;setVisit(curPf(),v);saveSettings()}
+function saveVisit(){if(locked||transactionIntegrityError()||!TX().length)return;const v=visitNow();if(v.missing)return;delete v.missing;setVisit(curPf(),v);saveSettings()}
 function sinceCard(){
   const v=prevVisit;if(!v||sinceDismissed||Date.now()-v.ts<3600e3)return '';
   // Resultaat = waardeverandering min wat je er sindsdien in stopte (stortingen, of zonder cash: aankopen − verkopen).
@@ -2939,6 +2966,7 @@ function restoreSnapshot(snap){
 }
 async function syncNow(silent){
   if(coreGateActive&&!coreMode)return;
+  if(!locked&&transactionIntegrityError())return;
   if(coreMode){if(!coreRuntime)return;try{return await coreRuntime.syncNow(silent)}catch(e){setSync('err',e.message||'Core-synchronisatie mislukt');return}}
   const g=settings.gh;if(locked||tooNew||!g.token||!g.repo||!g.pass)return;
   if(syncing){syncAgain=true;return}
@@ -3156,6 +3184,7 @@ let pressT=0;new MutationObserver(()=>{if(!pressT)pressT=requestAnimationFrame((
 document.querySelector('.skip-link')?.addEventListener('click',e=>{e.preventDefault();const m=$('#view');m.focus();m.scrollIntoView({block:'start'})});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act],[data-coin],[data-tx],[data-range],[data-prange],[data-sort],[data-wsort],[data-tf],[data-type],[data-pick],[data-wpick],[data-adir],[data-rp],[data-goal],[data-theme],[data-cal],[data-unit],[data-setsec]');if(!a)return;
+  if(!locked&&transactionIntegrityError()){if(a.dataset.act==='integrityexport')exportIntegrityCopy();else if(a.dataset.act==='reload')location.reload();else if(a.dataset.act==='lock')lockNow();return}
   if(a.dataset.setsec){showSetSec(a.dataset.setsec);return}
   if(a.dataset.unit){setUnit(a.dataset.unit,a);return}
   if(a.dataset.cal){const now=Date.now(),yr=settings.calU==='week'||settings.calU==='month',k=yr?'calYear':'calMonth';let m=+settings[k]||pStart(yr?'year':'month',now);const d=new Date(m);if(yr)d.setFullYear(d.getFullYear()+(+a.dataset.cal));else d.setMonth(d.getMonth()+(+a.dataset.cal));settings[k]=d.getTime();saveSettings();keepFocus(renderReports);return}
@@ -3331,7 +3360,7 @@ setInterval(()=>{if(!document.hidden)syncNow(true)},5*60000);
 setInterval(()=>{if(!document.hidden)collectHistory()},6*3600e3);
 
 let histTimer=null;
-function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList.remove('locked');navigator.storage?.persist?.().catch(()=>{});if(settings.unit&&settings.unit!=='EUR')refreshFx().then(ensureBtcHist).then(()=>render());prevVisit=getVisit(curPf())?{...getVisit(curPf())}:null;sinceDismissed=false;migrateAccounts();clearTimeout(histTimer);histTimer=setTimeout(collectHistory,8000);
+function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList.remove('locked');if(transactionIntegrityError()){render();return}navigator.storage?.persist?.().catch(()=>{});if(settings.unit&&settings.unit!=='EUR')refreshFx().then(ensureBtcHist).then(()=>render());prevVisit=getVisit(curPf())?{...getVisit(curPf())}:null;sinceDismissed=false;migrateAccounts();clearTimeout(histTimer);histTimer=setTimeout(collectHistory,8000);
   if(settings.gh.cgKey){if(!data.cfg?.cgKey){data.cfg=updateConfigField(data.cfg,'cgKey',settings.gh.cgKey);saveData()}settings.gh.cgKey='';saveSettings()}
   render();refreshPrices();refreshFng();syncNow(true)}
 window.CryptoPortfolioLegacy=Object.freeze({

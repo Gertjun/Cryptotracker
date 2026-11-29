@@ -226,3 +226,19 @@ test('EA-03 valideert instellingstijdstempels en behoudt legacy en resets',async
   expect(r.slice(0,3)).toEqual([null,null,null]);
   expect(r.slice(3).every(x=>x==='configuratie · instellingstijdstempels')).toBe(true);
 });
+
+test('EA-05 beschadigde transactie blokkeert financiële schermen en blijft ongewijzigd',async({page})=>{
+  await openApp(page);
+  const before=await page.evaluate(()=>{
+    data.txs=[{id:'bad-ea',type:'buy',coinId:'bitcoin',qty:-1,price:100,date:'2026-01-01'}];data.updated=Date.now();
+    const before=JSON.stringify(data);render();return before;
+  });
+  await expect(page.locator('#integrity-recovery')).toBeVisible();
+  await expect(page.locator('#integrity-recovery')).toContainText('aantal');
+  await page.evaluate(()=>{location.hash='#analyse/rendement';render()});
+  await expect(page.locator('#integrity-recovery')).toBeVisible();
+  await expect(page.locator('.card.ctb')).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.stringify(data))).toBe(before);
+  await page.evaluate(()=>{data.txs=[];data.updated=Date.now();location.hash='';render()});
+  await expect(page.locator('#integrity-recovery')).toHaveCount(0);
+});
