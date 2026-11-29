@@ -82,12 +82,15 @@ let UNIT_ON=false,fx=load('cpt.fx',{});
 const unitNow=()=>UNIT_ON&&settings.unit&&settings.unit!=='EUR'&&fx.btcEur>0&&fx.btcUsd>0?settings.unit:'EUR';
 function inUnit(fn){const o=UNIT_ON;UNIT_ON=true;try{return fn()}finally{UNIT_ON=o}}
 function inEUR(fn){const o=UNIT_ON;UNIT_ON=false;try{return fn()}finally{UNIT_ON=o}}
-function btcAt(ts){if(Date.now()-ts<15*6e4)return fx.btcEur;return priceAt('bitcoin',ts)??priceEst('bitcoin',ts)??fx.btcEur}
+// Gebruik uitsluitend een beschikbare koers rond het gevraagde tijdstip.
+function btcAt(ts){const p=Date.now()-ts<15*6e4?fx.btcEur:priceAt('bitcoin',ts);return Number.isFinite(p)&&p>0?p:null}
+function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>t.type!=='transfer'&&t.type!=='receive'&&btcAt(txTime(t))==null)}
+function btcHistoryNotice(){return btcHistoryMissing()?'<p class="hint">Historische Bitcoin-koersen ontbreken; bedragen en resultaten die daarvan afhangen zijn onbekend.</p>':''}
 // 7/30-dagenverandering; in bitcoin-weergave ten opzichte van bitcoin over dezelfde periode
 function chP(ch,days){if(ch==null||unitNow()!=='BTC')return ch??null;const b0=btcAt(Date.now()-days*864e5);return b0>0&&fx.btcEur?((1+ch/100)/(fx.btcEur/b0)-1)*100:null}
-function K(ts){if(unitNow()!=='BTC')return 1;const b=btcAt(ts);return b>0?fx.btcEur/b:1}
-const atT=(v,t)=>v==null?v:v*K(typeof t==='number'?t:txTime(t));
-const chU=ch=>ch==null||unitNow()!=='BTC'||fx.btcCh24==null?ch:((1+ch/100)/(1+fx.btcCh24/100)-1)*100;   // 24-uursverandering t.o.v. bitcoin
+function K(ts){if(unitNow()!=='BTC')return 1;const b=btcAt(ts);return b>0?fx.btcEur/b:NaN}
+const atT=(v,t)=>v==null||v===0?v:v*K(typeof t==='number'?t:txTime(t));
+const chU=ch=>ch==null||unitNow()!=='BTC'?ch:fx.btcCh24==null?null:((1+ch/100)/(1+fx.btcCh24/100)-1)*100;   // 24-uursverandering t.o.v. bitcoin
 function money(v,d){if(v==null||!isFinite(v))return '–';const u=unitNow();
   if(u==='BTC'){v=v/fx.btcEur;if(Math.abs(v)<1e-13)v=0;const a=Math.abs(v),dd=d!=null&&d<=2?8:a>=1?4:Math.min(12,Math.max(4,decFor(v)));
     return (v<0?'-':'')+'₿ '+new Intl.NumberFormat('nl-NL',{minimumFractionDigits:Math.min(2,dd),maximumFractionDigits:dd}).format(a)}
@@ -251,7 +254,7 @@ function computeCoin(coinId){
   const lots=[],sellInfo={};let realized=0,totalBought=0;
   for(const t of txs){
     const fee=t.fee||0;
-    if(isIn(t)){const pr=t.price||0,k=K(txTime(t)),unit=(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=(t.qty*pr+fee)*k}
+    if(isIn(t)){const pr=t.price||0,k=K(txTime(t)),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
     else if(t.type==='transfer'){   // overboeking: alleen de netwerkkosten (in munten) verdwijnen uit je bezit
       let left=t.feeQty||0,cost=0;
       for(const l of lots){if(left<=1e-12)break;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
@@ -268,7 +271,7 @@ function computeCoin(coinId){
   }
   const lotMap={};lots.forEach(l=>lotMap[l.tx.id]=l);
   const qty=lots.reduce((s,l)=>s+l.remaining,0);
-  const cost=lots.reduce((s,l)=>s+l.remaining*l.unit,0);
+  const cost=lots.reduce((s,l)=>s+(l.remaining>0?l.remaining*l.unit:0),0);
   const P=prices[coinId];const price=P?.price;
   const value=price!=null?qty*price:null;
   const unreal=value!=null?value-cost:null;
@@ -303,7 +306,7 @@ function portfolio(){
   for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(c.ch24!=null)ch+=c.value-c.value/(1+c.ch24/100)}
   const unreal=missing?null:value-cost;
   const hasCash=hasCashTx();let cash=0,dep=0;
-  if(hasCash)for(const x of TX()){const [c,d]=cashEffect(x);cash+=c;dep+=d*K(txTime(x))}
+  if(hasCash)for(const x of TX()){const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
   cash=Math.round(cash*1e8)/1e8;dep=Math.round(dep*1e8)/1e8;   // rekenruis (0,000000000009) wegwerken
   const total=value+cash,ret=missing?null:total-dep;
   return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing?null:ch,ch24Pct:!missing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,
@@ -587,7 +590,7 @@ function renderTxs(){
   if(txf.coin!=='all'&&!coins.some(c=>c.coinId===txf.coin))txf.coin='all';
   if(txf.year!=='all'&&!years.includes(txf.year))txf.year='all';
   const accts=accounts();if(txf.acct!=='all'&&!accts.includes(txf.acct))txf.acct='all';
-  $('#view').innerHTML=`<div class="txp${txOpen?' open':''}"><div class="tx-actions"><button type="button" class="link" data-act="csvfiltered">Exporteren (CSV)</button></div><div class="filters">
+  $('#view').innerHTML=`${btcHistoryNotice()}<div class="txp${txOpen?' open':''}"><div class="tx-actions"><button type="button" class="link" data-act="csvfiltered">Exporteren (CSV)</button></div><div class="filters">
     <label class="sr-only" for="tf_q">Zoek op munt of notitie</label><input id="tf_q" type="search" enterkeyhint="search" placeholder="Zoek op munt of notitie" value="${esc(txf.q)}" autocomplete="off">
     <button type="button" class="filt-btn" data-act="txfilt" aria-expanded="${txOpen}" aria-controls="txMore">Filter<span class="filt-n" id="filtN"></span></button>
     <div class="tx-more" id="txMore"><fieldset class="seg"><legend class="sr-only">Soort transactie</legend>${[['all','Alle'],['buy','Koop'],['sell','Verkoop'],...(hasCashTx()?[['cash','Cash']]:[]),...(data.txs.some(t=>isOther(t.type))?[['other','Overig']]:[])].map(([v,l])=>`<button type="button" data-tf="${v}" class="${v} ${txf.type===v?'on':''}">${l}</button>`).join('')}</fieldset>
@@ -862,7 +865,7 @@ function renderHome(){
       <div class="mkt-chg"><span class="sr-only">Koersverandering: </span>${[['1u','1 uur',c.ch1h],['24u','24 uur',c.ch24],['7d','7 dagen',c.ch7],['30d','30 dagen',c.ch30]].map(([l,L,v])=>`<span><abbr class="label" title="${L}">${l}</abbr> <span class="${cls(v)}">${pct1(v)}</span></span>`).join('')}</div></li>`}).join('')}</ul>${holdingsTable(sorted)}`:'<div class="empty-card card">Geen open posities</div>'}`,
     closed:()=>`${p.closed.length?`<details class="closed"><summary>Gesloten posities (${p.closed.length})</summary><ul class="list">${p.closed.map(c=>`<li class="row" data-coin="${esc(c.coinId)}">${coinIcon(c.meta)}<div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta">${c.txs.length} transacties</div></div><div class="right"><div class="label">Gerealiseerd</div><div class="semibold ${cls(c.realized)} m">${signed(c.realized)}</div></div></li>`).join('')}</ul></details>`:''}`,
     watch:watchSection});
-  $('#view').innerHTML=`${issuesBanner()}${sinceCard()}${inEUR(planDueCard)}<div class="home-grid${BL.side?'':' no-side'}"><div class="panel">
+  $('#view').innerHTML=`${issuesBanner()}${btcHistoryNotice()}${sinceCard()}${inEUR(planDueCard)}<div class="home-grid${BL.side?'':' no-side'}"><div class="panel">
   <section class="hero">
     <div class="label">${p.missing?'Bekende waarde (onvolledig)':p.hasCash?'Totale waarde':'Portfoliowaarde'}</div>
     <div class="big" id="heroVal">${heroValHTML(p.hasCash?p.total:p.value)}</div>${unitMenuHTML()}
@@ -1287,7 +1290,7 @@ function sinceCard(){
   const v=prevVisit;if(!v||sinceDismissed||Date.now()-v.ts<3600e3)return '';
   // Resultaat = waardeverandering min wat je er sindsdien in stopte (stortingen, of zonder cash: aankopen − verkopen).
   // In bitcoin telt alles tegen de bitcoinkoers van het moment zelf (K).
-  if(portfolio().missing||v.missing)return '';
+  if(portfolio().missing||v.missing||btcHistoryMissing()||!Number.isFinite(K(v.ts)))return '';
   const n=visitNow(),k0=K(v.ts),hc=hasCashTx(),flow=TX().filter(t=>txTime(t)>v.ts).reduce((a,t)=>a+K(txTime(t))*(hc?cashEffect(t)[1]:t.type==='buy'?txTotal(t):t.type==='sell'?-txTotal(t):0),0);
   const vt=v.total*k0,dv=n.total-vt,dm=dv-flow;
   const mv=coinIds().map(computeCoin).filter(c=>c.qty>1e-12&&v.prices[c.coinId]&&c.price!=null).map(c=>{const b=v.prices[c.coinId]*k0;return {c,ch:(c.price/b-1)*100,eur:c.qty*(c.price-b)}}).sort((a,b)=>b.ch-a.ch);
@@ -1879,10 +1882,10 @@ function coinStates(id){
   const lots=[],st=[];let q=0,real=0;
   for(const t of txs){
     const fee=t.fee||0;
-    if(isIn(t)){lots.push({rem:t.qty,unit:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t))});q+=t.qty}
+    if(isIn(t)){lots.push({rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t))});q+=t.qty}
     else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}real-=c;q-=(t.feeQty||0)-left}
     else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t))-c;q-=m}
-    st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+l.rem*l.unit,0),real]);
+    st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+(l.rem>0?l.rem*l.unit:0),0),real]);
   }
   return st;
 }
@@ -1937,10 +1940,10 @@ async function portfolioSeries(range,unit){
       value+=q*px;coins[id]=q*px;
     }
     const k=K(t);for(const id in coins)coins[id]*=k;for(const id in pxs)pxs[id]*=k;
-    if(withCash){while(ci<cev.length&&cev[ci][0]<=t){cumC+=cev[ci][1];cumD+=cev[ci][2]*K(cev[ci][0]);ci++}return[t,unknown.length?null:(value+cumC)*k,cumD,0,{estimated,unknown,v:unknown.length?null:value*k,cash:cumC*k,inv,real,coins,pxs,costs}]}
+    if(withCash){while(ci<cev.length&&cev[ci][0]<=t){cumC+=cev[ci][1];cumD+=cev[ci][2]===0?0:cev[ci][2]*K(cev[ci][0]);ci++}return[t,unknown.length?null:(value+cumC)*k,cumD,0,{estimated,unknown,v:unknown.length?null:value*k,cash:cumC*k,inv,real,coins,pxs,costs}]}
     return[t,unknown.length?null:value*k,inv,real,{estimated,unknown,v:unknown.length?null:value*k,cash:0,inv,real,coins,pxs,costs}];
   });
-  return{pts,partial:!!err,estimated:pts.some(p=>p[4].estimated.length),unknown:pts.some(p=>p[4].unknown.length),from:range==='max'&&first<t0-2*DAY?t0:null};
+  return{pts,btcUnknown:pts.some(p=>!Number.isFinite(p[1])&&p[1]!==null||!Number.isFinite(p[2])||!Number.isFinite(p[3])||!Number.isFinite(p[4].inv)||!Number.isFinite(p[4].real)),partial:!!err,estimated:pts.some(p=>p[4].estimated.length),unknown:pts.some(p=>p[4].unknown.length),from:range==='max'&&first<t0-2*DAY?t0:null};
   }finally{UNIT_ON=U0}
 }
 let pChartTok=0;
@@ -2119,7 +2122,7 @@ async function drawPortfolioChart(){
   let res;
   try{res=await portfolioSeries(settings.pRange,true)}catch(e){if(my===pChartTok&&$('#pchart'))$('#pchart').innerHTML=`<div class="chart-msg">${esc(e.message||'Grafiek niet beschikbaar')}</div>`;return}
   const wrap=$('#pchart');if(my!==pChartTok||!wrap)return;
-  if(res.unknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#plegend').innerHTML='';$('#pperiod').innerHTML='';return}
+  if(res.unknown||res.btcUnknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#plegend').innerHTML='';$('#pperiod').innerHTML='';return}
   return inUnit(()=>{   // tekenen in de gekozen weergave-eenheid
   const pv=settings.pView,as=['assets','pct','ptotal'].includes(pv),g=as?paintAssets(wrap,res,{pct:pv!=='assets',tot:pv==='ptotal'}):paintPf(wrap,res,{my}),leg=$('#plegend');
   if(leg)leg.innerHTML=g&&as?assetLegend(g,g.pts.length-1):'';
@@ -2150,7 +2153,7 @@ async function drawPfZoom(){
   const my=++pzTok;let res;const el=()=>$('#pzchart');if(!el())return;
   try{res=await portfolioSeries(settings.pRange,true)}catch(e){if(my===pzTok&&el())el().innerHTML=`<div class="chart-msg">${esc(e.message||'Grafiek niet beschikbaar')}</div>`;return}
   const wrap=el();if(my!==pzTok||!wrap)return;
-  if(res.unknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#pzInfo').innerHTML='';$('#pzHint').textContent='';return}
+  if(res.unknown||res.btcUnknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#pzInfo').innerHTML='';$('#pzHint').textContent='';return}
   inUnit(()=>{const pv=settings.pView,as=['assets','pct','ptotal'].includes(pv),g=as?paintAssets(wrap,res,{big:true,pct:pv!=='assets',tot:pv==='ptotal'}):paintPf(wrap,res,{my:'z'+my,big:true});if(!g){$('#pzInfo').innerHTML='';return}txDots(g,pv==='ptotal'?'ptotal':as?pv:'total');chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
     const info=$('#pzInfo'),line=p=>{const pl=p[1]-p[2];return `<span class="label">${p===g.pts[g.pts.length-1]?'Nu':pfWhen(p)}</span><b class="m">${p[4]?.estimated?.length?'≈ ':''}${money(p[1],2)}</b><span class="m ${cls(pl)}">${signed(pl)} (${pct(p[2]>0?pl/p[2]*100:null)})</span>`};
     const def=()=>`${line(g.pts[g.pts.length-1])}<span class="label">Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte historische koersen</span>':''}`;
@@ -2168,7 +2171,7 @@ function renderCoin(id){
   $('#topbar').innerHTML=topbarHTML(c);
   const ranges=[['1','24U'],['7','1W'],['30','1M'],['90','3M'],['365','1J'],['max','Max']];
   const txs=[...c.txs].reverse();
-  $('#view').innerHTML=`<div class="coin-page"><div class="coin-grid"><div class="panel">
+  $('#view').innerHTML=`<div class="coin-page">${btcHistoryNotice()}<div class="coin-grid"><div class="panel">
   <div class="coin-head">${coinIcon(c.meta,44)}
     <div><div class="price-big" id="pxMain">${money(c.price)}</div><div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
     <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>
@@ -2223,14 +2226,14 @@ async function drawChart(c){
   if(my!==chartToken||!$('#chart'))return;
   if(!pts.length){$('#chart').innerHTML='<div class="chart-msg">Geen koersdata</div>';return}
   return inUnit(()=>{   // tekenen in de gekozen weergave-eenheid (koers in bitcoin: koers ÷ bitcoinkoers van dat moment)
-  c=computeCoin(c.coinId);if(unitNow()==='BTC')pts=pts.map(p=>[p[0],p[1]*K(p[0])]);
+  c=computeCoin(c.coinId);if(unitNow()==='BTC'){pts=pts.map(p=>[p[0],p[1]*K(p[0])]);if(pts.some(p=>!Number.isFinite(p[1]))){$('#chart').innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: historische Bitcoin-koersen ontbreken.</div>';return}}
   if(c.price!=null&&Date.now()-pts[pts.length-1][0]>6e4)pts=[...pts,[Date.now(),c.price]];
   const W=360,H=190,pt=14,pb=14;
   const t0=pts[0][0],t1=pts[pts.length-1][0];
   let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
   const avg=c.qty>1e-12?c.avg:null;
   // Stip = prijs incl. kosten (betaald ÷ aantal), net als de gemiddelde aankoopprijs
-  const buys=c.txs.filter(t=>t.type==='buy').map(t=>({t:new Date(t.date).getTime(),p:atT(txTotal(t)/t.qty,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1);
+  const buys=c.txs.filter(t=>t.type==='buy').map(t=>({t:new Date(t.date).getTime(),p:atT(txTotal(t)/t.qty,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1&&Number.isFinite(b.p));
   const showAvg=avg&&avg>lo*0.6&&avg<hi*1.4;
   if(showAvg){lo=Math.min(lo,avg);hi=Math.max(hi,avg)}
   buys.forEach(b=>{lo=Math.min(lo,b.p);hi=Math.max(hi,b.p)});
