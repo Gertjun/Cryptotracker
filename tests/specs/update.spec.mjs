@@ -22,3 +22,31 @@ test('nieuwe versie komt direct binnen',async({browser})=>{
   await p.reload();expect(await p.evaluate(()=>window.V)).toBe('B');
   srv.close();
 });
+
+test('W60 service worker behoudt geldige offline cache en isoleert andere apps',async({browser})=>{
+  let broken=false;
+  const srv=http.createServer((q,r)=>{
+    const u=q.url.split('?')[0];
+    if(u==='/sw.js'){r.writeHead(200,{'content-type':'text/javascript'});return r.end(sw)}
+    if(u==='/'||u==='/index.html'){r.writeHead(200,{'content-type':'text/html'});return r.end('<!doctype html><script src="app.js"></script>')}
+    if(u==='/app.js'){r.writeHead(broken?503:200,{'content-type':'text/javascript'});return r.end(broken?'unavailable':'window.V="good"')}
+    r.writeHead(200,{'content-type':'application/octet-stream'});r.end('x');
+  }).listen(0);
+  await new Promise(r=>srv.on('listening',r));
+  const ctx=await browser.newContext(),p=await ctx.newPage(),base='http://localhost:'+srv.address().port+'/';
+  try{
+    await p.goto(base);
+    await p.evaluate(async()=>{await caches.open('other-app-v1');await caches.open('crypto-portfolio-obsolete');await navigator.serviceWorker.register('sw.js')});
+    await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    expect(await p.evaluate(()=>caches.keys())).toContain('other-app-v1');
+    expect(await p.evaluate(()=>caches.keys())).not.toContain('crypto-portfolio-obsolete');
+    broken=true;
+    await p.reload();expect(await p.evaluate(()=>window.V)).toBe('good');
+    expect(await p.evaluate(async()=>{const c=await caches.open((await caches.keys()).find(k=>k.startsWith('crypto-portfolio-')));return (await c.match('app.js')).text()})).toBe('window.V="good"');
+    await ctx.setOffline(true);
+    await p.reload();expect(await p.evaluate(()=>window.V)).toBe('good');
+    expect(await p.evaluate(async()=>{try{await fetch('missing.js');return false}catch{return true}})).toBe(true);
+    await p.evaluate(async()=>{const c=await caches.open((await caches.keys()).find(k=>k.startsWith('crypto-portfolio-')));await c.delete('app.js')});
+    expect(await p.evaluate(async()=>{try{await fetch('app.js');return false}catch{return true}})).toBe(true);
+  }finally{await ctx.close();await new Promise(r=>srv.close(r))}
+});

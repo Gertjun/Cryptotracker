@@ -38,6 +38,9 @@ const PRECACHE = [
   "js/core/vault.js"
 ];
 const SHELL = PRECACHE;
+const CACHE_PREFIX = 'crypto-portfolio-';
+const scopedURL = path => new URL(path, self.registration.scope).href;
+const shellURLs = new Set(SHELL.map(scopedURL));
 
 self.addEventListener('install', e => {
   // cache: 'reload' = altijd vers van de server, niet uit de browsercache (GitHub Pages laat bestanden 10 minuten bewaren)
@@ -47,27 +50,42 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return; // API's niet cachen
-  // Netwerk eerst (zodat updates direct binnenkomen), cache als terugval.
-  // cache: 'no-cache' = altijd bij de server navragen of het bestand veranderd is (klein verzoek als dat niet zo is),
-  // anders kan de browser tot 10 minuten een oude app.js teruggeven.
-  const req = e.request.mode === 'navigate'
+  const url = new URL(e.request.url), navigation = e.request.mode === 'navigate';
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Alleen de eigen app-shell en navigatie binnen de eigen scope behandelen.
+  if (!url.href.startsWith(self.registration.scope)) return;
+  if (!navigation && !shellURLs.has(url.href)) return;
+  const req = navigation
     ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
     : new Request(e.request, { cache: 'no-cache' });
-  e.respondWith(
-    fetch(req)
-      .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
-  );
+  const fallback = async () => {
+    try {
+      const c = await caches.open(CACHE);
+      const cached = await c.match(e.request);
+      if (cached) return cached;
+      if (navigation) return await c.match(scopedURL('index.html')) || Response.error();
+    } catch {}
+    return Response.error();
+  };
+  // Foutieve netwerkresponses mogen een bruikbare cache niet overschrijven.
+  e.respondWith((async () => {
+    let res;
+    try { res = await fetch(req); } catch { return fallback(); }
+    const html = (res.headers.get('content-type') || '').toLowerCase().includes('text/html');
+    if (!res.ok || (navigation ? !html : html && url.pathname.endsWith('.js'))) {
+      const cached = await fallback();
+      return cached.type !== 'error' ? cached : res;
+    }
+    if (res.status === 200 && !res.redirected && (navigation || shellURLs.has(url.href))) {
+      // Wacht op cache-opslag; een opslagfout mag de netwerkresponse niet blokkeren.
+      try { const c = await caches.open(CACHE); await c.put(e.request, res.clone()); } catch {}
+    }
+    return res;
+  })());
 });
