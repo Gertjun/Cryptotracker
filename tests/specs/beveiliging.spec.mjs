@@ -158,7 +158,10 @@ test('W59 ongeldige back-up wijzigt geen bestaande administratie',async({page})=
     [{txs:[good,{...good,id:'bad',qty:-1}],deleted:['keep']},'transactie 2 · aantal'],
     [{txs:[good],hist:{bitcoin:{20454:[20454*864e5,0]}},deleted:['keep']},'koershistorie'],
     [{txs:[good],deleted:[42]},'verwijdermarkeringen'],
-    [{txs:[good],watch:{}},'watch']
+    [{txs:[good],watch:{}},'watch'],
+    [{txs:[good],deleted:['keep'],cfg:{mod:100,_fieldMod:{hcols:-1}}},'configuratie · instellingstijdstempels'],
+    [{txs:[good],cfg:{mod:100,_fieldMod:[]}},'configuratie · instellingstijdstempels'],
+    [{txs:[good],cfg:{mod:100,_fieldMod:{cgKey:'100'}}},'configuratie · instellingstijdstempels']
   ]){
     await page.locator('#s_file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
     await expect(page.locator('#toast')).toHaveText('Ongeldig back-upbestand: '+message);
@@ -211,4 +214,15 @@ test('W61 gegevenscontrole meldt ongeldige records zonder gegevens te wijzigen',
   });
   expect(r.before).toBe(r.after);
   expect(r.issues).toEqual(expect.arrayContaining([expect.objectContaining({lvl:'warn',tx:'bad-qty',t:expect.stringContaining('aantal')})]));
+});
+
+test('EA-03 valideert instellingstijdstempels en behoudt legacy en resets',async({page})=>{
+  await openApp(page);
+  const r=await page.evaluate(()=>{
+    const configs=[{mod:100,hcols:{order:['a']}},{mod:200,_fieldMod:{hcols:200}},{mod:200,cgKey:'example',_fieldMod:{cgKey:100,hcols:200}},
+      {_fieldMod:null},{_fieldMod:[]},{_fieldMod:{cgKey:1.5}},{_fieldMod:{cgKey:Infinity}},{_fieldMod:{cgKey:Number.MAX_SAFE_INTEGER}},{_fieldMod:JSON.parse('{"__proto__":1}')},{_fieldMod:{mod:1}},{_fieldMod:{_fieldMod:1}}];
+    return configs.map(cfg=>backupValidationError({txs:[],cfg}));
+  });
+  expect(r.slice(0,3)).toEqual([null,null,null]);
+  expect(r.slice(3).every(x=>x==='configuratie · instellingstijdstempels')).toBe(true);
 });

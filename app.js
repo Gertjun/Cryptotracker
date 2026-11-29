@@ -2704,6 +2704,9 @@ function backupTransactionError(t){
   return null;
 }
 function isValidBackupTransaction(t){return backupTransactionError(t)===null}
+function validConfigClocks(clocks){
+  return backupObject(clocks)&&Object.entries(clocks).every(([k,v])=>backupKey(k)&&k!=='mod'&&k!=='_fieldMod'&&Number.isSafeInteger(v)&&v>=0&&v<Number.MAX_SAFE_INTEGER);
+}
 function backupValidationError(j){
   if(!backupObject(j)||!Array.isArray(j.txs))return 'bestand';
   if(j.app!==undefined&&j.app!=='crypto-portfolio')return 'app';
@@ -2715,6 +2718,7 @@ function backupValidationError(j){
   }
   if(j.deleted!==undefined&&(!Array.isArray(j.deleted)||!j.deleted.every(backupKey)))return 'verwijdermarkeringen';
   if(j.cfg!==undefined&&(!backupObject(j.cfg)||Object.keys(j.cfg).some(k=>!backupKey(k))||(j.cfg.mod!==undefined&&!backupNonnegative(j.cfg.mod))))return 'configuratie';
+  if(j.cfg?._fieldMod!==undefined&&!validConfigClocks(j.cfg._fieldMod))return 'configuratie · instellingstijdstempels';
   for(const k of ['watch','alerts','goals','plans','portfolios','allocs']){
     if(j[k]===undefined)continue;
     if(!Array.isArray(j[k]))return k;
