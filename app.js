@@ -1419,28 +1419,34 @@ function calCard(){
 const CTB_U={month:'Maand',quarter:'Kwartaal',year:'Jaar',all:'Alles'};
 function ctbStart(u,ts){const d=new Date(ts);return u==='quarter'?new Date(d.getFullYear(),Math.floor(d.getMonth()/3)*3,1).getTime():pStart(u,ts)}
 function ctbNext(u,ts){if(u!=='quarter')return pNext(u,ts);const d=new Date(ts);d.setMonth(d.getMonth()+3);return d.getTime()}
-function coinContrib(from,to){
+function coinContrib(from,to,now=Date.now()){
   const out=[];
   for(const id of coinIds()){const st=coinStates(id),c=TX().find(t=>t.coinId===id)||{};let est=false;
-    const m=ts=>{const i=lastAtOrBefore(st,ts);if(i<0)return 0;const [,q,cost,r]=st[i];if(q<=1e-12)return r-cost;
-      let pr=priceAt(id,ts);if(pr==null){est=true;pr=priceEst(id,ts)}return (pr!=null?q*pr:cost)-cost+r};
-    const v=m(to)-m(from);if(Math.abs(v)>=0.005)out.push({id,name:c.name||id,sym:(c.symbol||id).toUpperCase(),v,est})}
-  return out.sort((a,b)=>b.v-a.v)}
+    const m=ts=>{const i=lastAtOrBefore(st,ts);if(i<0)return 0;const [,q,cost,r,incomplete]=st[i];
+      if(incomplete||![q,cost,r].every(Number.isFinite))return null;
+      if(q<=1e-12)return r-cost;
+      const val=chartValuation(id,ts,now);
+      if(val.status==='unknown'||!Number.isFinite(val.price))return null;
+      if(val.status==='estimated'||val.status==='stale')est=true;
+      return q*val.price-cost+r};
+    const end=m(to),start=m(from),v=end===null||start===null?null:end-start;
+    if(v===null||Math.abs(v)>=0.005)out.push({id,name:c.name||id,sym:(c.symbol||id).toUpperCase(),v,est})}
+  return out.sort((a,b)=>a.v===null?(b.v===null?0:1):b.v===null?-1:b.v-a.v)}
 function ctbCard(){
   const u=CTB_U[settings.ctbU]?settings.ctbU:'month',now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
   const cur=u==='all'?0:ctbStart(u,now),min=u==='all'?0:ctbStart(u,first);
   let a=u==='all'?first-1:Math.min(cur,Math.max(min,+settings.ctbAt>0?ctbStart(u,+settings.ctbAt):cur));
-  const b=u==='all'?now:Math.min(ctbNext(u,a),now),rows=coinContrib(a,b),tot=rows.reduce((s,x)=>s+x.v,0),mx=Math.max(1e-9,...rows.map(x=>Math.abs(x.v)));
+  const b=u==='all'?now:Math.min(ctbNext(u,a),now),rows=coinContrib(a,b,now),unknown=rows.some(x=>x.v===null),estimated=rows.some(x=>x.est),tot=unknown?null:rows.reduce((s,x)=>s+x.v,0),mx=Math.max(1e-9,...rows.filter(x=>x.v!==null).map(x=>Math.abs(x.v)));
   const d=new Date(a),title=u==='month'?monthLbl(a,{month:'long',year:'numeric'}):u==='quarter'?`Kwartaal ${Math.floor(d.getMonth()/3)+1} ${d.getFullYear()}`:u==='year'?d.getFullYear():'';
   const lw={month:['Vorige maand','Volgende maand'],quarter:['Vorig kwartaal','Volgend kwartaal'],year:['Vorig jaar','Volgend jaar']}[u];
   const nav=u==='all'?'':`<div class="cal-nav"><button type="button" data-act="ctbnav" data-d="-1" ${a<=min?'disabled':''} aria-label="${lw[0]}">‹</button><b>${title}${a===cur?' <span class="label">(tot nu)</span>':''}</b><button type="button" data-act="ctbnav" data-d="1" ${a>=cur?'disabled':''} aria-label="${lw[1]}">›</button></div>`;
   const seg=`<fieldset class="seg mini"><legend class="sr-only">Periode bijdrage per munt</legend>${Object.entries(CTB_U).map(([k,l])=>`<button type="button" data-rp="ctbU:${k}" class="${u===k?'on':''}">${l}</button>`).join('')}</fieldset>`;
   const best=rows[0],worst=rows[rows.length-1];
-  const lead=rows.length>1&&best.v>0&&worst.v<0?`<p class="ctb-lead">Je ${tot>=0?'winst':'verlies'} kwam vooral ${tot>=0?'uit':'door'} <b>${esc(tot>=0?best.sym:worst.sym)}</b>, terwijl ${esc(tot>=0?worst.sym:best.sym)} je <b class="m ${tot>=0?'down':'up'}">${signed(tot>=0?worst.v:best.v)}</b> ${tot>=0?'kostte':'opleverde'}.</p>`:'';
+  const lead=!unknown&&!estimated&&rows.length>1&&best.v>0&&worst.v<0?`<p class="ctb-lead">Je ${tot>=0?'winst':'verlies'} kwam vooral ${tot>=0?'uit':'door'} <b>${esc(tot>=0?best.sym:worst.sym)}</b>, terwijl ${esc(tot>=0?worst.sym:best.sym)} je <b class="m ${tot>=0?'down':'up'}">${signed(tot>=0?worst.v:best.v)}</b> ${tot>=0?'kostte':'opleverde'}.</p>`:'';
   return `<div class="card ctb"><h2 class="h3">Bijdrage per munt</h2>${seg}<p class="hint">Wat elke munt opleverde in deze periode: koerswinst of -verlies plus de winst of het verlies op verkopen, min kosten. Aankopen tellen niet als winst.</p>
-  ${nav}${rows.length?`${lead}<table class="rt ctb-t"><caption class="sr-only">Bijdrage per munt aan je resultaat${title?' in '+esc(String(title).toLowerCase()):''}, van grootste winnaar tot grootste verliezer</caption>
-  ${rows.map(x=>`<tr><th scope="row"><a class="rowlink" href="#coin/${encodeURIComponent(x.id)}"><abbr title="${esc(x.name)}">${esc(x.sym)}</abbr></a></th><td class="ctb-b" aria-hidden="true"><i class="${x.v>=0?'pos':'neg'}" style="width:${(Math.abs(x.v)/mx*100).toFixed(1)}%"></i></td><td class="m ${cls(x.v)}">${x.est?'≈ ':''}${signed(x.v)}</td></tr>`).join('')}
-  <tr><th scope="row"><b>Samen</b></th><td aria-hidden="true"></td><td class="m ${cls(tot)}"><b>${signed(tot)}</b></td></tr></table>${rows.some(x=>x.est)?'<p class="note-after hint">≈ = geen dagkoers bewaard; geschat uit de dichtstbijzijnde bekende koers.</p>':''}`
+  ${nav}${unknown?'<p class="hint">Bijdrage onvolledig: een of meer koersen of financiële gegevens ontbreken. Het gezamenlijke resultaat is onbekend.</p>':''}${rows.length?`${lead}<table class="rt ctb-t"><caption class="sr-only">Bijdrage per munt aan je resultaat${title?' in '+esc(String(title).toLowerCase()):''}, van grootste winnaar tot grootste verliezer</caption>
+  ${rows.map(x=>`<tr><th scope="row"><a class="rowlink" href="#coin/${encodeURIComponent(x.id)}"><abbr title="${esc(x.name)}">${esc(x.sym)}</abbr></a></th><td class="ctb-b" aria-hidden="true">${x.v===null?'':`<i class="${x.v>=0?'pos':'neg'}" style="width:${(Math.abs(x.v)/mx*100).toFixed(1)}%"></i>`}</td><td class="m ${cls(x.v)}">${x.v===null?'Onbekend':(x.est?'≈ ':'')+signed(x.v)}</td></tr>`).join('')}
+  <tr><th scope="row"><b>Samen</b></th><td aria-hidden="true"></td><td class="m ${cls(tot)}"><b>${unknown?'Onbekend':(estimated?'≈ ':'')+signed(tot)}</b></td></tr></table>${estimated?'<p class="note-after hint">≈ = geschatte of verouderde koers.</p>':''}`
   :'<p class="hint mb-0">Geen munten met winst of verlies in deze periode.</p>'}</div>`;
 }
 

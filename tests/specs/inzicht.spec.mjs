@@ -131,3 +131,18 @@ test('Overzicht zelf indelen: blokken verbergen en verplaatsen, per apparaat (W3
   await expect(page.locator('#fngCard')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('EA-01 bijdrage per munt toont ontbrekende waardering als onbekend',async({page})=>{
+  await openApp(page);
+  const result=await page.evaluate(()=>{
+    const now=Date.now();
+    data.txs=[{id:'ea-known',type:'buy',coinId:'bitcoin',name:'Bitcoin',symbol:'BTC',qty:1,price:100,date:'2026-01-01'},{id:'ea-missing',type:'buy',coinId:'missing-ea',name:'Missing',symbol:'MISS',qty:1,price:100,date:'2026-01-01'}];
+    data.updated=now;prices.bitcoin={price:120,ts:now};delete prices['missing-ea'];settings.ctbU='all';
+    const rows=inEUR(()=>coinContrib(Date.parse('2025-12-31'),now,now));
+    return {rows,html:inEUR(()=>ctbCard())};
+  });
+  expect(result.rows.find(r=>r.id==='bitcoin').v).toBe(20);
+  expect(result.rows.find(r=>r.id==='missing-ea').v).toBeNull();
+  expect(result.html).toContain('Bijdrage onvolledig');expect(result.html).toContain('Onbekend');
+  expect(result.html).not.toContain('width:NaN');
+});
