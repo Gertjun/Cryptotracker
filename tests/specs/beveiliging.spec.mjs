@@ -148,3 +148,53 @@ test('versleuteling accepteert alleen bekende PBKDF2-instellingen',async({page})
   expect(r.valid).toEqual([250000,600000]);
   expect(r.invalid.every(Boolean)).toBe(true);
 });
+
+test('W59 ongeldige back-up wijzigt geen bestaande administratie',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>{data.txs.push({id:'keep',type:'deposit',amount:100,date:'2026-01-01',fee:0});saveData(false);openSettings()});
+  const before=await page.evaluate(()=>JSON.stringify({txs:data.txs,deleted:data.deleted,cfg:data.cfg}));
+  const good={id:'valid',type:'buy',coinId:'bitcoin',name:'Bitcoin',symbol:'BTC',qty:1,price:100,date:'2026-01-02'};
+  for(const [backup,message] of [
+    [{txs:[good,{...good,id:'bad',qty:-1}],deleted:['keep']},'transactie 2 · aantal'],
+    [{txs:[good],hist:{bitcoin:{20454:[20454*864e5,0]}},deleted:['keep']},'koershistorie'],
+    [{txs:[good],deleted:[42]},'verwijdermarkeringen'],
+    [{txs:[good],watch:{}},'watch']
+  ]){
+    await page.locator('#s_file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await expect(page.locator('#toast')).toHaveText('Ongeldig back-upbestand: '+message);
+    expect(await page.evaluate(()=>JSON.stringify({txs:data.txs,deleted:data.deleted,cfg:data.cfg}))).toBe(before);
+  }
+  await page.locator('#s_file').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({txs:[good]}))});
+  await expect(page.locator('#toast')).toHaveText('1 transacties geïmporteerd');
+  expect(await page.evaluate(()=>data.txs.map(t=>t.id).sort())).toEqual(['keep','valid']);
+});
+
+test('W59 JSON-export vereist bevestiging en annuleren verandert laatste back-up niet',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>openSettings());
+  const before=await page.evaluate(()=>settings.lastExport??null);
+  const btn=page.locator('[data-act=export]');
+  let downloads=0;page.on('download',()=>downloads++);
+  page.once('dialog',async d=>{expect(d.message()).toContain('versleutelde PWA-Core-kluis');await d.dismiss()});
+  await btn.click();
+  expect(downloads).toBe(0);
+  expect(await page.evaluate(()=>settings.lastExport??null)).toBe(before);
+  page.once('dialog',async d=>{await d.accept()});
+  const dl=page.waitForEvent('download');await btn.click();
+  expect((await dl).suggestedFilename()).toMatch(/^crypto-portfolio-.*\.json$/);
+  expect(await page.evaluate(()=>settings.lastExport)).toBeGreaterThan(0);
+});
+
+test('W59 PDF en volledige CSV respecteren annuleren en bevestigen',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>{data.txs.push({id:'p',type:'deposit',amount:100,date:'2026-01-01',fee:0});window.__prints=0;window.print=()=>{window.__prints++;window.dispatchEvent(new Event('afterprint'))};location.hash='#analyse/administratie';render()});
+  const pdf=page.locator('[data-act=printyear]'),csv=page.locator('[data-act=csvall]');
+  await expect(pdf).toBeVisible();
+  page.once('dialog',async d=>{expect(d.message()).toContain('jaaroverzicht');await d.dismiss()});await pdf.click();
+  expect(await page.evaluate(()=>window.__prints)).toBe(0);
+  page.once('dialog',async d=>{await d.accept()});await pdf.click();
+  await expect.poll(()=>page.evaluate(()=>window.__prints)).toBe(1);
+  let downloads=0;page.on('download',()=>downloads++);
+  page.once('dialog',async d=>{await d.dismiss()});await csv.click();expect(downloads).toBe(0);
+  page.once('dialog',async d=>{await d.accept()});const dl=page.waitForEvent('download');await csv.click();expect((await dl).suggestedFilename()).toMatch(/\.csv$/);
+});

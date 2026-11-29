@@ -403,3 +403,8 @@ Vorm: `D<n> – titel (datum, versie)` · **Besluit** · **Waarom** · **Niet ge
 - Toekomstige transacties blijven zichtbaar maar worden vóór hun tijdstip niet meegerekend. Nieuwe verkoopkosten mogen niet negatief of hoger dan bruto-opbrengst zijn; netto nul is geldig.
 - Historisch negatief walletbezit en ongeldige overboekingen worden gesignaleerd per portefeuille/wallet/munt; geen automatische reparatie.
 - Implementatiecommit 452185046ef704252f46fab8603b6ed57a7bc5f0: runs 46282117378 en 46282117380 geslaagd. Uitgebreide referentietests op 538517baab7d35979b17fdc5fe809ab18d2f44e2: 21/21 in geïsoleerde uitvoering; CI op actuele head en fysieke acceptatie blijven vereist.
+
+### D72 – Back-upvalidatie en privacy van exports (29 november 2026, W59)
+- Handmatige JSON-import valideert transacties, verwijdermarkeringen, koershistorie en aanvullende lijsten vóór samenvoegen. Ongeldige bestanden worden integraal geweigerd; oudere eenvoudige exports zonder optionele velden blijven ondersteund. Geen automatische reparatie.
+- JSON, CSV (alle en gefilterde transacties) en PDF blijven onversleutelde uitwisselingsformaten. De gebruikersactie vraagt expliciete bevestiging en annuleren voorkomt export. Geen wijziging van Core-kluis of bestandsformaat.
+- CI op 3056b8e9b869324def3dfeff80b4c1a498d7b9fd geslaagd (46293007461, 46293007451). Aanvullende browserregressie en praktijkacceptatie blijven vereist.
