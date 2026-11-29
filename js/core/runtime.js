@@ -109,7 +109,7 @@ function setupScreen(error = '') {
   updatePairingFields();
 }
 
-function unlockScreen(error = '') {
+function unlockScreen(error = '', recovery = false) {
   const hasPasskey = biometric.isEnrolled();
   show('Crypto Portfolio ontgrendelen',
     'Open de PWA-Core-kluis. De oude lokale gegevens blijven onaangeraakt.',
@@ -118,6 +118,7 @@ function unlockScreen(error = '') {
       <button class="btn" type="submit">Ontgrendel</button>
     </form>
     ${hasPasskey ? '<button class="btn sec" type="button" data-core-action="passkey">Ontgrendel met passkey</button>' : ''}
+    ${recovery ? '<p class="hint">De kluis bevat ongeldige gegevens en blijft gesloten. Vul het Core-wachtwoord in om de oorspronkelijke versleutelde kluis veilig te stellen.</p><button class="btn sec" type="button" data-core-action="invalid-recovery">Versleutelde herstelkopie downloaden</button>' : ''}
     <button class="btn sec" type="button" data-core-action="lock-info">Waarom is dit nodig?</button>`, error);
 }
 
@@ -701,7 +702,31 @@ const runtime = Object.freeze({
   isActive: () => active,
 });
 
+async function exportInvalidRecovery() {
+  if (active || vault.isUnlocked()) throw new Error('Vergrendel eerst de Core-kluis.');
+  await acquireSession();
+  const field = $('#core-unlock-password');
+  const password = field?.value || '';
+  if (field) field.value = '';
+  if (!password) throw new Error('Vul het Core-wachtwoord in.');
+  const envelope = await vault.exportInvalidLocalEnvelope(password);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'crypto-portfolio-versleuteld-herstel.json';
+  document.body.append(link);
+  try { link.click(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  setError('Versleutelde herstelkopie aangeboden. De kluis blijft gesloten.');
+}
+
+function handleGateError(error) {
+  if (error instanceof vault.PayloadValidationError && !active && vault.hasVault() && !vault.isUnlocked()) {
+    unlockScreen(error.message, true);
+  } else setError(error);
+}
+
 async function handleAction(action) {
+  if (action === 'invalid-recovery') return exportInvalidRecovery();
   if (action === 'migrate') return createFromLegacy();
   if (action === 'confirm-migrate') return confirmLegacyMigration();
   if (action === 'cancel-migrate') { pendingMigration = null; return setupScreen(); }
@@ -727,7 +752,7 @@ export async function initialize(coreModules) {
     const action = button.dataset.coreAction;
     button.disabled = true;
     try { await handleAction(action); }
-    catch (error) { setError(error); }
+    catch (error) { handleGateError(error); }
     finally { gateBusy = false; if (button.isConnected) button.disabled = false; }
   });
   document.addEventListener('submit', async (event) => {
@@ -738,7 +763,7 @@ export async function initialize(coreModules) {
     const button = event.target.querySelector('button[type="submit"]');
     button.disabled = true;
     try { await unlockLocal($('#core-unlock-password').value); }
-    catch (error) { setError(error); }
+    catch (error) { handleGateError(error); }
     finally { gateBusy = false; if (button.isConnected) button.disabled = false; }
   });
   window.addEventListener('hashchange', receivePairLink);
