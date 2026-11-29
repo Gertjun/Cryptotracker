@@ -256,6 +256,8 @@ function quoteNotice(q){
   if(q.status!=='stale')return '';
   return 'Laatst bekende koers'+(q.ts?' ('+fmtDate(new Date(q.ts).toISOString())+')':' (tijdstip onbekend)');
 }
+// Verkoopkosten mogen de bruto-opbrengst niet overschrijden; een netto-opbrengst van nul is geldig.
+function validSaleFee(t){const fee=t.fee??0,gross=t.qty*t.price;return t.type!=='sell'||(Number.isFinite(fee)&&fee>=0&&Number.isFinite(gross)&&gross>0&&fee<=gross+1e-8)}
 function computeCoin(coinId){
   const txs=TX().filter(t=>t.coinId===coinId).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
   const last=txs[txs.length-1]||{};
@@ -277,8 +279,8 @@ function computeCoin(coinId){
       for(const l of lots){if(left<=1e-12)break;if(pfOf(l.tx)!==pfOf(t)||l.remaining<=0)continue;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
       const matched=t.qty-left;
       const proceeds=(matched*t.price-fee*(t.qty?matched/t.qty:1))*K(txTime(t),t);
-      const pl=proceeds-cost,oversold=left>1e-12;if(oversold)incomplete=true;realized+=pl;
-      sellInfo[t.id]={pl:oversold?NaN:pl,cost,pct:!oversold&&cost>0?(proceeds/cost-1)*100:null,oversold};
+      const pl=proceeds-cost,oversold=left>1e-12,invalidFee=!validSaleFee(t);if(oversold||invalidFee)incomplete=true;realized+=pl;
+      sellInfo[t.id]={pl:oversold||invalidFee?NaN:pl,cost,pct:!oversold&&!invalidFee&&cost>0?(proceeds/cost-1)*100:null,oversold,invalidFee};
     }
   }
   const lotMap={};lots.forEach(l=>lotMap[l.tx.id]=l);
@@ -323,8 +325,8 @@ function portfolio(){
   if(hasCash)for(const x of TX()){if(txTime(x)>Date.now())continue;const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
   cash=Math.round(cash*1e8)/1e8;dep=Math.round(dep*1e8)/1e8;   // rekenruis (0,000000000009) wegwerken
   const total=value+cash,ret=missing||incomplete?null:total-dep;
-  return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing||incomplete||stale.length||chMissing?null:ch,ch24Pct:!missing&&!incomplete&&!stale.length&&!chMissing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,incomplete,
-    hasCash,cash,dep,total,ret,retPct:!missing&&dep>0?ret/dep*100:null};
+  return{open,closed,value,cost,unreal,unrealPct:!missing&&!incomplete&&cost>0?unreal/cost*100:null,ch24:missing||incomplete||stale.length||chMissing?null:ch,ch24Pct:!missing&&!incomplete&&!stale.length&&!chMissing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,incomplete,
+    hasCash,cash,dep,total,ret,retPct:!missing&&!incomplete&&dep>0?ret/dep*100:null};
 }
 
 /* ---------- koersen ---------- */
@@ -1469,6 +1471,7 @@ function dataIssues(){
     if(c.qty>1e-12&&c.quote.status==='stale')out.push({lvl:'info',t:esc(c.meta.name||id)+': '+esc(quoteNotice(c.quote))});
     if(c.qty>1e-12&&c.price==null)out.push({lvl:'info',t:`Nog geen actuele koers voor ${esc(c.meta.name)}. Klopt de munt-koppeling?`});
   }
+  for(const t of TX())if(!validSaleFee(t))out.push({lvl:'warn',t:`Verkoop ${S(t)} op ${d(txTime(t))}: ongeldige verkoopkosten; controleer de bruto-opbrengst en kosten.`,tx:t.id});
   const off=TX().filter(t=>(t.type==='buy'||t.type==='sell')&&Math.abs(txTotal(t)*100-Math.round(txTotal(t)*100))>1e-6);
   off.slice(0,5).forEach(t=>out.push({lvl:'warn',t:`${esc(t.name)} op ${d(txTime(t))}: totaal ${plainNum(txTotal(t))} is geen heel bedrag in centen. Neem het betaalde bedrag over van je afschrift.`,tx:t.id}));
   if(off.length>5)out.push({lvl:'warn',t:`En nog ${off.length-5} transactie${off.length-5>1?'s':''} met een totaal dat niet op hele centen uitkomt (zie ≈ bij Transacties).`});
@@ -1905,7 +1908,7 @@ function coinStates(id){
     const fee=t.fee||0;
     if(isIn(t)){lots.push({pf:pfOf(t),rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
     else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}if(left>1e-12)incomplete=true;real-=c;q-=(t.feeQty||0)-left}
-    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;if(left>1e-12)incomplete=true;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
+    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;if(left>1e-12||!validSaleFee(t))incomplete=true;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
     st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+(l.rem>0?l.rem*l.unit:0),0),incomplete?NaN:real,incomplete]);
   }
   return st;
@@ -2406,7 +2409,7 @@ function readForm(){
 function saveTx(){
   readForm();const f=form;
   const fee=f.fee&&!isOther(f.type)?num(f.fee):0;
-  if(!(fee>=0))return fieldErr('f_fee','Kosten zijn ongeldig');
+  if(!Number.isFinite(fee)||fee<0)return fieldErr('f_fee','Kosten zijn ongeldig');
   if(!f.date)return fieldErr('f_date','Vul een datum en tijd in');
   const prevD=f.id?data.txs.find(t=>t.id===f.id)?.date:null;if(prevD&&f.date.slice(0,16)===prevD.slice(0,16))f.date=prevD;   // seconden van een import bewaren als de tijd niet is aangepast
   const now=Date.now(),created=f.id?(data.txs.find(t=>t.id===f.id)?.created||now):now,acct=(f.acct||'').trim();
@@ -2432,6 +2435,7 @@ function saveTx(){
       const T=num(f.total),sg=f.type==='sell'?-1:1;
       if(f.edits.slice(0,2).includes('total')&&isFinite(T)&&(T-sg*fee)>0)price=(T-sg*fee)/qty;
       tx={...base,...coin,qty,price,fee};
+      if(!validSaleFee(tx))return fieldErr('f_fee','Verkoopkosten mogen niet hoger zijn dan de bruto-verkoopopbrengst');
     }
   }
   if(f.plan&&!f.id)planMark(f.plan.id,f.plan.ym,tx.id);   // plan: deze maand is ingevoerd
