@@ -1,9 +1,9 @@
-// App-configuratie voor Cryptotracker 4.4.0 en de vastgepinde PWA-Core v1.4.0.
+// App-configuratie voor Cryptotracker 4.4.0 en de vastgepinde PWA-Core v1.5.0.
 export const APP = {
   name: 'Crypto Portfolio',
   version: '4.4.0',
-  coreVersion: '1.4.0',
-  coreCommit: '208062143441b96c2587dfef311ea0843618b87c',
+  coreVersion: '1.5.0',
+  coreCommit: '25706c975e82766f9e91d6627a750aca8a125cde',
   storagePrefix: 'cpt',
   defaultDataPath: 'crypto-portfolio.pwa-core-v1.json',
   defaultBranch: 'main',
