@@ -1887,6 +1887,15 @@ function coinStates(id){
   return st;
 }
 function lastAtOrBefore(arr,t){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m][0]<=t){r=m;lo=m+1}else hi=m-1}return r}
+// Historische waardering: nooit een actuele koers terugprojecteren of ontbrekende koers als nul boeken.
+function chartValuation(id,t,now,series){
+  const valid=p=>Number.isFinite(p)&&p>0;
+  if(t===now){const p=prices[id]?.price;return valid(p)?{price:p,status:'observed'}:{price:null,status:'unknown'}}
+  const c=series||[],j=lastAtOrBefore(c,t),point=c[j];
+  if(point&&valid(point[1])&&t-point[0]<=1.5*DAY)return {price:point[1],status:'observed'};
+  const estimate=priceEst(id,t);
+  return valid(estimate)?{price:estimate,status:'estimated'}:{price:null,status:'unknown'};
+}
 async function portfolioSeries(range,unit){
   const ids=coinIds(),now=Date.now();
   const first=Math.min(...TX().map(txTime).filter(isFinite));
@@ -1916,22 +1925,22 @@ async function portfolioSeries(range,unit){
   const withCash=hasCashTx(),cev=withCash?TX().map(x=>[txTime(x),...cashEffect(x)]).sort((a,b)=>a[0]-b[0]):[];
   let ci=0,cumC=0,cumD=0;
   const pts=grid.map(t=>{
-    let value=0,inv=0,real=0;const coins={},pxs={},costs={};
+    let value=0,inv=0,real=0;const coins={},pxs={},costs={},estimated=[],unknown=[];
     for(const id of ids){
-      let px;
-      if(t===now||!charts[id]?.length)px=prices[id]?.price;
-      else{const c=charts[id],j=lastAtOrBefore(c,t);px=c[Math.max(0,j)][1]}
-      if(px==null){const c=charts[id];px=c?.length?c[c.length-1][1]:0}
+      const valuation=chartValuation(id,t,now,charts[id]),px=valuation.price;
       if(px>0)pxs[id]=px;   // koers, ook als je de munt (nog) niet had: voor de weergave '% per munt'
       const st=states[id],i=lastAtOrBefore(st,t);if(i<0)continue;
       const [,q,cost,r]=st[i];inv+=cost;real+=r;if(q<=1e-12)continue;
-      value+=q*px;coins[id]=q*px;costs[id]=cost;
+      costs[id]=cost;
+      if(valuation.status==='unknown'){unknown.push(id);continue}
+      if(valuation.status==='estimated')estimated.push(id);
+      value+=q*px;coins[id]=q*px;
     }
     const k=K(t);for(const id in coins)coins[id]*=k;for(const id in pxs)pxs[id]*=k;
-    if(withCash){while(ci<cev.length&&cev[ci][0]<=t){cumC+=cev[ci][1];cumD+=cev[ci][2]*K(cev[ci][0]);ci++}return[t,(value+cumC)*k,cumD,0,{v:value*k,cash:cumC*k,inv,real,coins,pxs,costs}]}
-    return[t,value*k,inv,real,{v:value*k,cash:0,inv,real,coins,pxs,costs}];
+    if(withCash){while(ci<cev.length&&cev[ci][0]<=t){cumC+=cev[ci][1];cumD+=cev[ci][2]*K(cev[ci][0]);ci++}return[t,unknown.length?null:(value+cumC)*k,cumD,0,{estimated,unknown,v:unknown.length?null:value*k,cash:cumC*k,inv,real,coins,pxs,costs}]}
+    return[t,unknown.length?null:value*k,inv,real,{estimated,unknown,v:unknown.length?null:value*k,cash:0,inv,real,coins,pxs,costs}];
   });
-  return{pts,partial:!!err,from:range==='max'&&first<t0-2*DAY?t0:null};
+  return{pts,partial:!!err,estimated:pts.some(p=>p[4].estimated.length),unknown:pts.some(p=>p[4].unknown.length),from:range==='max'&&first<t0-2*DAY?t0:null};
   }finally{UNIT_ON=U0}
 }
 let pChartTok=0;
@@ -2110,15 +2119,16 @@ async function drawPortfolioChart(){
   let res;
   try{res=await portfolioSeries(settings.pRange,true)}catch(e){if(my===pChartTok&&$('#pchart'))$('#pchart').innerHTML=`<div class="chart-msg">${esc(e.message||'Grafiek niet beschikbaar')}</div>`;return}
   const wrap=$('#pchart');if(my!==pChartTok||!wrap)return;
+  if(res.unknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#plegend').innerHTML='';$('#pperiod').innerHTML='';return}
   return inUnit(()=>{   // tekenen in de gekozen weergave-eenheid
   const pv=settings.pView,as=['assets','pct','ptotal'].includes(pv),g=as?paintAssets(wrap,res,{pct:pv!=='assets',tot:pv==='ptotal'}):paintPf(wrap,res,{my}),leg=$('#plegend');
   if(leg)leg.innerHTML=g&&as?assetLegend(g,g.pts.length-1):'';
   if(!g){$('#pperiod').innerHTML='';return}
   txDots(g,pv==='ptotal'?'ptotal':as?pv:'total');
   chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
-  $('#pperiod').innerHTML=`<span>Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${signed(g.dPL)}</b></span>${res.partial?'<span class="warn-mark">niet alle koersen geladen</span>':''}${res.from?`<span>koersen beschikbaar vanaf ${new Date(res.from).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}`;
+  $('#pperiod').innerHTML=`<span>Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte historische koersen</span>':''}${res.partial?'<span class="warn-mark">niet alle koersen geladen</span>':''}${res.from?`<span>koersen beschikbaar vanaf ${new Date(res.from).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}`;
   const hv=$('#heroVal'),hp=$('#heroPl'),hs=$('#heroSub'),oV=hv.innerHTML,oP=hp.innerHTML,oS=hs?hs.innerHTML:'',wc=hasCashTx();
-  pfHover(g,p=>{const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real);hs.classList.remove('rest')}
+  pfHover(g,p=>{const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte historische koers':'');hs.classList.remove('rest')}
       hp.innerHTML=`<span class="static pl-toggle ${cls(pl)}"><span class="m">${signed(pl)}</span> <span>(${pct(p[2]>0?pl/p[2]*100:null)})</span> <small>${pfWhen(p)}</small></span>`;
       if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.indexOf(p))},
     ()=>{hv.innerHTML=oV;hp.innerHTML=oP;if(hs){hs.innerHTML=oS;hs.classList.toggle('rest',!/ontbreekt/.test(oS))}if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.length-1)});
@@ -2140,9 +2150,10 @@ async function drawPfZoom(){
   const my=++pzTok;let res;const el=()=>$('#pzchart');if(!el())return;
   try{res=await portfolioSeries(settings.pRange,true)}catch(e){if(my===pzTok&&el())el().innerHTML=`<div class="chart-msg">${esc(e.message||'Grafiek niet beschikbaar')}</div>`;return}
   const wrap=el();if(my!==pzTok||!wrap)return;
+  if(res.unknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#pzInfo').innerHTML='';$('#pzHint').textContent='';return}
   inUnit(()=>{const pv=settings.pView,as=['assets','pct','ptotal'].includes(pv),g=as?paintAssets(wrap,res,{big:true,pct:pv!=='assets',tot:pv==='ptotal'}):paintPf(wrap,res,{my:'z'+my,big:true});if(!g){$('#pzInfo').innerHTML='';return}txDots(g,pv==='ptotal'?'ptotal':as?pv:'total');chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
-    const info=$('#pzInfo'),line=p=>{const pl=p[1]-p[2];return `<span class="label">${p===g.pts[g.pts.length-1]?'Nu':pfWhen(p)}</span><b class="m">${money(p[1],2)}</b><span class="m ${cls(pl)}">${signed(pl)} (${pct(p[2]>0?pl/p[2]*100:null)})</span>`};
-    const def=()=>`${line(g.pts[g.pts.length-1])}<span class="label">Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${signed(g.dPL)}</b></span>`;
+    const info=$('#pzInfo'),line=p=>{const pl=p[1]-p[2];return `<span class="label">${p===g.pts[g.pts.length-1]?'Nu':pfWhen(p)}</span><b class="m">${p[4]?.estimated?.length?'≈ ':''}${money(p[1],2)}</b><span class="m ${cls(pl)}">${signed(pl)} (${pct(p[2]>0?pl/p[2]*100:null)})</span>`};
+    const def=()=>`${line(g.pts[g.pts.length-1])}<span class="label">Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte historische koersen</span>':''}`;
     const L=p=>as?assetLegend(g,g.pts.indexOf(p)):'',hc=hasCashTx();
     $('#pzHint').textContent='Beweeg de muis of je vinger over de grafiek voor de waarde op elk moment. Een open stip is een aankoop, een dichte stip een verkoop: ga erover of tik erop voor de details. '+(as
       ?(g.tot?'De lijn is op elk moment hoeveel je crypto waard was ten opzichte van wat je er op dat moment in had geïnvesteerd, in procenten. Boven 0% sta je in de plus. Het laatste punt is gelijk aan het percentage bij Totaal ongerealiseerd.':g.pct?'Elke lijn is op elk moment je resultaat op die munt: de waarde ten opzichte van wat je ervoor betaalde (gemiddelde aankoopprijs, met kosten). Bijkopen en verkopen tellen mee, en het laatste punt is gelijk aan het percentage in de tabel Bezittingen. Zolang je een munt niet had, staat er geen lijn. Alleen je zes grootste munten staan erin.'
