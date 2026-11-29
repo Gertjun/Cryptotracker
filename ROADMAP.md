@@ -3,11 +3,66 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 20 november 2026 · versie 4.0.6
+Bijgewerkt: 29 november 2026 · ontwikkelplan op basis van 4.4.0
 
 **Zo werkt deze lijst**
-- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W56.
+- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W68.
 - Wordt een punt gebouwd of afgerond, dan verdwijnt het hier (`python3 tools/wish.py W3`). In de [changelog](CHANGELOG.md) staat dan bij die versie "(wens W3)", zodat je kunt terugvinden wat ervan is geworden.
+
+---
+
+## Gefaseerde ontwikkeling
+
+De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-nummers verwijzen naar bewijs in [TECHNICAL-AUDIT.md](docs/TECHNICAL-AUDIT.md), geen afzonderlijke takenlijst. Zie [ontwerpstandaard](docs/MOBILE-FIRST-DESIGN.md) en [acceptatieplan](docs/REVIEW-IMPLEMENTATION-PLAN.md).
+
+| Fase | Werkpakketten | Status |
+| --- | --- | --- |
+| 0 – Uitgangssituatie | W56, W55, W49 | Statische audit vastgelegd; CI/release en fysieke acceptatie open |
+| 1 – Betrouwbaarheid | W57–W61 | Voorbereiding regressies |
+| 2 – Modulaire architectuur | W62, W51 | Gepland |
+| 3 – Mobile-first | W63, W37 | Gepland; prototype en ontwerpstandaard beschikbaar |
+| 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
+| 5 – Risico en plannen | W65, W46, W43, W23 | Gepland |
+| 6 – Rapportage | W66, W10, W4, W22 | Gepland |
+| 7 – Prestaties en gemak | W67, W6, W33, W50 | Gepland |
+| 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | Afzonderlijk prioriteren |
+| Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
+
+### W56 – Technische uitgangssituatie
+CT-15: actuele CI/release/deployment verifiëren; W55 en W49 fysiek accepteren. Geen groene status aannemen op basis van lege checkresultaten.
+
+### W57 – Waardering en koerskwaliteit
+CT-01, CT-02, CT-03, CT-07, CT-10: bekende, geschatte, verouderde en ontbrekende koersen onderscheiden; consistent tussen overzicht, grafieken en rapporten, inclusief BTC.
+
+### W58 – FIFO en aansluitcontrole
+CT-04, CT-05, CT-09, CT-11, CT-18, CT-19: onafhankelijke portefeuilles, chronologische volgorde, peildatum, ongeldige verkoop/transfer en aansluiting kasstromen. Geen automatische correctie van opgeslagen transacties.
+
+### W59 – Back-upvalidatie
+CT-06, CT-13: typegebonden velden en structuren valideren vóór import; privacy van leesbare export expliciet maken, compatibiliteit behouden.
+
+### W60 – Synchronisatie en offline
+CT-08, CT-12, CT-14: deterministische koersmerge, gelijktijdige instellingen en veilig service-worker-herstel. Core-wijzigingen upstream.
+
+### W61 – Gegevenscontrole
+CT-16: bestaande Controle uitbreiden met waarderingskwaliteit en aansluitcontroles; geen tweede controlesysteem.
+
+### W62 – Modulaire financiële rekenkern
+CT-17: gefaseerde extractie met karakterisering en Node-tests; behoud bestaande resultaten waar correct, geen framework.
+
+### W63 – Mobile-first ontwerp
+Rustige/uitgebreide weergave per apparaat, muntpagina, analyse, instellingen, grafieken en thema's volgens ontwerpstandaard; fysieke acceptatie.
+
+### W64 – Rendementsmethoden
+W39 uitbreiden met TWR, kasstroomgecorrigeerde benchmarks en drawdown; onafhankelijke referentiegevallen.
+
+### W65 – Risicomanagement
+Concentratie, scenarioanalyse, correlatie en transparante herbalancering volgens eigen doelen; geen handelsadvies of automatische orders.
+
+### W66 – Rapportage
+Maand-/jaarafsluiting, aansluiting op brontransacties, export en zichtbare gegevenskwaliteit.
+
+### W67 – Prestatieverbetering
+Meetbare render- en cacheprestaties, koerswachtrij, API-limieten en offline-regressies met synthetische gegevens.
 
 ---
 
@@ -34,7 +89,7 @@ Genoemd door Geert in een andere sessie; geen code in deze repository. Hij heeft
 
 ---
 
-**Wensen**, per onderwerp. Advies: eerst W39 (jaarrendement) en W40 (hoe gingen je verkopen); W6 heeft al een uitgewerkte oplossing.
+**Wensen**, per onderwerp. De fase-indeling hierboven bepaalt de uitvoeringsvolgorde; de bestaande wensnummers en omschrijvingen blijven behouden.
 
 ## Inzicht in je portfolio
 
