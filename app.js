@@ -83,7 +83,7 @@ const unitNow=()=>UNIT_ON&&settings.unit&&settings.unit!=='EUR'&&fx.btcEur>0&&fx
 function inUnit(fn){const o=UNIT_ON;UNIT_ON=true;try{return fn()}finally{UNIT_ON=o}}
 function inEUR(fn){const o=UNIT_ON;UNIT_ON=false;try{return fn()}finally{UNIT_ON=o}}
 // Gebruik uitsluitend een beschikbare koers rond het gevraagde tijdstip.
-function btcAt(ts){const p=Date.now()-ts<15*6e4?fx.btcEur:priceAt('bitcoin',ts);return Number.isFinite(p)&&p>0?p:null}
+function btcAt(ts){const now=Date.now(),q=ts<=now&&now-ts<15*6e4?quoteQuality({price:fx.btcEur,ts:fx.ts},now):chartValuation('bitcoin',ts,now),p=q.status==='observed'?q.price:null;return Number.isFinite(p)&&p>0?p:null}
 function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>t.type!=='transfer'&&t.type!=='receive'&&btcAt(txTime(t))==null)}
 function btcHistoryNotice(){return btcHistoryMissing()?'<p class="hint">Historische Bitcoin-koersen ontbreken; bedragen en resultaten die daarvan afhangen zijn onbekend.</p>':''}
 // 7/30-dagenverandering; in bitcoin-weergave ten opzichte van bitcoin over dezelfde periode
@@ -313,15 +313,15 @@ function migrateAccounts(){
 function portfolio(){
   const coins=coinIds().map(computeCoin);
   const open=coins.filter(c=>c.qty>1e-12),closed=coins.filter(c=>c.qty<=1e-12);
-  let value=0,cost=0,ch=0,missing=false,realized=0;const stale=open.filter(c=>c.quote.status==='stale');
+  let value=0,cost=0,ch=0,missing=false,realized=0,chMissing=false;const stale=open.filter(c=>c.quote.status==='stale');
   for(const c of coins){realized+=c.realized}
-  for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(c.ch24!=null)ch+=c.value-c.value/(1+c.ch24/100)}
+  for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(Number.isFinite(c.ch24)&&c.ch24>-100)ch+=c.value-c.value/(1+c.ch24/100);else chMissing=true}
   const unreal=missing?null:value-cost;
   const hasCash=hasCashTx();let cash=0,dep=0;
   if(hasCash)for(const x of TX()){const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
   cash=Math.round(cash*1e8)/1e8;dep=Math.round(dep*1e8)/1e8;   // rekenruis (0,000000000009) wegwerken
   const total=value+cash,ret=missing?null:total-dep;
-  return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing||stale.length?null:ch,ch24Pct:!missing&&!stale.length&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,
+  return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing||stale.length||chMissing?null:ch,ch24Pct:!missing&&!stale.length&&!chMissing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,
     hasCash,cash,dep,total,ret,retPct:!missing&&dep>0?ret/dep*100:null};
 }
 
@@ -447,7 +447,7 @@ function fngCard(){
   ${hist.length?`<dl class="fng-hist">${hist.map(([l,p])=>`<div><dt class="label">${l}</dt><dd>${p[1]} · ${fngLabel(p)}${arrow(p)}</dd></div>`).join('')}</dl>`:''}
   <p class="hint fng-src">Stemming in de cryptomarkt volgens <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">alternative.me</a>. Geen voorspelling.</p></section>`}
 async function fetchPrice(id){
-  try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(j[id]){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now()});savePrices();return j[id][CUR]}}catch(e){}
+  try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(r.ok&&Number.isFinite(j[id]?.[CUR])&&j[id][CUR]>0){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now(),sourceTs:null,unavailable:false});savePrices();return j[id][CUR]}}catch(e){}
   return null;
 }
 // Koersgeschiedenis wordt bewaard (versleuteld als de app-vergrendeling aan staat) en pas opnieuw
@@ -912,7 +912,7 @@ function priceAt(id,ts){
 }
 // Geen koers in het archief (bijv. ouder dan CoinGecko's 365 dagen)? Schat hem uit de dichtstbijzijnde bekende
 // koersen ervoor en erna: je eigen aankoop-/verkoopkoersen, het koersarchief en bewaarde grafieken (lineair ertussen).
-// Is er helemaal niets, dan tellen de munten mee tegen je aankoopwaarde (resultaat 0) in plaats van € 0.
+// Is er helemaal niets, dan blijft de waardering onbekend.
 function knownPts(id){
   if(estCacheRevision!==estRevision){estPts={};estCacheRevision=estRevision}
   if(estPts[id])return estPts[id];
@@ -1876,7 +1876,7 @@ function notify(title,body){
 function checkAlerts(){
   let ch=false;
   for(const a of live(data.alerts)){
-    if(a.hit)continue;const p=prices[a.coinId]?.price;if(p==null)continue;
+    if(a.hit)continue;const q=quoteQuality(prices[a.coinId]),p=q.price;if(q.status!=='observed')continue;
     if(a.dir==='above'?p>=a.price:p<=a.price){a.hit=a.mod=Date.now();ch=true;notify(`${a.name}: koers ${a.dir==='above'?'boven':'onder'} ${money(a.price)}`,`Huidige koers: ${money(p)}`)}
   }
   if(ch)saveData();
