@@ -20,3 +20,27 @@ test('F16 historical snapshot equals chart valuation',()=>{const t=now-DAY,api=s
 test('unknown historical value does not become zero or cost',()=>{const o=setup().snapshot(now-DAY,{a:[[now-DAY,1,100,0]]},now);assert.ok(Number.isNaN(o.total));assert.deepEqual(o.unknown,['A'])});
 test('future observation not treated as observed',()=>{const t=now-DAY;assert.equal(setup({chartCache:{'a|7':{pts:[[t+1000,200]]}}}).chartValuation('a',t,now).status,'unknown')});
 test('incomplete daily reference suppresses total daily result',()=>assert.equal(setup({coins:[{...a,ch24:null}]}).portfolio().ch24,null));
+
+const ledgerSource=[part('function validSaleFee(','/* ---------- brokers'),part('function coinStates(','function lastAtOrBefore('),part('function walletHistoryIssues(','function acctSummary('),part('function cashEffect(','// Een koers blijft'),part('function portfolio(){','/* ---------- koersen ---------- */')].join('\n');
+const trade=(id,type,qty,price,date,pf='A',fee=0,acct='X',to='',feeQty=0)=>({id,type,qty,price,date,pf,fee,acct,to,feeQty,coinId:'x'});
+const close=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-8, a+' != '+b);
+function ledger(txs,{price=160,clock=Date.parse('2026-02-01')}={}){
+ const D={now:()=>clock}, TX=()=>txs, txTime=t=>Date.parse(t.date), pfOf=t=>t.pf||'main', isIn=t=>['buy','receive'].includes(t.type),isOther=t=>['receive','transfer'].includes(t), isCash=t=>['deposit','withdraw'].includes(t),hasCashTx=()=>txs.some(t=>isCash(t.type)&&txTime(t)<=clock),noCashPf=()=>false;
+ const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','noCashPf','isOther','Date',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,noCashPf,isOther,D);
+ return {...api,advance:t=>{clock=Date.parse(t)}};
+}
+function fifoCheck(api,qty,cost,real){
+ const c=api.computeCoin('x'),h=api.coinStates('x').at(-1);
+ close(c.qty,qty);close(c.cost,cost);close(c.realized,real);close(h[1],qty);close(h[2],cost);close(h[3],real);
+}
+test('F03 FIFO fees and partial sale',()=>fifoCheck(ledger([trade('a','buy',2,100,'2026-01-01','A',4),trade('b','buy',1,130,'2026-01-02','A',2),trade('c','sell',2.5,150,'2026-01-03','A',5)]),.5,66,100));
+test('F04 FIFO portfolios do not consume each other',()=>fifoCheck(ledger([trade('a','buy',1,40000,'2026-01-01'),trade('b','buy',1,60000,'2026-01-02','B'),trade('c','sell',1,70000,'2026-01-03','B')]),1,40000,10000));
+test('F05 oversale retains cash but suppresses return',()=>{const a=ledger([{id:'d',type:'deposit',amount:1000,date:'2026-01-01'},trade('b','buy',2,100,'2026-01-02'),trade('c','sell',3,150,'2026-01-03')]);const p=a.portfolio();close(p.cash,1250);assert.equal(p.ret,null);assert.equal(p.retPct,null);assert.ok(Number.isNaN(p.realized));assert.equal(a.coinStates('x').at(-1)[4],true)});
+test('F06 transfer cost and remaining basis',()=>fifoCheck(ledger([trade('a','buy',2,100,'2026-01-01'),trade('b','transfer',1,0,'2026-01-02','A',0,'X','Y',.1)]),1.9,190,-10));
+test('F07 cash and realized/unrealized reconciliation',()=>{const a=ledger([{type:'deposit',amount:1000,date:'2026-01-01'},trade('a','buy',2,100,'2026-01-02','A',4),trade('b','sell',1,150,'2026-01-03','A',2),{type:'withdraw',amount:100,fee:1,date:'2026-01-04'}]);const p=a.portfolio();close(p.cash,843);close(p.dep,900);close(p.total,1003);close(p.ret,103);close(p.realized,46);close(p.unreal,58);close(p.realized+p.unreal-1,p.ret)});
+test('F12 future entries activate at timestamp',()=>{const a=ledger([trade('a','buy',1,100,'2026-01-01'),trade('b','buy',2,100,'2026-02-02')]);fifoCheck(a,1,100,0);a.advance('2026-02-02');fifoCheck(a,3,300,0)});
+test('F13 timezone ordering',()=>fifoCheck(ledger([trade('a','buy',1,100,'2026-01-01T10:00:00+02:00'),trade('b','buy',1,200,'2026-01-01T09:00:00Z'),trade('c','sell',1,300,'2026-01-02')]),1,200,200));
+test('F17 sale fee boundaries',()=>{const a=ledger([]);for(const [fee,ok] of [[2,true],[100,true],[110,false],[-2,false],[Infinity,false]])assert.equal(a.validSaleFee(trade('a','sell',1,100,'2026-01-01','A',fee)),ok)});
+test('F17 invalid sale fee suppresses return',()=>{const a=ledger([trade('a','buy',2,50,'2026-01-01'),trade('b','sell',1,100,'2026-01-02','A',110)]);assert.equal(a.computeCoin('x').incomplete,true);assert.equal(a.portfolio().unrealPct,null);assert.equal(a.coinStates('x').at(-1)[4],true)});
+test('F17 historical deficit remains after recovery',()=>{const txs=[trade('a','buy',2,100,'2026-01-01'),trade('b','sell',3,100,'2026-01-02'),trade('c','buy',2,100,'2026-01-03')];const before=JSON.stringify(txs),issues=ledger(txs).walletHistoryIssues(txs);assert.equal(issues.length,1);assert.equal(issues[0].qty,-1);assert.equal(issues[0].tx.id,'b');assert.equal(JSON.stringify(txs),before)});
+test('F17 wallet transfer and portfolio isolation',()=>{const txs=[trade('a','buy',2,100,'2026-01-01'),trade('b','transfer',1,0,'2026-01-02','A',0,'X','Y',.1),trade('c','sell',.9,100,'2026-01-03','A',0,'Y')];const a=ledger(txs);assert.equal(a.walletHistoryIssues(txs).length,0);assert.equal(a.walletHistoryIssues([...txs,trade('d','sell',1,100,'2026-01-04','B')])[0].kind,'negative');assert.equal(a.walletHistoryIssues([trade('e','transfer',1,0,'2026-01-01','A',0,'X','Y',1.1)])[0].kind,'invalidTransfer')});
