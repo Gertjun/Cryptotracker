@@ -295,6 +295,26 @@ function computeCoin(coinId){
 /* ---------- brokers en wallets ---------- */
 const accounts=()=>[...new Set(TX().flatMap(t=>[t.acct,t.to]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 // Bezit en cash per broker/wallet. Overboeking: 'aantal' gaat eruit bij Van, (aantal − netwerkkosten) komt binnen bij Naar.
+// Historische controle per portefeuille, broker/wallet en munt; geen mutatie van de administratie.
+function walletHistoryIssues(txs,now=Date.now()){
+  const balances=new Map(),issues=[];
+  const ordered=txs.filter(t=>t.coinId&&Number.isFinite(txTime(t))&&txTime(t)<=now).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
+  for(const t of ordered){
+    const fee=t.feeQty??0;
+    if(t.type==='transfer'&&(!Number.isFinite(fee)||fee<0||fee>=t.qty||!t.acct||!t.to||t.acct===t.to)){
+      issues.push({kind:'invalidTransfer',tx:t});continue;
+    }
+    const change=(acct,delta)=>{
+      const key=JSON.stringify([pfOf(t),acct||'',t.coinId]),old=balances.get(key)||0,next=old+delta;
+      balances.set(key,next);
+      if(next<-1e-9&&next<old-1e-9)issues.push({kind:'negative',tx:t,acct:acct||'',qty:next});
+    };
+    if(t.type==='transfer'){change(t.acct,-t.qty);change(t.to,t.qty-fee)}
+    else if(isIn(t))change(t.acct,t.qty);
+    else if(t.type==='sell')change(t.acct,-t.qty);
+  }
+  return issues;
+}
 function acctSummary(){
   const m={},A=n=>m[n||'']||(m[n||'']={name:n||'',coins:{},cash:0,hasCash:false});
   for(const t of TX()){
@@ -1464,6 +1484,11 @@ function dataIssues(){
   for(const a of acctSummary()){
     if(a.hasCash&&a.cash<-0.005&&Math.abs(a.cash-p.cash)>0.005)out.push({lvl:'warn',t:`${esc(a.name||'Zonder broker/wallet')}: cash staat negatief (${money(a.cash,2)}).`,act:'cashtx'});
     for(const c of a.coins)if(c.qty<-1e-9)out.push({lvl:'warn',t:`${esc(a.name||'Zonder broker/wallet')}: ${qtyf(c.qty)} ${esc((c.symbol||'').toUpperCase())}, dat kan niet. Controleer de overboekingen van en naar deze plek.`});
+  }
+  for(const issue of walletHistoryIssues(TX())){
+    const t=issue.tx;
+    if(issue.kind==='invalidTransfer')out.push({lvl:'warn',t:`Overboeking ${S(t)} op ${d(txTime(t))}: ongeldige netwerkkosten of bron/bestemming.`,tx:t.id});
+    else out.push({lvl:'warn',t:`${esc(pfName(pfOf(t)))} · ${esc(issue.acct||'Zonder broker/wallet')}: historisch negatief bezit (${qtyf(issue.qty)} ${S(t)}) op ${d(txTime(t))}. Controleer deze transactie en eerdere boekingen.`,tx:t.id});
   }
   if(accounts().length){const noA=TX().filter(t=>!t.acct);if(noA.length)out.push({lvl:'info',t:`${noA.length} transactie${noA.length>1?'s hebben':' heeft'} geen broker/wallet. Die tellen apart mee als "Niet ingevuld" in het overzicht per broker; vul de broker in voor een kloppende stand per plek.`,tx:noA.length===1?noA[0].id:undefined})}
   for(const id of coinIds()){const c=computeCoin(id);
