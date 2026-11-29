@@ -1504,7 +1504,17 @@ function exportCard(){
 
 /* ---------- controle van je gegevens ---------- */
 function dataIssues(){
-  const out=[],p=portfolio(),d=ts=>new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}),S=t=>esc((t.symbol||'').toUpperCase());
+  const out=[],txs=TX(),invalid=txs.map(t=>({t,err:backupTransactionError(t)})).filter(x=>x.err),d=ts=>new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}),S=t=>esc((t.symbol||'').toUpperCase());
+  for(const {t,err} of invalid)out.push({lvl:'warn',t:'Ongeldige transactie ('+esc(err)+'). Controleer de invoer; financiële uitkomsten kunnen onbetrouwbaar zijn.',tx:typeof t?.id==='string'?t.id:undefined});
+  // Beschadigde records kunnen de bestaande berekeningen laten vastlopen.
+  // Meld ze eerst; de controle zelf wijzigt of verwijdert geen gegevens.
+  if(invalid.length)return out;
+  const p=portfolio();
+  if(p.incomplete)out.push({lvl:'warn',t:'Financiële stand onvolledig: onvoldoende geregistreerd bezit of ongeldige kosten. Rendement is niet betrouwbaar.'});
+  if(p.missing)out.push({lvl:'warn',t:'Actuele waardering onvolledig: een of meer koersen ontbreken. Rendement kan niet volledig worden berekend.'});
+  if(btcHistoryMissing())out.push({lvl:'warn',t:'Historische Bitcoin-koersen ontbreken. Afhankelijke bedragen in BTC zijn onbekend.'});
+  const knownPf=new Set(pfList().map(p=>p.id));
+  for(const t of txs)if(!knownPf.has(pfOf(t)))out.push({lvl:'warn',t:'Transactie verwijst naar een onbekende portefeuille.',tx:t.id});
   if(p.hasCash&&p.cash<-0.005)out.push({lvl:'warn',t:`Je cash staat negatief (${money(p.cash,2)}). Er ontbreekt een storting, of een aankoop of de kosten zijn te hoog ingevoerd.`,act:'cashtx'});
   for(const a of acctSummary()){
     if(a.hasCash&&a.cash<-0.005&&Math.abs(a.cash-p.cash)>0.005)out.push({lvl:'warn',t:`${esc(a.name||'Zonder broker/wallet')}: cash staat negatief (${money(a.cash,2)}).`,act:'cashtx'});
@@ -1526,16 +1536,16 @@ function dataIssues(){
   off.slice(0,5).forEach(t=>out.push({lvl:'warn',t:`${esc(t.name)} op ${d(txTime(t))}: totaal ${plainNum(txTotal(t))} is geen heel bedrag in centen. Neem het betaalde bedrag over van je afschrift.`,tx:t.id}));
   if(off.length>5)out.push({lvl:'warn',t:`En nog ${off.length-5} transactie${off.length-5>1?'s':''} met een totaal dat niet op hele centen uitkomt (zie ≈ bij Transacties).`});
   TX().filter(t=>txTime(t)>Date.now()).forEach(t=>out.push({lvl:'warn',t:`${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):esc(t.name)} heeft een datum in de toekomst (${d(txTime(t))}); telt nog niet mee in de financiële stand.`,tx:t.id}));
-  const seen={};for(const t of TX()){const k=[t.type,t.coinId,t.qty??t.amount,t.date.slice(0,16)].join('|');if(seen[k])out.push({lvl:'info',t:`Mogelijk dubbel ingevoerd: ${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):qtyf(t.qty)+' '+S(t)} op ${d(txTime(t))}.`,tx:t.id});seen[k]=1}
+  const seen={};for(const t of TX()){const k=JSON.stringify([pfOf(t),t.type,t.coinId,t.qty??t.amount,t.price??null,t.fee??0,t.feeQty??0,t.acct||'',t.to||'',Math.floor(txTime(t)/60000)]);if(seen[k])out.push({lvl:'info',t:`Mogelijk dubbel ingevoerd: ${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):qtyf(t.qty)+' '+S(t)} op ${d(txTime(t))}.`,tx:t.id});seen[k]=1}
   TX().filter(t=>t.type==='receive'&&/externe wallet/i.test(t.note||'')).slice(0,3).forEach(t=>out.push({lvl:'info',t:`${qtyf(t.qty)} ${S(t)} van een externe wallet (${d(txTime(t))}) staat op aankoopprijs € 0. Was dit een aankoop elders, voer die dan in als Koop.`,tx:t.id}));
   if(syncState.s==='err')out.push({lvl:'info',t:`GitHub-synchronisatie mislukt: ${esc(syncState.msg)}.`,act:'settings'});
   if(data.txs.length&&!(settings.gh.token&&settings.gh.repo)&&Date.now()-(settings.lastExport||0)>60*864e5)out.push({lvl:'info',t:'Je gegevens staan alleen op dit apparaat. Maak een back-up of zet GitHub-synchronisatie aan.',act:'export'});
-  return out;
+  return out.sort((a,b)=>(a.lvl==='warn'?0:1)-(b.lvl==='warn'?0:1));
 }
 function issuesList(list){return list.map(i=>{const el=i.tx||i.act?'button':'div';return `<${el}${el==='button'?' type="button"':''} class="iss ${i.lvl}"${i.tx?` data-tx="${esc(i.tx)}"`:i.act?` data-act="${i.act}"`:''}><b aria-hidden="true">${i.lvl==='warn'?'⚠':'ℹ'}</b><span>${i.lvl==='warn'?'<span class="sr-only">Waarschuwing: </span>':''}${i.t}</span>${i.tx||i.act?'<span class="go" aria-hidden="true">›</span>':''}</${el}>`}).join('')}
 function issuesBanner(){const w=dataIssues().filter(i=>i.lvl==='warn');return w.length?`<button type="button" class="banner" data-act="issues"><b>⚠</b><span>${w.length} aandachtspunt${w.length>1?'en':''} in je gegevens</span><span>Bekijken</span></button>`:''}
-function checkCard(){const l=dataIssues();return `<div class="card"><h2 class="h3">Controle</h2>${l.length?`<p class="hint">De app controleert je gegevens op dingen die niet kloppen. Tik op een punt om het te bekijken.</p>${issuesList(l)}`:'<p class="mb-0 hint"><span class="up">✓ Alles klopt.</span> Geen negatieve saldi, afrondingsverschillen of dubbele transacties gevonden.</p>'}</div>`}
-function openIssues(){openSheet(`<h2 class="h3">Controle</h2>${issuesList(dataIssues())||'<p class="hint">Alles klopt.</p>'}`)}
+function checkCard(){const l=dataIssues();return `<div class="card"><h2 class="h3">Controle</h2>${l.length?`<p class="hint">De app controleert je gegevens op dingen die niet kloppen. Tik op een punt om het te bekijken.</p>${issuesList(l)}`:'<p class="mb-0 hint"><span class="up">✓ Geen aandachtspunten gevonden.</span> Dit is een automatische controle, geen bevestiging van volledigheid of juistheid van je administratie.</p>'}</div>`}
+function openIssues(){openSheet(`<h2 class="h3">Controle</h2>${issuesList(dataIssues())||'<p class="hint">Geen aandachtspunten gevonden. Dit is geen volledige financiële audit.</p>'}`)}
 
 /* ---------- doelen ---------- */
 // Doel: streefbedrag op een datum. Voortgang = je huidige waarde (crypto + cash als je cash bijhoudt).

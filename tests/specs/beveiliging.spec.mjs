@@ -200,3 +200,15 @@ test('W59 PDF en volledige CSV respecteren annuleren en bevestigen',async({page}
   page.once('dialog',async d=>{await d.dismiss()});await csv.click();expect(downloads).toBe(0);
   page.once('dialog',async d=>{await d.accept()});const dl=page.waitForEvent('download');await csv.click();expect((await dl).suggestedFilename()).toMatch(/\.csv$/);
 });
+
+test('W61 gegevenscontrole meldt ongeldige records zonder gegevens te wijzigen',async({page})=>{
+  await openApp(page);
+  const r=await page.evaluate(()=>{
+    const tx={id:'bad-qty',type:'buy',coinId:'bitcoin',qty:-1,price:100,date:'2026-01-01'};
+    data.txs=[tx];data.updated=Date.now();
+    const before=JSON.stringify(data.txs),issues=dataIssues();
+    return{issues,before,after:JSON.stringify(data.txs)};
+  });
+  expect(r.before).toBe(r.after);
+  expect(r.issues).toEqual(expect.arrayContaining([expect.objectContaining({lvl:'warn',tx:'bad-qty',t:expect.stringContaining('aantal')})]));
+});
