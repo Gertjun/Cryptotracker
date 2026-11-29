@@ -22,3 +22,10 @@ test('EA06 reject malformed, future and duplicate records',()=>{
 test('EA06 pure validation preserves unknown fields and does not mutate',()=>{
  const data={...base,unknown:{future:'keep'}};const before=structuredClone(data);assert.equal(valid(data),true);assert.deepEqual(data,before);
 });
+
+test('EA06 legacy migration fixture accepts consistent day keys and rejects mismatched history',()=>{
+ const payload={...base,hist:{bitcoin:{19675:[1700000000000,25000]},ethereum:{19675:[1700000001000,1500]}}};
+ assert.equal(valid(payload),true);
+ assert.equal(valid({...payload,hist:{bitcoin:{20000:[1700000000000,25000]}}}),false);
+ assert.equal(valid({...payload,hist:{ethereum:{1500:[1700000001000,1500]}}}),false);
+});
