@@ -246,6 +246,18 @@ function cashEffect(x){const f=x.fee||0;
   if(isOther(x.type))return[0,0];
   return[x.qty*x.price-f,0];
 }
+// Een koers blijft offline bruikbaar, maar is na 15 minuten niet meer actueel.
+// 'ts' is het lokale ontvangsttijdstip; 'sourceTs' is optioneel de oudere bronwaarneming.
+function quoteQuality(q,now=Date.now()){
+  if(!Number.isFinite(q?.price)||q.price<=0)return {price:null,status:'unknown',ts:null};
+  const stamps=[q.ts,q.sourceTs].filter(t=>Number.isFinite(t)&&t>0&&t<=now);
+  const ts=stamps.length?Math.min(...stamps):null;
+  return {price:q.price,status:q.unavailable||!ts||now-ts>=15*6e4?'stale':'observed',ts};
+}
+function quoteNotice(q){
+  if(q.status!=='stale')return '';
+  return 'Laatst bekende koers'+(q.ts?' ('+fmtDate(new Date(q.ts).toISOString())+')':' (tijdstip onbekend)');
+}
 function computeCoin(coinId){
   const txs=TX().filter(t=>t.coinId===coinId).sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0));
   const last=txs[txs.length-1]||{};
@@ -272,10 +284,10 @@ function computeCoin(coinId){
   const lotMap={};lots.forEach(l=>lotMap[l.tx.id]=l);
   const qty=lots.reduce((s,l)=>s+l.remaining,0);
   const cost=lots.reduce((s,l)=>s+(l.remaining>0?l.remaining*l.unit:0),0);
-  const P=prices[coinId];const price=P?.price;
+  const P=prices[coinId],quote=quoteQuality(P);const price=quote.price;
   const value=price!=null?qty*price:null;
   const unreal=value!=null?value-cost:null;
-  return{coinId,meta,txs,lotMap,sellInfo,qty,cost,avg:qty>1e-12?cost/qty:null,price,ch1h:chP(P?.m?.ch1h,1/24),ch24:chU(P?.ch24),ch7:chP(P?.m?.ch7,7),ch30:chP(P?.m?.ch30,30),ch1y:chP(P?.m?.ch1y,365),value,unreal,unrealPct:cost>0&&unreal!=null?unreal/cost*100:null,realized,totalBought};
+  return{coinId,meta,txs,lotMap,sellInfo,qty,cost,avg:qty>1e-12?cost/qty:null,price,quote,ch1h:chP(P?.m?.ch1h,1/24),ch24:chU(P?.ch24),ch7:chP(P?.m?.ch7,7),ch30:chP(P?.m?.ch30,30),ch1y:chP(P?.m?.ch1y,365),value,unreal,unrealPct:cost>0&&unreal!=null?unreal/cost*100:null,realized,totalBought};
 }
 /* ---------- brokers en wallets ---------- */
 const accounts=()=>[...new Set(TX().flatMap(t=>[t.acct,t.to]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -301,7 +313,7 @@ function migrateAccounts(){
 function portfolio(){
   const coins=coinIds().map(computeCoin);
   const open=coins.filter(c=>c.qty>1e-12),closed=coins.filter(c=>c.qty<=1e-12);
-  let value=0,cost=0,ch=0,missing=false,realized=0;
+  let value=0,cost=0,ch=0,missing=false,realized=0;const stale=open.filter(c=>c.quote.status==='stale');
   for(const c of coins){realized+=c.realized}
   for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(c.ch24!=null)ch+=c.value-c.value/(1+c.ch24/100)}
   const unreal=missing?null:value-cost;
@@ -309,7 +321,7 @@ function portfolio(){
   if(hasCash)for(const x of TX()){const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
   cash=Math.round(cash*1e8)/1e8;dep=Math.round(dep*1e8)/1e8;   // rekenruis (0,000000000009) wegwerken
   const total=value+cash,ret=missing?null:total-dep;
-  return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing?null:ch,ch24Pct:!missing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,
+  return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing||stale.length?null:ch,ch24Pct:!missing&&!stale.length&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,
     hasCash,cash,dep,total,ret,retPct:!missing&&dep>0?ret/dep*100:null};
 }
 
@@ -395,10 +407,12 @@ async function refreshPrices(force){
     if(!r.ok)throw new Error(r.status===429?BUSY:r.status===401?'CoinGecko-sleutel ongeldig':'Koersen ophalen mislukt ('+r.status+')');
     const arr=await r.json();if(locked)return;
     // koers + marktinformatie (zelfde aanvraag, dus geen extra verzoeken)
-    for(const c of arr)prices[c.id]={price:c.current_price,ch24:c.price_change_percentage_24h,image:c.image,ts:Date.now(),
+    const received=new Set();
+    for(const c of arr){if(!ids.includes(c.id)||!Number.isFinite(c.current_price)||c.current_price<=0)continue;received.add(c.id);prices[c.id]={price:c.current_price,sourceTs:Date.parse(c.last_updated)||null,ch24:c.price_change_percentage_24h,image:c.image,ts:Date.now(),
       m:{ch1h:c.price_change_percentage_1h_in_currency,ch7:c.price_change_percentage_7d_in_currency,ch30:c.price_change_percentage_30d_in_currency,ch1y:c.price_change_percentage_1y_in_currency,cap:c.market_cap,rank:c.market_cap_rank,vol:c.total_volume,
-         hi:c.high_24h,lo:c.low_24h,ath:c.ath,athPct:c.ath_change_percentage,athDate:c.ath_date,atl:c.atl,atlDate:c.atl_date,circ:c.circulating_supply,max:c.max_supply}};
-    cgState={s:'ok',msg:''};savePrices();checkAlerts();await refreshFx();render();saveVisit();
+         hi:c.high_24h,lo:c.low_24h,ath:c.ath,athPct:c.ath_change_percentage,athDate:c.ath_date,atl:c.atl,atlDate:c.atl_date,circ:c.circulating_supply,max:c.max_supply}}}
+    for(const id of ids)if(!received.has(id)&&prices[id])prices[id]={...prices[id],unavailable:true};
+    cgState={s:received.size===ids.length?'ok':'err',msg:received.size===ids.length?'':'Niet alle koersen beschikbaar'};savePrices();checkAlerts();await refreshFx();render();saveVisit();
   }catch(e){cgState={s:'err',msg:e.message||'Geen verbinding'};updBadges();if(force)toast(e.message||'Geen verbinding')}
   finally{priceBusy=false}
 }
@@ -861,16 +875,16 @@ function renderHome(){
     const v=mode==='24h'?c.ch24:c.unrealPct;
     return `<li class="row" data-coin="${esc(c.coinId)}">${coinIcon(c.meta)}
       <div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta"><span class="m">${qtyf(c.qty)}</span> ${esc((c.meta.symbol||'').toUpperCase())} · gem. <span class="m">${money(c.avg)}</span></div></div>
-      <div class="right"><div class="v m">${money(c.value,2)}</div><div class="chg ${cls(mode==='24h'?c.ch24:c.unreal)}"><span class="m">${mode==='24h'?'':signed(c.unreal)+' '}</span>${pct(v)}</div></div>
+      <div class="right"><div class="v m">${money(c.value,2)}${c.quote.status==='stale'?'<span class="note-xs label"> · oud</span>':''}</div><div class="chg ${cls(mode==='24h'?c.ch24:c.unreal)}"><span class="m">${mode==='24h'?'':signed(c.unreal)+' '}</span>${pct(v)}</div></div>
       <div class="mkt-chg"><span class="sr-only">Koersverandering: </span>${[['1u','1 uur',c.ch1h],['24u','24 uur',c.ch24],['7d','7 dagen',c.ch7],['30d','30 dagen',c.ch30]].map(([l,L,v])=>`<span><abbr class="label" title="${L}">${l}</abbr> <span class="${cls(v)}">${pct1(v)}</span></span>`).join('')}</div></li>`}).join('')}</ul>${holdingsTable(sorted)}`:'<div class="empty-card card">Geen open posities</div>'}`,
     closed:()=>`${p.closed.length?`<details class="closed"><summary>Gesloten posities (${p.closed.length})</summary><ul class="list">${p.closed.map(c=>`<li class="row" data-coin="${esc(c.coinId)}">${coinIcon(c.meta)}<div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta">${c.txs.length} transacties</div></div><div class="right"><div class="label">Gerealiseerd</div><div class="semibold ${cls(c.realized)} m">${signed(c.realized)}</div></div></li>`).join('')}</ul></details>`:''}`,
     watch:watchSection});
   $('#view').innerHTML=`${issuesBanner()}${btcHistoryNotice()}${sinceCard()}${inEUR(planDueCard)}<div class="home-grid${BL.side?'':' no-side'}"><div class="panel">
   <section class="hero">
-    <div class="label">${p.missing?'Bekende waarde (onvolledig)':p.hasCash?'Totale waarde':'Portfoliowaarde'}</div>
+    <div class="label">${p.missing?'Bekende waarde (onvolledig)':p.stale.length?'Laatst bekende waarde':p.hasCash?'Totale waarde':'Portfoliowaarde'}</div>
     <div class="big" id="heroVal">${heroValHTML(p.hasCash?p.total:p.value)}</div>${unitMenuHTML()}
     <div id="heroPl"><button type="button" class="pl-toggle ${cls(plV)}" data-act="plmode"><span class="m">${signed(plV)}</span> <span>(${pct(plP)})</span> <small>${mode==='24h'?'24 uur':'Totaal ongerealiseerd'} ⇄</small></button></div>
-    <div class="sub${p.missing?'':' rest'}" id="heroSub">${heroSub(p.hasCash,p.value,p.cash,p.cost,p.realized)}${p.missing?' · koers ontbreekt; totaalrendement onbekend':''}</div>
+    <div class="sub${p.missing?'':' rest'}" id="heroSub">${heroSub(p.hasCash,p.value,p.cash,p.cost,p.realized)}${p.missing?' · koers ontbreekt; totaalrendement onbekend':''}${p.stale.length?' · '+p.stale.length+' verouderde koers(en)':''}</div>
   </section>
   <div class="pc-tools">${pviewSeg()}<button type="button" class="link zoom-hint pz-open" data-act="pzoom">Vergroten <span aria-hidden="true">⤢</span></button></div>
   <div class="chart-wrap" id="pchart"><div class="chart-msg">Grafiek laden…</div></div><div id="plegend"></div>
@@ -1052,7 +1066,7 @@ const pct1=v=>v==null||!isFinite(v)?'–':(v<-0.05?'−':v>0.05?'+':'')+Math.abs
 const pct0=v=>v==null||!isFinite(v)?'–':Math.round(v)+'%';
 function openCoins(){return coinIds().map(computeCoin).filter(c=>c.qty>1e-12&&c.price!=null&&c.cost>=0).sort((a,b)=>b.value-a.value)}
 function whatIfCard(){
-  if(portfolio().missing)return '<div class="card"><h2 class="h3">Wat als…</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
+  if(portfolio().missing||portfolio().stale.length)return '<div class="card"><h2 class="h3">Wat als…</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
   const cs=openCoins();if(!cs.length)return '';
   if(wif.coin!=='__all'&&!cs.some(c=>c.coinId===wif.coin))wif.coin='__all';
   const one=cs.find(c=>c.coinId===wif.coin);
@@ -1162,7 +1176,7 @@ function allocCard(){
   const head=a=>`<div class="row-between kv-h"><h2 class="h-inline h3">Doelverdeling</h2>${curPf()==='__all'?'':`<button type="button" class="link" data-act="editalloc">${a?'Wijzig':'+ Instellen'}</button>`}</div>`;
   if(curPf()==='__all')return `<div class="card">${head()}<p class="hint mb-0">Kies bovenaan één portefeuille om een doelverdeling in te stellen of te bekijken.</p></div>`;
   const a=allocOf(curPf()),{total}=allocNow();
-  if(portfolio().missing)return `<div class="card">${head(a)}<p class="hint">Herbalanceren niet beschikbaar: koersinformatie onvolledig.</p></div>`;
+  if(portfolio().missing||portfolio().stale.length)return `<div class="card">${head(a)}<p class="hint">Herbalanceren niet beschikbaar: koersinformatie onvolledig.</p></div>`;
   if(!a)return `<div class="card">${head()}<p class="hint mb-0">Leg vast hoe je je geld wilt verdelen, bijvoorbeeld 50% BTC, 30% ETH en 20% cash. Je ziet dan hoeveel je ervan afwijkt en hoeveel je per munt moet bij- of verkopen om weer in balans te komen.</p></div>`;
   if(!(total>0))return `<div class="card">${head(a)}<p class="hint mb-0">Je hebt nu nog geen bezit om te verdelen.</p></div>`;
   return `<div class="card alloc">${head(a)}
@@ -1281,7 +1295,7 @@ function renderReports(){
 // Bij het openen (of na ruim een uur weg) vergelijkt de app met de stand van je vorige bezoek.
 let prevVisit=null,sinceDismissed=false;
 function visitNow(){const p=portfolio(),P={};coinIds().forEach(id=>{const pr=prices[id]?.price;if(pr!=null)P[id]=pr});
-  return{ts:Date.now(),total:p.hasCash?p.total:p.value,metric:p.hasCash?p.ret:p.value-p.cost+p.realized,prices:P,missing:p.missing}}
+  return{ts:Date.now(),total:p.hasCash?p.total:p.value,metric:p.hasCash?p.ret:p.value-p.cost+p.realized,prices:P,missing:p.missing||p.stale.length>0}}
 function devId(){if(!settings.dev){settings.dev=uid();saveSettings()}return settings.dev}   // herkent transacties die op dít apparaat zijn gemaakt
 function getVisit(pf){const v=settings.visit;if(!v)return null;if(v.ts)return pf==='main'?v:null;return v[pf]||null}   // oud formaat: één bezoek
 function setVisit(pf,val){let v=settings.visit;if(!v||v.ts)v=v?.ts?{main:v}:{};v[pf]=val;settings.visit=v}
@@ -1290,7 +1304,7 @@ function sinceCard(){
   const v=prevVisit;if(!v||sinceDismissed||Date.now()-v.ts<3600e3)return '';
   // Resultaat = waardeverandering min wat je er sindsdien in stopte (stortingen, of zonder cash: aankopen − verkopen).
   // In bitcoin telt alles tegen de bitcoinkoers van het moment zelf (K).
-  if(portfolio().missing||v.missing||btcHistoryMissing()||!Number.isFinite(K(v.ts)))return '';
+  if(portfolio().missing||portfolio().stale.length||v.missing||btcHistoryMissing()||!Number.isFinite(K(v.ts)))return '';
   const n=visitNow(),k0=K(v.ts),hc=hasCashTx(),flow=TX().filter(t=>txTime(t)>v.ts).reduce((a,t)=>a+K(txTime(t))*(hc?cashEffect(t)[1]:t.type==='buy'?txTotal(t):t.type==='sell'?-txTotal(t):0),0);
   const vt=v.total*k0,dv=n.total-vt,dm=dv-flow;
   const mv=coinIds().map(computeCoin).filter(c=>c.qty>1e-12&&v.prices[c.coinId]&&c.price!=null).map(c=>{const b=v.prices[c.coinId]*k0;return {c,ch:(c.price/b-1)*100,eur:c.qty*(c.price-b)}}).sort((a,b)=>b.ch-a.ch);
@@ -1448,6 +1462,7 @@ function dataIssues(){
   if(accounts().length){const noA=TX().filter(t=>!t.acct);if(noA.length)out.push({lvl:'info',t:`${noA.length} transactie${noA.length>1?'s hebben':' heeft'} geen broker/wallet. Die tellen apart mee als "Niet ingevuld" in het overzicht per broker; vul de broker in voor een kloppende stand per plek.`,tx:noA.length===1?noA[0].id:undefined})}
   for(const id of coinIds()){const c=computeCoin(id);
     for(const t of c.txs)if(c.sellInfo[t.id]?.oversold)out.push({lvl:'warn',t:`Verkoop ${qtyf(t.qty)} ${S(t)} op ${d(txTime(t))}: meer verkocht dan je op dat moment had.`,tx:t.id});
+    if(c.qty>1e-12&&c.quote.status==='stale')out.push({lvl:'info',t:esc(c.meta.name||id)+': '+esc(quoteNotice(c.quote))});
     if(c.qty>1e-12&&c.price==null)out.push({lvl:'info',t:`Nog geen actuele koers voor ${esc(c.meta.name)}. Klopt de munt-koppeling?`});
   }
   const off=TX().filter(t=>(t.type==='buy'||t.type==='sell')&&Math.abs(txTotal(t)*100-Math.round(txTotal(t)*100))>1e-6);
@@ -1477,7 +1492,7 @@ function monthlyInflow(){   // gemiddelde netto inleg per maand over de laatste 
 function goalsHTML(compact){
   const gl=live(data.goals).filter(pfMatch).sort((a,b)=>a.date.localeCompare(b.date));if(!gl.length)return '';
   const p=portfolio(),cur=p.hasCash?p.total:p.value,avg=monthlyInflow(),nd=new Date();
-  if(p.missing)return '<p class="hint">Voortgang onbekend: niet alle koersen beschikbaar.</p>';
+  if(p.missing||p.stale.length)return '<p class="hint">Voortgang onbekend: niet alle koersen beschikbaar.</p>';
   return gl.map(g=>{
     const [y,m]=g.date.split('-').map(Number),left=Math.max(0,(y-nd.getFullYear())*12+(m-1-nd.getMonth())),pc=Math.max(0,Math.min(100,cur/g.target*100)),done=cur>=g.target;
     const need=done?0:(g.target-cur)/Math.max(1,left);
@@ -1893,7 +1908,7 @@ function lastAtOrBefore(arr,t){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const
 // Historische waardering: nooit een actuele koers terugprojecteren of ontbrekende koers als nul boeken.
 function chartValuation(id,t,now,series){
   const valid=p=>Number.isFinite(p)&&p>0;
-  if(t===now){const p=prices[id]?.price;return valid(p)?{price:p,status:'observed'}:{price:null,status:'unknown'}}
+  if(t===now)return quoteQuality(prices[id],now)
   const c=series||[],j=lastAtOrBefore(c,t),point=c[j];
   if(point&&valid(point[1])&&t-point[0]<=1.5*DAY)return {price:point[1],status:'observed'};
   const estimate=priceEst(id,t);
@@ -1936,7 +1951,7 @@ async function portfolioSeries(range,unit){
       const [,q,cost,r]=st[i];inv+=cost;real+=r;if(q<=1e-12)continue;
       costs[id]=cost;
       if(valuation.status==='unknown'){unknown.push(id);continue}
-      if(valuation.status==='estimated')estimated.push(id);
+      if(valuation.status==='estimated'||valuation.status==='stale')estimated.push(id);
       value+=q*px;coins[id]=q*px;
     }
     const k=K(t);for(const id in coins)coins[id]*=k;for(const id in pxs)pxs[id]*=k;
@@ -2129,9 +2144,9 @@ async function drawPortfolioChart(){
   if(!g){$('#pperiod').innerHTML='';return}
   txDots(g,pv==='ptotal'?'ptotal':as?pv:'total');
   chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
-  $('#pperiod').innerHTML=`<span>Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte historische koersen</span>':''}${res.partial?'<span class="warn-mark">niet alle koersen geladen</span>':''}${res.from?`<span>koersen beschikbaar vanaf ${new Date(res.from).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}`;
+  $('#pperiod').innerHTML=`<span>Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte of verouderde koersen</span>':''}${res.partial?'<span class="warn-mark">niet alle koersen geladen</span>':''}${res.from?`<span>koersen beschikbaar vanaf ${new Date(res.from).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}`;
   const hv=$('#heroVal'),hp=$('#heroPl'),hs=$('#heroSub'),oV=hv.innerHTML,oP=hp.innerHTML,oS=hs?hs.innerHTML:'',wc=hasCashTx();
-  pfHover(g,p=>{const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte historische koers':'');hs.classList.remove('rest')}
+  pfHover(g,p=>{const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte of verouderde koers':'');hs.classList.remove('rest')}
       hp.innerHTML=`<span class="static pl-toggle ${cls(pl)}"><span class="m">${signed(pl)}</span> <span>(${pct(p[2]>0?pl/p[2]*100:null)})</span> <small>${pfWhen(p)}</small></span>`;
       if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.indexOf(p))},
     ()=>{hv.innerHTML=oV;hp.innerHTML=oP;if(hs){hs.innerHTML=oS;hs.classList.toggle('rest',!/ontbreekt/.test(oS))}if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.length-1)});
@@ -2156,7 +2171,7 @@ async function drawPfZoom(){
   if(res.unknown||res.btcUnknown){wrap.innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: koersinformatie onvolledig.</div>';$('#pzInfo').innerHTML='';$('#pzHint').textContent='';return}
   inUnit(()=>{const pv=settings.pView,as=['assets','pct','ptotal'].includes(pv),g=as?paintAssets(wrap,res,{big:true,pct:pv!=='assets',tot:pv==='ptotal'}):paintPf(wrap,res,{my:'z'+my,big:true});if(!g){$('#pzInfo').innerHTML='';return}txDots(g,pv==='ptotal'?'ptotal':as?pv:'total');chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
     const info=$('#pzInfo'),line=p=>{const pl=p[1]-p[2];return `<span class="label">${p===g.pts[g.pts.length-1]?'Nu':pfWhen(p)}</span><b class="m">${p[4]?.estimated?.length?'≈ ':''}${money(p[1],2)}</b><span class="m ${cls(pl)}">${signed(pl)} (${pct(p[2]>0?pl/p[2]*100:null)})</span>`};
-    const def=()=>`${line(g.pts[g.pts.length-1])}<span class="label">Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte historische koersen</span>':''}`;
+    const def=()=>`${line(g.pts[g.pts.length-1])}<span class="label">Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte of verouderde koersen</span>':''}`;
     const L=p=>as?assetLegend(g,g.pts.indexOf(p)):'',hc=hasCashTx();
     $('#pzHint').textContent='Beweeg de muis of je vinger over de grafiek voor de waarde op elk moment. Een open stip is een aankoop, een dichte stip een verkoop: ga erover of tik erop voor de details. '+(as
       ?(g.tot?'De lijn is op elk moment hoeveel je crypto waard was ten opzichte van wat je er op dat moment in had geïnvesteerd, in procenten. Boven 0% sta je in de plus. Het laatste punt is gelijk aan het percentage bij Totaal ongerealiseerd.':g.pct?'Elke lijn is op elk moment je resultaat op die munt: de waarde ten opzichte van wat je ervoor betaalde (gemiddelde aankoopprijs, met kosten). Bijkopen en verkopen tellen mee, en het laatste punt is gelijk aan het percentage in de tabel Bezittingen. Zolang je een munt niet had, staat er geen lijn. Alleen je zes grootste munten staan erin.'
@@ -2173,7 +2188,7 @@ function renderCoin(id){
   const txs=[...c.txs].reverse();
   $('#view').innerHTML=`<div class="coin-page">${btcHistoryNotice()}<div class="coin-grid"><div class="panel">
   <div class="coin-head">${coinIcon(c.meta,44)}
-    <div><div class="price-big" id="pxMain">${money(c.price)}</div><div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
+    <div><div class="price-big" id="pxMain">${money(c.price)}</div>${c.quote.status==='stale'?'<div class="hint">'+esc(quoteNotice(c.quote))+'</div>':''}<div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
     <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>
   <div class="chart-wrap" id="chart"><div class="chart-msg">Grafiek laden…</div></div>
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${ranges.map(([d,l])=>`<button type="button" data-range="${d}" class="${settings.range===d?'on':''}">${l}</button>`).join('')}</fieldset></div>
@@ -2227,7 +2242,7 @@ async function drawChart(c){
   if(!pts.length){$('#chart').innerHTML='<div class="chart-msg">Geen koersdata</div>';return}
   return inUnit(()=>{   // tekenen in de gekozen weergave-eenheid (koers in bitcoin: koers ÷ bitcoinkoers van dat moment)
   c=computeCoin(c.coinId);if(unitNow()==='BTC'){pts=pts.map(p=>[p[0],p[1]*K(p[0])]);if(pts.some(p=>!Number.isFinite(p[1]))){$('#chart').innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: historische Bitcoin-koersen ontbreken.</div>';return}}
-  if(c.price!=null&&Date.now()-pts[pts.length-1][0]>6e4)pts=[...pts,[Date.now(),c.price]];
+  if(c.price!=null&&c.quote.status==='observed'&&Date.now()-pts[pts.length-1][0]>6e4)pts=[...pts,[Date.now(),c.price]];
   const W=360,H=190,pt=14,pb=14;
   const t0=pts[0][0],t1=pts[pts.length-1][0];
   let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
