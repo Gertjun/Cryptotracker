@@ -84,7 +84,7 @@ function inUnit(fn){const o=UNIT_ON;UNIT_ON=true;try{return fn()}finally{UNIT_ON
 function inEUR(fn){const o=UNIT_ON;UNIT_ON=false;try{return fn()}finally{UNIT_ON=o}}
 // Gebruik uitsluitend een beschikbare koers rond het gevraagde tijdstip.
 function btcAt(ts){const now=Date.now(),q=ts<=now&&now-ts<15*6e4?quoteQuality({price:fx.btcEur,ts:fx.ts},now):chartValuation('bitcoin',ts,now),p=q.status==='observed'?q.price:null;return Number.isFinite(p)&&p>0?p:null}
-function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>txTime(t)<=Date.now()&&t.type!=='transfer'&&t.type!=='receive'&&!Number.isFinite(K(txTime(t),t)))}
+function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>txTime(t)<=Date.now()&&t.type!=='transfer'&&(t.type!=='receive'||(t.price||0)!==0||(t.fee||0)!==0)&&!Number.isFinite(K(txTime(t),t)))}
 function btcHistoryNotice(){return btcHistoryMissing()?'<p class="hint">Historische Bitcoin-koersen ontbreken; bedragen en resultaten die daarvan afhangen zijn onbekend.</p>':''}
 // 7/30-dagenverandering; in bitcoin-weergave ten opzichte van bitcoin over dezelfde periode
 function chP(ch,days){if(ch==null||unitNow()!=='BTC')return ch??null;const b0=btcAt(Date.now()-days*864e5);return b0>0&&fx.btcEur?((1+ch/100)/(fx.btcEur/b0)-1)*100:null}

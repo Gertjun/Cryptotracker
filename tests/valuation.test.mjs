@@ -7,7 +7,7 @@ const source=[part('function quoteQuality(','function quoteNotice('),part('funct
 const DAY=864e5,now=1800000000000;
 function setup({coins=[],prices={},hist={},chartCache={},estimate=()=>null,unit='EUR',txs=[],fx={btcEur:80000,ts:now}}={}){
  const Date={now:()=>now},data={hist},lastAtOrBefore=(a,t)=>a.findLastIndex(p=>p[0]<=t),priceEst=estimate,coinIds=()=>coins.map(c=>c.coinId),computeCoin=id=>coins.find(c=>c.coinId===id),TX=()=>txs,hasCashTx=()=>false,txTime=t=>t.ts,cashEffect=()=>[0,0],unitNow=()=>unit;
- return Function('DAY','Date','data','prices','chartCache','lastAtOrBefore','priceEst','coinIds','computeCoin','TX','hasCashTx','txTime','cashEffect','unitNow','fx',source+';return {quoteQuality,chartValuation,portfolio,snapshot,K,chU}')(DAY,Date,data,prices,chartCache,lastAtOrBefore,priceEst,coinIds,computeCoin,TX,hasCashTx,txTime,cashEffect,unitNow,fx);
+ return Function('DAY','Date','data','prices','chartCache','lastAtOrBefore','priceEst','coinIds','computeCoin','TX','hasCashTx','txTime','cashEffect','unitNow','fx',source+';return {quoteQuality,chartValuation,portfolio,snapshot,K,chU,btcHistoryMissing}')(DAY,Date,data,prices,chartCache,lastAtOrBefore,priceEst,coinIds,computeCoin,TX,hasCashTx,txTime,cashEffect,unitNow,fx);
 }
 const a={coinId:'a',qty:10,cost:1000,value:1200,ch24:5,realized:0,quote:{status:'observed'}},b={coinId:'b',qty:5,cost:1000,value:null,ch24:null,realized:0,quote:{status:'unknown'}};
 test('F01 incomplete current valuation',()=>{const p=setup({coins:[a,b]}).portfolio();assert.equal(p.value,1200);assert.equal(p.unreal,null);assert.equal(p.unrealPct,null);assert.equal(p.ch24,null)});
@@ -44,3 +44,12 @@ test('F17 sale fee boundaries',()=>{const a=ledger([]);for(const [fee,ok] of [[2
 test('F17 invalid sale fee suppresses return',()=>{const a=ledger([trade('a','buy',2,50,'2026-01-01'),trade('b','sell',1,100,'2026-01-02','A',110)]);assert.equal(a.computeCoin('x').incomplete,true);assert.equal(a.portfolio().unrealPct,null);assert.equal(a.coinStates('x').at(-1)[4],true)});
 test('F17 historical deficit remains after recovery',()=>{const txs=[trade('a','buy',2,100,'2026-01-01'),trade('b','sell',3,100,'2026-01-02'),trade('c','buy',2,100,'2026-01-03')];const before=JSON.stringify(txs),issues=ledger(txs).walletHistoryIssues(txs);assert.equal(issues.length,1);assert.equal(issues[0].qty,-1);assert.equal(issues[0].tx.id,'b');assert.equal(JSON.stringify(txs),before)});
 test('F17 wallet transfer and portfolio isolation',()=>{const txs=[trade('a','buy',2,100,'2026-01-01'),trade('b','transfer',1,0,'2026-01-02','A',0,'X','Y',.1),trade('c','sell',.9,100,'2026-01-03','A',0,'Y')];const a=ledger(txs);assert.equal(a.walletHistoryIssues(txs).length,0);assert.equal(a.walletHistoryIssues([...txs,trade('d','sell',1,100,'2026-01-04','B')])[0].kind,'negative');assert.equal(a.walletHistoryIssues([trade('e','transfer',1,0,'2026-01-01','A',0,'X','Y',1.1)])[0].kind,'invalidTransfer')});
+
+test('EA-02 BTC history warning covers received coins with basis or fees, not zero-cost or future entries',()=>{
+ const t=now-DAY,base={type:'receive',coinId:'ethereum',qty:1,ts:t,price:0,fee:0};
+ for(const [tx,expected] of [[base,false],[{...base,price:100},true],[{...base,fee:2},true],[{...base,price:100,ts:now+1},false],[{...base,type:'transfer'},false],[{...base,type:'buy',coinId:'bitcoin',price:40000},false]]){
+   assert.equal(setup({unit:'BTC',txs:[tx]}).btcHistoryMissing(),expected);
+ }
+ assert.equal(setup({unit:'BTC',txs:[{...base,price:100}],hist:{bitcoin:{[Math.floor(t/DAY)]:[t,40000]}}}).btcHistoryMissing(),false);
+ assert.equal(setup({unit:'EUR',txs:[{...base,price:100}]}).btcHistoryMissing(),false);
+});
