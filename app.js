@@ -84,7 +84,7 @@ function inUnit(fn){const o=UNIT_ON;UNIT_ON=true;try{return fn()}finally{UNIT_ON
 function inEUR(fn){const o=UNIT_ON;UNIT_ON=false;try{return fn()}finally{UNIT_ON=o}}
 // Gebruik uitsluitend een beschikbare koers rond het gevraagde tijdstip.
 function btcAt(ts){const now=Date.now(),q=ts<=now&&now-ts<15*6e4?quoteQuality({price:fx.btcEur,ts:fx.ts},now):chartValuation('bitcoin',ts,now),p=q.status==='observed'?q.price:null;return Number.isFinite(p)&&p>0?p:null}
-function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>t.type!=='transfer'&&t.type!=='receive'&&!Number.isFinite(K(txTime(t),t)))}
+function btcHistoryMissing(){return unitNow()==='BTC'&&TX().some(t=>txTime(t)<=Date.now()&&t.type!=='transfer'&&t.type!=='receive'&&!Number.isFinite(K(txTime(t),t)))}
 function btcHistoryNotice(){return btcHistoryMissing()?'<p class="hint">Historische Bitcoin-koersen ontbreken; bedragen en resultaten die daarvan afhangen zijn onbekend.</p>':''}
 // 7/30-dagenverandering; in bitcoin-weergave ten opzichte van bitcoin over dezelfde periode
 function chP(ch,days){if(ch==null||unitNow()!=='BTC')return ch??null;const b0=btcAt(Date.now()-days*864e5);return b0>0&&fx.btcEur?((1+ch/100)/(fx.btcEur/b0)-1)*100:null}
@@ -231,13 +231,11 @@ function totalF(t){if(isOther(t.type))return '–';const v=txTotal(t),off=unitNo
   return (off?`<span class="warn-mark" title="Geen hele centen (${plainNum(v)}): controleer aantal, betaald bedrag en kosten met je afschrift">≈ </span>`:'')+money(atT(v,t),2)}
 const isCash=t=>t==='deposit'||t==='withdraw';
 const TYPE_L={buy:'Koop',sell:'Verkoop',deposit:'Storting',withdraw:'Opname',receive:'Ontvangen',transfer:'Overboeking'};
-const hasCashTx=()=>TX().some(t=>isCash(t.type));
+const hasCashTx=()=>TX().some(t=>txTime(t)<=Date.now()&&isCash(t.type));
 // Effect van een transactie op je cash en op 'netto gestort' (stortingen − opnames)
 // 'Alles samen': in een portefeuille zonder cash-transacties telt een aankoop als inleg (en een verkoop als opname),
 // net zoals die portefeuille los wordt getoond; anders zou zijn aankoop de cash van een andere portefeuille verlagen.
-let _cp={k:'',src:null,v:null};
-function noCashPf(x){if(curPf()!=='__all')return false;const k=data.txs.length+'|'+data.updated;
-  if(_cp.k!==k||_cp.src!==data.txs){const s=new Set();data.txs.forEach(t=>{if(isCash(t.type))s.add(pfOf(t))});_cp={k,src:data.txs,v:s}}return !_cp.v.has(pfOf(x))}
+function noCashPf(x){if(curPf()!=='__all')return false;const now=Date.now();return !data.txs.some(t=>pfOf(t)===pfOf(x)&&isCash(t.type)&&txTime(t)<=now)}
 function cashEffect(x){const f=x.fee||0;
   if((x.type==='buy'||x.type==='sell')&&noCashPf(x))return[0,x.type==='buy'?txTotal(x):-txTotal(x)];
   if(x.type==='deposit')return[x.amount-f,x.amount];
@@ -265,6 +263,7 @@ function computeCoin(coinId){
   const meta={coinId,name:last.name||w.name,symbol:last.symbol||w.symbol,image:last.image||w.image};
   const lots=[],sellInfo={};let realized=0,totalBought=0,incomplete=false;
   for(const t of txs){
+    if(txTime(t)>Date.now())continue;
     const fee=t.fee||0;
     if(isIn(t)){const pr=t.price||0,k=K(txTime(t),t),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
     else if(t.type==='transfer'){   // overboeking: alleen de netwerkkosten (in munten) verdwijnen uit je bezit
@@ -297,6 +296,7 @@ const accounts=()=>[...new Set(TX().flatMap(t=>[t.acct,t.to]).filter(Boolean))].
 function acctSummary(){
   const m={},A=n=>m[n||'']||(m[n||'']={name:n||'',coins:{},cash:0,hasCash:false});
   for(const t of TX()){
+    if(txTime(t)>Date.now())continue;
     const a=A(t.acct);
     if(isCash(t.type)){a.hasCash=true;a.cash+=cashEffect(t)[0];continue}
     if(t.type==='transfer'){a.coins[t.coinId]=(a.coins[t.coinId]||0)-t.qty;const b=A(t.to);b.coins[t.coinId]=(b.coins[t.coinId]||0)+t.qty-(t.feeQty||0);continue}
@@ -313,14 +313,14 @@ function migrateAccounts(){
   if(ch)saveData();
 }
 function portfolio(){
-  const coins=coinIds().map(computeCoin);
+  const coins=coinIds().map(computeCoin).filter(c=>!c.txs||c.txs.some(t=>txTime(t)<=Date.now()));
   const open=coins.filter(c=>c.qty>1e-12),closed=coins.filter(c=>c.qty<=1e-12);
   let value=0,cost=0,ch=0,missing=false,realized=0,chMissing=false;const stale=open.filter(c=>c.quote.status==='stale');
   for(const c of coins){realized+=c.realized}
   for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(Number.isFinite(c.ch24)&&c.ch24>-100)ch+=c.value-c.value/(1+c.ch24/100);else chMissing=true}
   const incomplete=coins.some(c=>c.incomplete);const unreal=missing||incomplete?null:value-cost;
   const hasCash=hasCashTx();let cash=0,dep=0;
-  if(hasCash)for(const x of TX()){const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
+  if(hasCash)for(const x of TX()){if(txTime(x)>Date.now())continue;const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
   cash=Math.round(cash*1e8)/1e8;dep=Math.round(dep*1e8)/1e8;   // rekenruis (0,000000000009) wegwerken
   const total=value+cash,ret=missing||incomplete?null:total-dep;
   return{open,closed,value,cost,unreal,unrealPct:!missing&&cost>0?unreal/cost*100:null,ch24:missing||incomplete||stale.length||chMissing?null:ch,ch24Pct:!missing&&!incomplete&&!stale.length&&!chMissing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,incomplete,
@@ -609,7 +609,7 @@ function renderTxs(){
   $('#view').innerHTML=`${btcHistoryNotice()}<div class="txp${txOpen?' open':''}"><div class="tx-actions"><button type="button" class="link" data-act="csvfiltered">Exporteren (CSV)</button></div><div class="filters">
     <label class="sr-only" for="tf_q">Zoek op munt of notitie</label><input id="tf_q" type="search" enterkeyhint="search" placeholder="Zoek op munt of notitie" value="${esc(txf.q)}" autocomplete="off">
     <button type="button" class="filt-btn" data-act="txfilt" aria-expanded="${txOpen}" aria-controls="txMore">Filter<span class="filt-n" id="filtN"></span></button>
-    <div class="tx-more" id="txMore"><fieldset class="seg"><legend class="sr-only">Soort transactie</legend>${[['all','Alle'],['buy','Koop'],['sell','Verkoop'],...(hasCashTx()?[['cash','Cash']]:[]),...(data.txs.some(t=>isOther(t.type))?[['other','Overig']]:[])].map(([v,l])=>`<button type="button" data-tf="${v}" class="${v} ${txf.type===v?'on':''}">${l}</button>`).join('')}</fieldset>
+    <div class="tx-more" id="txMore"><fieldset class="seg"><legend class="sr-only">Soort transactie</legend>${[['all','Alle'],['buy','Koop'],['sell','Verkoop'],...(TX().some(t=>isCash(t.type))?[['cash','Cash']]:[]),...(data.txs.some(t=>isOther(t.type))?[['other','Overig']]:[])].map(([v,l])=>`<button type="button" data-tf="${v}" class="${v} ${txf.type===v?'on':''}">${l}</button>`).join('')}</fieldset>
     <label class="sr-only" for="tf_coin">Munt</label><select id="tf_coin"><option value="all">Alle munten</option>${coins.map(c=>`<option value="${esc(c.coinId)}"${txf.coin===c.coinId?' selected':''}>${esc(c.meta.name)}</option>`).join('')}</select>
     <label class="sr-only" for="tf_year">Jaar</label><select id="tf_year"><option value="all">Alle jaren</option>${years.map(y=>`<option${txf.year===y?' selected':''}>${y}</option>`).join('')}</select>
     ${accts.length?`<label class="sr-only" for="tf_acct">Broker of wallet</label><select id="tf_acct"><option value="all">Alle brokers/wallets</option>${accts.map(a=>`<option${txf.acct===a?' selected':''}>${esc(a)}</option>`).join('')}</select>`:''}</div>
@@ -628,7 +628,7 @@ function txWhat(t,sym){   // korte omschrijving: aantal @ koers / ontvangen / va
 }
 const feeTxt=(t,sym)=>t.type==='transfer'?(t.feeQty?`${qtyf(t.feeQty)}${sym?' '+sym:''}`:'–'):(t.fee?money(atT(t.fee,t),2):'–');
 function txOutcome(t,c){
-  if(!c)return{};
+  if(txTime(t)>Date.now()||!c)return{};
   if(isIn(t)){const l=c.lotMap[t.id];
     if(!l)return{};
     if(l.remaining<=1e-12)return{sold:true};
@@ -649,8 +649,8 @@ function fillTxsInner(){
   let list=TX().filter(t=>(txf.type==='all'||t.type===txf.type||(txf.type==='cash'&&isCash(t.type))||(txf.type==='other'&&isOther(t.type)))&&(txf.acct==='all'||t.acct===txf.acct||t.to===txf.acct)&&(txf.coin==='all'||t.coinId===txf.coin)&&(txf.year==='all'||t.date.startsWith(txf.year))
       &&(!q||[t.name,t.symbol,t.note,t.acct,t.to,TYPE_L[t.type],isCash(t.type)?'cash':''].some(x=>(x||'').toLowerCase().includes(q))))
     .sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
-  let bought=0,sold=0,fees=0,real=0,dep=0;const showDep=hasCashTx();
-  for(const t of list){fees+=atT(t.fee||0,t);if(isCash(t.type)){dep+=atT(t.type==='deposit'?t.amount:-t.amount,t);continue}const tot=atT(txTotal(t),t);if(t.type==='buy')bought+=tot;else if(t.type==='sell')sold+=tot;if(t.type==='sell'||t.type==='transfer'){const o=txOutcome(t,cm[t.coinId]);if(o.pl!=null)real+=o.pl}}
+  let bought=0,sold=0,fees=0,real=0,dep=0;const showDep=TX().some(t=>isCash(t.type));
+  for(const t of list){if(txTime(t)>Date.now())continue;fees+=atT(t.fee||0,t);if(isCash(t.type)){dep+=atT(t.type==='deposit'?t.amount:-t.amount,t);continue}const tot=atT(txTotal(t),t);if(t.type==='buy')bought+=tot;else if(t.type==='sell')sold+=tot;if(t.type==='sell'||t.type==='transfer'){const o=txOutcome(t,cm[t.coinId]);if(o.pl!=null)real+=o.pl}}
   let sum=`<div class="tx-sum${showDep?'':' odd'}">
     <div class="stat"><div class="label">Transacties</div><div class="val">${list.length}</div></div>
     <div class="stat"><div class="label">Gekocht</div><div class="val m">${money(bought,2)}</div></div>
@@ -671,21 +671,21 @@ function fillTxsInner(){
     if(mk!==cur){flush();cur=mk}
     if(isCash(t.type)){const sg=t.type==='deposit'?1:-1;
       items+=`<li class="row" data-tx="${esc(t.id)}"><div class="coin-ph cash-ic">€</div>
-      <div class="grow"><div class="name"><button type="button" class="rowlink">Cash<span class="sr-only"> – transactie bewerken</span></button> <span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span></div>
+      <div class="grow"><div class="name"><button type="button" class="rowlink">Cash<span class="sr-only"> – transactie bewerken</span></button> <span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span>${txTime(t)>Date.now()?'<span class="note-xs label"> · Toekomstig</span>':''}</div>
       <div class="meta">${isNaN(d)?esc(t.date):tm(d,d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))}${t.acct?' · '+esc(t.acct):''}${t.note?' · '+esc(t.note):''}</div></div>
       <div class="right"><div class="v m ${sg>0?'up':''}">${sg>0?'+':'−'}${money(atT(t.amount,t),2)}</div>${t.fee?`<div class="note-xs label">kosten <span class="m">${money(atT(t.fee,t),2)}</span></div>`:''}</div></li>`;continue}
     const right=o.sold?'<div class="note-sm label">volledig verkocht</div>':o.pl==null?'':`<div class="chg ${cls(o.pl)}"><span class="m">${signed(o.pl)}</span>${o.pp==null?'':' '+pct(o.pp)}</div>${o.realized?'<div class="note-xs label">gerealiseerd</div>':o.transfer?'<div class="note-xs label">netwerkkosten</div>':''}`;
     items+=`<li class="row" data-tx="${esc(t.id)}">${coinIcon({coinId:t.coinId,symbol:t.symbol,image:t.image})}
-      <div class="grow"><div class="name nt"><button type="button" class="rowlink nm">${esc(t.name)}<span class="sr-only"> – transactie bewerken</span></button><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span></div>
+      <div class="grow"><div class="name nt"><button type="button" class="rowlink nm">${esc(t.name)}<span class="sr-only"> – transactie bewerken</span></button><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span>${txTime(t)>Date.now()?'<span class="note-xs label"> · Toekomstig</span>':''}</div>
       <div class="meta">${isNaN(d)?esc(t.date):tm(d,d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))}${t.acct&&t.type!=='transfer'?' · '+esc(t.acct):''} · ${txWhat(t,sym)}</div></div>
       <div class="right"><div class="v m">${totalF(t)}</div>${right}</div></li>`;
   }
   flush();
   const tbl=`<div class="tbl-wrap only-d"><table class="tbl"><caption class="sr-only">Transacties</caption><thead><tr><th scope="col" class="l">Datum</th><th scope="col" class="l">Munt</th><th scope="col" class="l">Type</th>${TXH}</tr></thead><tbody>${list.map(t=>{
-    if(isCash(t.type))return `<tr data-tx="${esc(t.id)}"><td class="l"><button type="button" class="rowlink">${tm(t.date,new Date(t.date).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}))}<span class="sr-only"> – transactie bewerken</span></button></td><td class="l"><div class="coin-cell"><div class="ph-sm coin-ph cash-ic">€</div><span>Cash</span></div></td><td class="l"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span></td><td>–</td><td>–</td><td class="m ${t.type==='deposit'?'up':''}">${t.type==='deposit'?'+':'−'}${money(atT(t.amount,t),2)}</td><td class="m">${t.fee?money(atT(t.fee,t),2):'–'}</td><td class="l note-cell">${esc([t.acct,t.note].filter(Boolean).join(' · '))}</td><td>–</td><td>–</td><td>–</td></tr>`;
+    if(isCash(t.type))return `<tr data-tx="${esc(t.id)}"><td class="l"><button type="button" class="rowlink">${tm(t.date,new Date(t.date).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}))}<span class="sr-only"> – transactie bewerken</span></button></td><td class="l"><div class="coin-cell"><div class="ph-sm coin-ph cash-ic">€</div><span>Cash</span></div></td><td class="l"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span>${txTime(t)>Date.now()?'<span class="note-xs label"> · Toekomstig</span>':''}</td><td>–</td><td>–</td><td class="m ${t.type==='deposit'?'up':''}">${t.type==='deposit'?'+':'−'}${money(atT(t.amount,t),2)}</td><td class="m">${t.fee?money(atT(t.fee,t),2):'–'}</td><td class="l note-cell">${esc([t.acct,t.note].filter(Boolean).join(' · '))}</td><td>–</td><td>–</td><td>–</td></tr>`;
     const o=txOutcome(t,cm[t.coinId]),sym=esc((t.symbol||'').toUpperCase());
     const val=o.sold?'<span class="label">verkocht</span>':o.realized?'<span class="label">gerealiseerd</span>':o.transfer?'<span class="label">overboeking</span>':o.val!=null?money(o.val,2)+(o.partial?`<div class="note-xs label">nog ${qtyf(o.rem)}</div>`:''):'–';
-    return `<tr data-tx="${esc(t.id)}"><td class="l"><button type="button" class="rowlink">${tm(t.date,new Date(t.date).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}))}<span class="sr-only"> – transactie bewerken</span></button></td><td class="l"><div class="coin-cell" title="${esc(t.name)}">${coinIcon({coinId:t.coinId,symbol:t.symbol,image:t.image},28)}<span>${sym||esc(t.name)}<span class="sr-only"> ${esc(t.name)}</span></span></div></td><td class="l"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span></td><td class="m">${qtyf(t.qty)}</td><td>${isOther(t.type)?'–':priceH(atT(t.price,t))}</td><td class="m">${totalF(t)}</td><td class="m">${feeTxt(t,'')}</td>${noteCell(t)}<td class="m">${val}</td><td class="m ${cls(o.pl)}"><b>${o.pl==null?'–':signed(o.pl)}</b></td><td class="${cls(o.pp)}"><b>${pct(o.pp)}</b></td></tr>`}).join('')}</tbody></table></div>`;
+    return `<tr data-tx="${esc(t.id)}"><td class="l"><button type="button" class="rowlink">${tm(t.date,new Date(t.date).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}))}<span class="sr-only"> – transactie bewerken</span></button></td><td class="l"><div class="coin-cell" title="${esc(t.name)}">${coinIcon({coinId:t.coinId,symbol:t.symbol,image:t.image},28)}<span>${sym||esc(t.name)}<span class="sr-only"> ${esc(t.name)}</span></span></div></td><td class="l"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span>${txTime(t)>Date.now()?'<span class="note-xs label"> · Toekomstig</span>':''}</td><td class="m">${qtyf(t.qty)}</td><td>${isOther(t.type)?'–':priceH(atT(t.price,t))}</td><td class="m">${totalF(t)}</td><td class="m">${feeTxt(t,'')}</td>${noteCell(t)}<td class="m">${val}</td><td class="m ${cls(o.pl)}"><b>${o.pl==null?'–':signed(o.pl)}</b></td><td class="${cls(o.pp)}"><b>${pct(o.pp)}</b></td></tr>`}).join('')}</tbody></table></div>`;
   out.innerHTML=sum+`<div class="only-m">${mob}</div>`+tbl+(all>list.length?`<button type="button" class="mt-14 btn sec" data-act="txmore">Toon meer (${list.length} van ${all})</button>`:'');
 }
 // Kolomkoppen van de transactietabellen. data-p: past de tabel niet op het scherm, dan verdwijnen eerst de kolommen
@@ -790,7 +790,7 @@ function txTable(txs,c){
       else if(l&&c.price!=null){val=money(l.remaining*c.price,2)+(l.remaining<t.qty-1e-12?`<div class="note-xs label">nog ${qtyf(l.remaining)}</div>`:'');pl=l.remaining*(c.price-l.unit);pp=l.unit>0?(c.price/l.unit-1)*100:null}}
     else if(t.type==='transfer'){const s=c.sellInfo[t.id]||{};pl=s.pl??null;val='<span class="label">overboeking</span>'}
     else{const s=c.sellInfo[t.id]||{};pl=s.pl;pp=s.pct;val='<span class="label">gerealiseerd</span>'}
-    return `<tr data-tx="${esc(t.id)}"><td class="l"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span></td><td class="l"><button type="button" class="rowlink">${tm(t.date,fmtDate(t.date),t.date.length>10)}<span class="sr-only"> – transactie bewerken</span></button></td><td class="m">${qtyf(t.qty)}</td><td>${isOther(t.type)?'–':priceH(atT(t.price,t))}</td><td class="m">${totalF(t)}</td><td class="m">${feeTxt(t,'')}</td>${noteCell(t)}<td class="m">${val}</td><td class="m ${cls(pl)}"><b>${pl==null?'–':signed(pl)}</b></td><td class="${cls(pp)}"><b>${pp==null?(t.type==='receive'?'<span class="w-normal label">gratis</span>':'–'):pct(pp)}</b></td></tr>`}).join('')}</tbody></table></div>`;
+    return `<tr data-tx="${esc(t.id)}"><td class="l"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span>${txTime(t)>Date.now()?'<span class="note-xs label"> · Toekomstig</span>':''}</td><td class="l"><button type="button" class="rowlink">${tm(t.date,fmtDate(t.date),t.date.length>10)}<span class="sr-only"> – transactie bewerken</span></button></td><td class="m">${qtyf(t.qty)}</td><td>${isOther(t.type)?'–':priceH(atT(t.price,t))}</td><td class="m">${totalF(t)}</td><td class="m">${feeTxt(t,'')}</td>${noteCell(t)}<td class="m">${val}</td><td class="m ${cls(pl)}"><b>${pl==null?'–':signed(pl)}</b></td><td class="${cls(pp)}"><b>${pp==null?(t.type==='receive'?'<span class="w-normal label">gratis</span>':'–'):pct(pp)}</b></td></tr>`}).join('')}</tbody></table></div>`;
 }
 // kolom Broker · notitie: te lange tekst wordt afgekapt (…), de volledige tekst staat in de tooltip
 function noteCell(t){const x=esc([t.type==='transfer'?`${t.acct||'?'} → ${t.to||'?'}`:t.acct,t.note].filter(Boolean).join(' · '));return `<td class="l note-cell"${x?` title="${x}"`:''}>${x}</td>`}
@@ -918,7 +918,7 @@ function priceAt(id,ts){
 function knownPts(id){
   if(estCacheRevision!==estRevision){estPts={};estCacheRevision=estRevision}
   if(estPts[id])return estPts[id];
-  const a=[];for(const t of data.txs)if(t.coinId===id&&(t.type==='buy'||t.type==='sell')&&t.price>0)a.push([txTime(t),+t.price]);
+  const a=[];for(const t of data.txs)if(txTime(t)<=Date.now()&&t.coinId===id&&(t.type==='buy'||t.type==='sell')&&t.price>0)a.push([txTime(t),+t.price]);
   const h=data.hist?.[id];if(h)for(const k in h)if(h[k]&&h[k][1]>0)a.push([h[k][0],h[k][1]]);
   for(const k in chartCache)if(k.startsWith(id+'|'))for(const q of chartCache[k].pts)if(q[1]>0)a.push(q);
   a.sort((x,y)=>x[0]-y[0]);return estPts[id]=a;
@@ -972,7 +972,7 @@ function pLabel(u,ts,long){const d=new Date(ts);
 // rendementsreeks per periode (los van het rapportscherm, ook gebruikt door het vergrote scherm)
 function retSeries(u,n){
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const hc=hasCashTx(),now=Date.now(),first=Math.min(...TX().map(txTime)),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
+  const hc=hasCashTx(),now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
   const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
   return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),end:hc?o.total:o.crypto,miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
 }
@@ -1037,7 +1037,7 @@ const pSeg=(key,u)=>`<fieldset class="seg mini"><legend class="sr-only">Periode 
 const monthLbl=(ts,o={month:'short'})=>new Date(ts).toLocaleDateString('nl-NL',o).replace('.','');
 function repJanCard(){
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const hasCash=hasCashTx(),now=Date.now(),first=Math.min(...TX().map(txTime)),fd=new Date(first),nd=new Date(now);
+  const hasCash=hasCashTx(),now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
   // 1. waarde op 1 januari
   const years=[];for(let y=fd.getFullYear()+1;y<=nd.getFullYear();y++)years.push(y);
   const jan=years.reverse().map(y=>({y,o:snapshot(new Date(y,0,1).getTime(),S)}));
@@ -1250,11 +1250,11 @@ function renderReports(){
   const cols=(a,b)=>`${repTabsHTML(tab)}${note}<div class="rep-grid"><div class="rep-col">${a}</div><div class="rep-col">${b}</div></div>`;
   const ord0=(h,n)=>h.replace('<div class="card','<div style="order:'+n+'" class="card');
   if(tab==='plannen'){$('#view').innerHTML=cols(ord0(goalsCard(false),1)+ord0(allocCard(),3),ord0(plansCard(),2));initAlloc();return}
-  if(!TX().length){$('#view').innerHTML=`${repTabsHTML(tab)}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
+  if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
   if(tab==='vergelijken'){$('#view').innerHTML=cols(ord0(whatIfCard(),1)+ord0(benchCard(),4)+ord0(cmpCard(),6),ord0(riskCard(),2)+ord0(betaCard(),3)+ord0(dcaCard(),5));initWhatIf();fitBars();return}
   if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(...TX().map(txTime)),fd=new Date(first),nd=new Date(now);
+  const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
   const metric=o=>hasCash?o.total-o.dep:o.crypto-o.inv+o.real;   // resultaat tot dan toe (stortingen/aankopen tellen niet als winst)
 
   // 2. rendement per dag/week/maand/jaar
@@ -1277,7 +1277,7 @@ function renderReports(){
 
   // 4. inleg per dag/week/maand/jaar
   const iu=PU[settings.repIn]?settings.repIn:'month',[IL,il,IN]=PU[iu];
-  const flowFor=(u,n)=>pList(u,first,now).slice(-n).map(a=>{const b=pNext(u,a);let v=0;for(const t of TX()){const tt=txTime(t);if(tt<a||tt>=b)continue;
+  const flowFor=(u,n)=>pList(u,first,now).slice(-n).map(a=>{const b=pNext(u,a);let v=0;for(const t of TX()){const tt=txTime(t);if(tt<a||tt>=b||tt>now)continue;
     if(hasCash){if(t.type==='deposit')v+=t.amount;else if(t.type==='withdraw')v-=t.amount}else if(t.type==='buy')v+=txTotal(t);else if(t.type==='sell')v-=txTotal(t)}return{ts:a,v}});
   const avgOf=fl=>{const f=fl.findIndex(x=>Math.abs(x.v)>0.005),n=f<0?fl.length:fl.length-f;return{n,avg:fl.slice(-n).reduce((s,x)=>s+x.v,0)/n}};
   const inflow=flowFor(iu,IN),A=avgOf(inflow),M=avgOf(flowFor('month',12));   // vooruitblik altijd op basis van het maandgemiddelde
@@ -1308,7 +1308,7 @@ function sinceCard(){
   // Resultaat = waardeverandering min wat je er sindsdien in stopte (stortingen, of zonder cash: aankopen − verkopen).
   // In bitcoin telt alles tegen de bitcoinkoers van het moment zelf (K).
   if(portfolio().missing||portfolio().incomplete||portfolio().stale.length||v.missing||btcHistoryMissing()||!Number.isFinite(K(v.ts)))return '';
-  const n=visitNow(),k0=K(v.ts),hc=hasCashTx(),flow=TX().filter(t=>txTime(t)>v.ts).reduce((a,t)=>a+K(txTime(t))*(hc?cashEffect(t)[1]:t.type==='buy'?txTotal(t):t.type==='sell'?-txTotal(t):0),0);
+  const n=visitNow(),k0=K(v.ts),hc=hasCashTx(),flow=TX().filter(t=>txTime(t)>v.ts&&txTime(t)<=Date.now()).reduce((a,t)=>a+K(txTime(t))*(hc?cashEffect(t)[1]:t.type==='buy'?txTotal(t):t.type==='sell'?-txTotal(t):0),0);
   const vt=v.total*k0,dv=n.total-vt,dm=dv-flow;
   const mv=coinIds().map(computeCoin).filter(c=>c.qty>1e-12&&v.prices[c.coinId]&&c.price!=null).map(c=>{const b=v.prices[c.coinId]*k0;return {c,ch:(c.price/b-1)*100,eur:c.qty*(c.price-b)}}).sort((a,b)=>b.ch-a.ch);
   const hits=live(data.alerts).filter(a=>a.hit&&a.hit>v.ts),newTx=TX().filter(t=>(t.created||0)>v.ts&&t.dev!==devId()).length;
@@ -1334,7 +1334,7 @@ function retRange(u,from,to){   // resultaat per periode voor periodes die begin
 }
 function calCard(){
   // Rendementskalender per dag (maand bladeren), week of maand (jaar bladeren) of jaar (alles)
-  const u=PU[settings.calU]?settings.calU:'day',now=Date.now(),first=Math.min(...TX().map(txTime));
+  const u=PU[settings.calU]?settings.calU:'day',now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
   const yearNav=u==='week'||u==='month',navU=u==='day'?'month':'year';
   const cur=pStart(navU,now),minN=pStart(navU,first);
   let m=u==='year'?0:+(u==='day'?settings.calMonth:settings.calYear)||cur;if(u!=='year'){if(m>cur)m=cur;if(m<minN)m=minN}
@@ -1380,7 +1380,7 @@ function coinContrib(from,to){
     const v=m(to)-m(from);if(Math.abs(v)>=0.005)out.push({id,name:c.name||id,sym:(c.symbol||id).toUpperCase(),v,est})}
   return out.sort((a,b)=>b.v-a.v)}
 function ctbCard(){
-  const u=CTB_U[settings.ctbU]?settings.ctbU:'month',now=Date.now(),first=Math.min(...TX().map(txTime));
+  const u=CTB_U[settings.ctbU]?settings.ctbU:'month',now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
   const cur=u==='all'?0:ctbStart(u,now),min=u==='all'?0:ctbStart(u,first);
   let a=u==='all'?first-1:Math.min(cur,Math.max(min,+settings.ctbAt>0?ctbStart(u,+settings.ctbAt):cur));
   const b=u==='all'?now:Math.min(ctbNext(u,a),now),rows=coinContrib(a,b),tot=rows.reduce((s,x)=>s+x.v,0),mx=Math.max(1e-9,...rows.map(x=>Math.abs(x.v)));
@@ -1421,9 +1421,9 @@ function printYear(Y){
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now,b=isCur?now:bEnd;
   const o1=snapshot(a,S,now),o2=snapshot(b,S,now),hc=hasCashTx(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
-  const inY=TX().filter(t=>{const tt=txTime(t);return tt>=a&&tt<bEnd}).sort((x,y)=>x.date.localeCompare(y.date));
+  const inY=TX().filter(t=>{const tt=txTime(t);return tt>=a&&tt<bEnd&&tt<=now}).sort((x,y)=>x.date.localeCompare(y.date));
   let real=0,fees=0,dep=0,wd=0,buy=0,sell=0;
-  for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs){const tt=txTime(t);if(tt<a||tt>=bEnd)continue;const si=c.sellInfo[t.id];if(si?.pl!=null)real+=si.pl}}
+  for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs){const tt=txTime(t);if(tt<a||tt>=bEnd||tt>now)continue;const si=c.sellInfo[t.id];if(si?.pl!=null)real+=si.pl}}
   for(const t of inY){fees+=t.fee||0;if(t.type==='deposit')dep+=t.amount;else if(t.type==='withdraw')wd+=t.amount;else if(t.type==='buy')buy+=txTotal(t);else if(t.type==='sell')sell+=txTotal(t)}
   const dl=ts=>new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
   const snapT=(o,label)=>`<h2>${label}</h2><table><caption class="sr-only">${label}</caption><tr><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Koers</th><th scope="col">Waarde</th></tr>
@@ -1472,7 +1472,7 @@ function dataIssues(){
   const off=TX().filter(t=>(t.type==='buy'||t.type==='sell')&&Math.abs(txTotal(t)*100-Math.round(txTotal(t)*100))>1e-6);
   off.slice(0,5).forEach(t=>out.push({lvl:'warn',t:`${esc(t.name)} op ${d(txTime(t))}: totaal ${plainNum(txTotal(t))} is geen heel bedrag in centen. Neem het betaalde bedrag over van je afschrift.`,tx:t.id}));
   if(off.length>5)out.push({lvl:'warn',t:`En nog ${off.length-5} transactie${off.length-5>1?'s':''} met een totaal dat niet op hele centen uitkomt (zie ≈ bij Transacties).`});
-  TX().filter(t=>txTime(t)>Date.now()+6e4).forEach(t=>out.push({lvl:'warn',t:`${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):esc(t.name)} heeft een datum in de toekomst (${d(txTime(t))}).`,tx:t.id}));
+  TX().filter(t=>txTime(t)>Date.now()).forEach(t=>out.push({lvl:'warn',t:`${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):esc(t.name)} heeft een datum in de toekomst (${d(txTime(t))}); telt nog niet mee in de financiële stand.`,tx:t.id}));
   const seen={};for(const t of TX()){const k=[t.type,t.coinId,t.qty??t.amount,t.date.slice(0,16)].join('|');if(seen[k])out.push({lvl:'info',t:`Mogelijk dubbel ingevoerd: ${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):qtyf(t.qty)+' '+S(t)} op ${d(txTime(t))}.`,tx:t.id});seen[k]=1}
   TX().filter(t=>t.type==='receive'&&/externe wallet/i.test(t.note||'')).slice(0,3).forEach(t=>out.push({lvl:'info',t:`${qtyf(t.qty)} ${S(t)} van een externe wallet (${d(txTime(t))}) staat op aankoopprijs € 0. Was dit een aankoop elders, voer die dan in als Koop.`,tx:t.id}));
   if(syncState.s==='err')out.push({lvl:'info',t:`GitHub-synchronisatie mislukt: ${esc(syncState.msg)}.`,act:'settings'});
@@ -1488,7 +1488,7 @@ function openIssues(){openSheet(`<h2 class="h3">Controle</h2>${issuesList(dataIs
 // Doel: streefbedrag op een datum. Voortgang = je huidige waarde (crypto + cash als je cash bijhoudt).
 function monthlyInflow(){   // gemiddelde netto inleg per maand over de laatste 12 maanden
   const hc=hasCashTx(),now=Date.now(),a=pStart('month',now),from=new Date(a);from.setMonth(from.getMonth()-11);let v=0,firstT=Infinity;
-  for(const t of TX()){const tt=txTime(t);if(hc?isCash(t.type):(t.type==='buy'||t.type==='sell')){firstT=Math.min(firstT,tt);if(tt>=from.getTime())v+=hc?(t.type==='deposit'?t.amount:-t.amount):(t.type==='buy'?txTotal(t):-txTotal(t))}}
+  for(const t of TX()){const tt=txTime(t);if(tt>now)continue;if(hc?isCash(t.type):(t.type==='buy'||t.type==='sell')){firstT=Math.min(firstT,tt);if(tt>=from.getTime())v+=hc?(t.type==='deposit'?t.amount:-t.amount):(t.type==='buy'?txTotal(t):-txTotal(t))}}
   if(!isFinite(firstT))return 0;
   const months=Math.min(12,Math.max(1,(new Date(now).getFullYear()-new Date(Math.max(firstT,from.getTime())).getFullYear())*12+new Date(now).getMonth()-new Date(Math.max(firstT,from.getTime())).getMonth()+1));
   return v/months;
@@ -1612,7 +1612,7 @@ function dcaCard(){
 let benchFetch={};
 function benchData(bid){
   const hc=hasCashTx(),now=Date.now();
-  const flows=TX().filter(t=>hc?isCash(t.type)||(t.type==='buy'||t.type==='sell')&&noCashPf(t):(t.type==='buy'||t.type==='sell')).map(t=>({t:txTime(t),v:hc?cashEffect(t)[isCash(t.type)?0:1]:(t.type==='buy'?txTotal(t):-txTotal(t))})).sort((a,b)=>a.t-b.t);
+  const flows=TX().filter(t=>txTime(t)<=now).filter(t=>hc?isCash(t.type)||(t.type==='buy'||t.type==='sell')&&noCashPf(t):(t.type==='buy'||t.type==='sell')).map(t=>({t:txTime(t),v:hc?cashEffect(t)[isCash(t.type)?0:1]:(t.type==='buy'?txTotal(t):-txTotal(t))})).sort((a,b)=>a.t-b.t);
   if(!flows.length)return null;
   const h=data.hist?.[bid];let firstKnown=Infinity;if(h)for(const d in h)firstKnown=Math.min(firstKnown,h[d][0]);
   const px=t=>priceAt(bid,Math.max(t,firstKnown))??priceAt(bid,t);
@@ -1901,6 +1901,7 @@ function coinStates(id){
   const txs=TX().filter(t=>t.coinId===id).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
   const lots=[],st=[];let q=0,real=0,incomplete=false;
   for(const t of txs){
+    if(txTime(t)>Date.now())continue;
     const fee=t.fee||0;
     if(isIn(t)){lots.push({pf:pfOf(t),rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
     else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}if(left>1e-12)incomplete=true;real-=c;q-=(t.feeQty||0)-left}
@@ -1925,7 +1926,7 @@ function chartValuation(id,t,now=Date.now(),series=[]){
 }
 async function portfolioSeries(range,unit){
   const ids=coinIds(),now=Date.now();
-  const first=Math.min(...TX().map(txTime).filter(isFinite));
+  const first=Math.min(now,...TX().map(txTime).filter(t=>Number.isFinite(t)&&t<=now));
   const hrs=range==='1h'?1:range==='4h'?4:0;
   const days=hrs?'1':range==='max'?String(Math.min(365,Math.max(1,Math.ceil((now-first)/864e5)+1))):range;
   // Munten die je in de hele periode niet had (al eerder verkocht), hebben geen koers nodig: niet ophalen (3.23.3)
@@ -1949,7 +1950,7 @@ async function portfolioSeries(range,unit){
   }
   {const tt=TX().map(txTime).filter(t=>t>t0&&t<now-60000);if(tt.length)grid=[...new Set([...grid,...tt])].sort((a,b)=>a-b)}
   // Met cash: totale waarde (crypto + cash) afgezet tegen netto gestort; anders crypto tegen geïnvesteerd.
-  const withCash=hasCashTx(),cev=withCash?TX().map(x=>[txTime(x),...cashEffect(x)]).sort((a,b)=>a[0]-b[0]):[];
+  const withCash=hasCashTx(),cev=withCash?TX().filter(x=>txTime(x)<=now).map(x=>[txTime(x),...cashEffect(x)]).sort((a,b)=>a[0]-b[0]):[];
   let ci=0,cumC=0,cumD=0;
   const pts=grid.map(t=>{
     let value=0,inv=0,real=0;const coins={},pxs={},costs={},estimated=[],unknown=[];
@@ -2237,7 +2238,7 @@ function txRow(t,c){
     right=`<div class="note-xs label">Gerealiseerd</div><div class="chg ${cls(s.pl)}"><span class="m">${signed(s.pl)}</span> ${pct(s.pct)}</div>${s.oversold?'<div class="oversold label">meer verkocht dan gekocht</div>':''}`;
   }
   return `<li class="row" data-tx="${esc(t.id)}"><div class="grow">
-    <div class="tx-head"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span><button type="button" class="rowlink meta">${tm(t.date,fmtDate(t.date),t.date.length>10)}<span class="sr-only"> – transactie bewerken</span></button></div>
+    <div class="tx-head"><span class="tx-type ${esc(t.type)}">${TYPE_L[t.type]}</span>${txTime(t)>Date.now()?'<span class="note-xs label"> · Toekomstig</span>':''}<button type="button" class="rowlink meta">${tm(t.date,fmtDate(t.date),t.date.length>10)}<span class="sr-only"> – transactie bewerken</span></button></div>
     <div class="tx-what">${txWhat(t,esc(sym))}</div>
     <div class="meta">${[isOther(t.type)?'':`Totaal <span class="m">${totalF(t)}</span>`,(t.type==='transfer'?t.feeQty:t.fee)?`kosten <span class="m">${feeTxt(t,esc(sym))}</span>`:'',t.acct&&t.type!=='transfer'?esc(t.acct):'',t.note?esc(t.note):''].filter(Boolean).join(' · ')}</div>
   </div><div class="right">${right}</div></li>`;
