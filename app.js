@@ -1471,7 +1471,7 @@ function printYear(Y){
 }
 function exportCard(){
   const ys=[...new Set(TX().map(t=>+t.date.slice(0,4)))].sort((a,b)=>b-a);
-  return `<div class="card"><h2 class="h3">Exporteren</h2><p class="hint">Je transacties voor Excel, of een jaaroverzicht om te bewaren of af te drukken (kies "Opslaan als PDF" in het printvenster).</p>
+  return `<div class="card"><h2 class="h3">Exporteren</h2><p class="hint">Je transacties voor Excel, of een jaaroverzicht om te bewaren of af te drukken (kies "Opslaan als PDF" in het printvenster). CSV- en PDF-bestanden zijn onversleuteld; bewaar ze veilig.</p>
   <div class="export-row"><label class="sr-only" for="py">Jaar voor het jaaroverzicht</label><select class="bench-sel" id="py">${ys.map(y=>`<option>${y}</option>`).join('')}</select>
   <button type="button" class="btn-inline btn sec" data-act="printyear">Jaaroverzicht (PDF)</button>
   <button type="button" class="btn-inline btn sec" data-act="csvall">Transacties (CSV)</button></div></div>`;
@@ -2572,7 +2572,7 @@ function renderSettings(){
   </section>`)}
   ${pane('data',`<section class="card" aria-labelledby="st_bak"><h2 class="h3" id="st_bak">Back-up</h2>
   <p class="mt-0 hint">Een back-up is een bestand met al je gegevens (niet versleuteld). Bewaar het op een veilige plek.${settings.lastExport?` Laatste back-up: <b>${fmtTs(settings.lastExport)}</b>.`:''}</p>
-  <div class="two"><button type="button" class="btn sec" data-act="export">Exporteren</button><button type="button" class="btn sec" data-act="import">Importeren</button></div>
+  <p class="hint">Let op: de JSON-back-up is onversleuteld en bevat persoonlijke financiële gegevens. Bewaar deze veilig.</p><div class="two"><button type="button" class="btn sec" data-act="export">Exporteren</button><button type="button" class="btn sec" data-act="import">Importeren</button></div>
   <input type="file" id="s_file" accept="application/json,.json" hidden>
   </section>
   <section class="card" aria-labelledby="st_danger"><h2 class="h3" id="st_danger">Gevarenzone</h2>
@@ -2607,6 +2607,10 @@ function openSettings(){
   else render();
 }
 function setTopbarHTML(){return topbarHTML(null,'Instellingen',true)}
+// Exports are intentionally plaintext. Confirm at the user action boundary.
+function confirmPlainExport(format){
+  return confirm(format+' bevat persoonlijke financiële gegevens en is buiten de app niet door de versleutelde PWA-Core-kluis beschermd. Bewaar het bestand op een veilige plek en deel het alleen met wie je vertrouwt. Doorgaan met exporteren?');
+}
 function exportData(){
   settings.lastExport=Date.now();saveSettings();
   const blob=new Blob([JSON.stringify({app:'crypto-portfolio',exported:new Date().toISOString(),...data},null,2)],{type:'application/json'});
@@ -3132,9 +3136,9 @@ document.addEventListener('click',e=>{
     case 'lock':lockNow();break;
     case 'sinceclose':sinceDismissed=true;render();break;
     case 'issues':openIssues();break;
-    case 'csvall':exportCSV(TX());break;
-    case 'csvfiltered':{const ids=new Set([...document.querySelectorAll('#txOut .only-m [data-tx]')].map(e=>e.dataset.tx));exportCSV(data.txs.filter(t=>ids.has(t.id)));break}
-    case 'printyear':printYear(+($('#py')?.value||new Date().getFullYear()));break;
+    case 'csvall':if(confirmPlainExport('Het CSV-bestand'))exportCSV(TX());break;
+    case 'csvfiltered':{if(!confirmPlainExport('Het CSV-bestand'))break;const ids=new Set([...document.querySelectorAll('#txOut .only-m [data-tx]')].map(e=>e.dataset.tx));exportCSV(data.txs.filter(t=>ids.has(t.id)));break}
+    case 'printyear':if(confirmPlainExport('Het jaaroverzicht (PDF)'))printYear(+($('#py')?.value||new Date().getFullYear()));break;
     case 'reload':location.reload();break;
     case 'addgoal':openGoal();break;
     case 'savegoal':saveGoal(a.dataset.id);break;
@@ -3208,7 +3212,7 @@ document.addEventListener('click',e=>{
     case 'savetx':saveTx();break;
     case 'txmore':txLimit+=100;fillTxs();break;
     case 'deltx':deleteTx();break;
-    case 'export':exportData();break;
+    case 'export':if(confirmPlainExport('De JSON-back-up'))exportData();break;
     case 'import':$('#s_file').click();break;
     case 'refresh':refreshPrices(true).then(()=>toast('Koersen bijgewerkt'));break;
     case 'pairout':openPairOut().catch(e=>toast(e.message));break;
