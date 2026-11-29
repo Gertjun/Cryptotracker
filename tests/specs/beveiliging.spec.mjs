@@ -172,15 +172,17 @@ test('W59 ongeldige back-up wijzigt geen bestaande administratie',async({page})=
 test('W59 JSON-export vereist bevestiging en annuleren verandert laatste back-up niet',async({page})=>{
   await openApp(page);
   await page.evaluate(()=>openSettings());
+  await page.locator('[data-setsec=data]').click();
   const before=await page.evaluate(()=>settings.lastExport??null);
   const btn=page.locator('[data-act=export]');
+  await expect(btn).toBeVisible({timeout:5000});
   let downloads=0;page.on('download',()=>downloads++);
   page.once('dialog',async d=>{expect(d.message()).toContain('versleutelde PWA-Core-kluis');await d.dismiss()});
   await btn.click();
   expect(downloads).toBe(0);
   expect(await page.evaluate(()=>settings.lastExport??null)).toBe(before);
   page.once('dialog',async d=>{await d.accept()});
-  const dl=page.waitForEvent('download');await btn.click();
+  const dl=page.waitForEvent('download',{timeout:5000});await btn.click();
   expect((await dl).suggestedFilename()).toMatch(/^crypto-portfolio-.*\.json$/);
   expect(await page.evaluate(()=>settings.lastExport)).toBeGreaterThan(0);
 });
