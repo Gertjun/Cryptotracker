@@ -923,15 +923,15 @@ function knownPts(id){
 }
 function priceEst(id,ts){const a=knownPts(id);if(!a.length)return null;const i=lastAtOrBefore(a,ts),b=a[i],n=a[i+1];
   if(b&&n&&n[0]>b[0])return b[1]+(n[1]-b[1])*(ts-b[0])/(n[0]-b[0]);return (b||n)[1]}
-function snapshot(ts,S){   // stand van je portfolio op tijdstip ts
-  const o={coins:[],crypto:0,inv:0,real:0,cash:0,dep:0,missing:[]};
+function snapshot(ts,S,now=Date.now()){   // stand van je portfolio op tijdstip ts
+  const o={coins:[],crypto:0,inv:0,real:0,cash:0,dep:0,missing:[],unknown:[]};
   for(const id in S){const st=S[id],i=lastAtOrBefore(st,ts);if(i<0)continue;const [,q,cost,r]=st[i];o.inv+=cost;o.real+=r;if(q<=1e-12)continue;
-    const c=TX().find(t=>t.coinId===id)||{};let pr=priceAt(id,ts),v;
-    if(pr!=null)v=q*pr;else{o.missing.push((c.symbol||id).toUpperCase());pr=priceEst(id,ts);v=pr!=null?q*pr:cost}   // geschat
-    o.crypto+=v;
-    o.coins.push({id,name:c.name,symbol:c.symbol,qty:q,price:pr,value:v,est:o.missing.includes((c.symbol||id).toUpperCase())})}
+    const c=TX().find(t=>t.coinId===id)||{},quote=chartValuation(id,ts,now),pr=quote.price,v=pr==null?null:q*pr,sym=(c.symbol||id).toUpperCase();
+    if(quote.status==='unknown')o.unknown.push(sym);else if(quote.status!=='observed')o.missing.push(sym);
+    if(v!=null)o.crypto+=v;
+    o.coins.push({id,name:c.name,symbol:c.symbol,qty:q,price:pr,value:v,est:quote.status!=='observed'&&quote.status!=='unknown',status:quote.status})}
   for(const x of TX())if(txTime(x)<=ts){const [c,d]=cashEffect(x);o.cash+=c;o.dep+=d}
-  o.cash=Math.round(o.cash*1e8)/1e8;o.total=o.crypto+o.cash;o.coins.sort((a,b)=>(b.value??0)-(a.value??0));return o;
+  o.cash=Math.round(o.cash*1e8)/1e8;o.total=o.unknown.length?NaN:o.crypto+o.cash;if(o.unknown.length)o.crypto=NaN;o.coins.sort((a,b)=>(b.value??0)-(a.value??0));return o;
 }
 // bedragen in de staafdiagrammen: € 1.000 (heel bedrag) of € 43,50 (altijd 2 decimalen)
 function cmp(v,sign){const a=Math.round(Math.abs(v)*100)/100,whole=Math.abs(a-Math.round(a))<0.005;
@@ -972,7 +972,7 @@ function retSeries(u,n){
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const hc=hasCashTx(),now=Date.now(),first=Math.min(...TX().map(txTime)),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
   const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
-  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S),r={ts:a,v:metric(o)-metric(prev),end:hc?o.total:o.crypto,miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
+  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),end:hc?o.total:o.crypto,miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
 }
 const ZN={day:90,week:52,month:36,year:99};
 function renderRetZoom(){
@@ -996,12 +996,13 @@ function renderRetZoom(){
   <div class="mt-14 card"><table class="rt"><caption class="sr-only">Rendement per ${l}</caption><tr><th scope="col">${L}</th><th scope="col">Resultaat</th><th scope="col">Cumulatief</th><th scope="col">${hc?'Totale waarde':'Waarde crypto'} aan eind</th></tr>
   ${rows.map((r,i)=>`<tr><th scope="row">${pTime(u,r.ts,innerWidth>=500)}${i===0?' (tot nu)':''}</th><td class="m ${cls(r.v)}">${r.miss?'≈ ':''}${signed(r.v)}</td><td class="m ${cls(r.cum)}">${signed(r.cum)}</td><td class="m">${money(r.end,2)}</td></tr>`).join('')}</table>${rows.some(r=>r.miss)?'<p class="note-after hint">≈ = geen dagkoers bewaard; waarde geschat uit de dichtstbijzijnde bekende koersen (bijv. je eigen aankoopkoers).</p>':''}</div></div>`;
   titleDialog(z,'zoomTitle');if(fresh&&!z.open){try{z.showModal()}catch(e){z.setAttribute('open','')}}
-  fitBars();const zc=$('#zchart');zc.scrollLeft=zc.scrollWidth;   // nieuwste periode in beeld
+  fitBars();const zc=$('#zchart');if(zc)zc.scrollLeft=zc.scrollWidth;   // nieuwste periode in beeld
 }
 // Rendementsgrafiek met één y-as voor staven (resultaat per periode) én lijn (cumulatief)
 function niceStep(raw){const p=10**Math.floor(Math.log10(raw)),r=raw/p;return (r<1.5?1:r<3?2:r<7?5:10)*p}
 function retChart(items,o={}){
   const n=items.length;if(!n)return '';
+  if(items.some(i=>!Number.isFinite(i.v)))return '<p class="hint">Grafiek niet beschikbaar: koersinformatie onvolledig.</p>';
   const H=o.h||200;let c=0;const cum=items.map(i=>c+=i.v);
   let lo=Math.min(0,...items.map(i=>i.v),...cum),hi=Math.max(0,...items.map(i=>i.v),...cum);if(hi-lo<1e-9)hi=lo+1;
   const pad=(hi-lo)*(n>6?0.28:0.14);if(hi>0)hi+=pad;if(lo<0)lo-=pad;   // ruimte voor de bedragen bij de staven
@@ -1040,9 +1041,9 @@ function repJanCard(){
   const jan=years.reverse().map(y=>({y,o:snapshot(new Date(y,0,1).getTime(),S)}));
   const janCard=`<div class="card"><h2 class="h3">Waarde op 1 januari</h2><p class="hint">De peildatum voor box 3 in je belastingaangifte. Controleer altijd de actuele regels en waarderingen bij de Belastingdienst.</p>
   ${jan.length?jan.map(({y,o})=>`<details><summary class="yr"><span>1 januari ${y}</span><b class="m">${o.missing.length?'≈ ':''}${money(o.total,2)}</b></summary><div class="yr-d">
-    ${o.coins.map(c=>`<div><span>${esc(c.name||c.id)} · <span class="m">${qtyf(c.qty)}</span> ${esc((c.symbol||'').toUpperCase())}${c.price!=null?` à ${c.est?'≈ ':''}${money(c.price)}`:c.est?' · tegen aankoopwaarde':''}</span><span class="m">${c.est?'≈ ':''}${money(c.value,2)}</span></div>`).join('')}
+    ${o.coins.map(c=>`<div><span>${esc(c.name||c.id)} · <span class="m">${qtyf(c.qty)}</span> ${esc((c.symbol||'').toUpperCase())}${c.price!=null?` à ${c.est?'≈ ':''}${money(c.price)}`:c.status==='unknown'?' · koers onbekend':''}</span><span class="m">${c.est?'≈ ':''}${money(c.value,2)}</span></div>`).join('')}
     ${hasCash?`<div><span>Cash</span><span class="m">${money(o.cash,2)}</span></div>`:''}
-    ${o.missing.length?`<p class="note-after hint">≈ Geen dagkoers bewaard voor ${o.missing.join(', ')}; geschat uit de dichtstbijzijnde bekende koersen.</p>`:''}</div></details>`).join('')
+    ${o.missing.length?`<p class="note-after hint">≈ Geen dagkoers bewaard voor ${o.missing.join(', ')}; geschat uit de dichtstbijzijnde bekende koersen.</p>`:''}${o.unknown.length?`<p class="hint">Waarde onbekend: ${o.unknown.map(esc).join(', ')}.</p>`:''}</div></details>`).join('')
   :`<p class="hint">Je eerste peildatum is 1 januari ${nd.getFullYear()+1}.</p>`}</div>`;
 
   return janCard;
@@ -1257,7 +1258,7 @@ function renderReports(){
   // 2. rendement per dag/week/maand/jaar
   const ru=PU[settings.repRet]?settings.repRet:'month',[RL,rl,RN]=PU[ru];
   const resFor=(u,n)=>{const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
-    return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r})};
+    return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r})};
   const res=resFor(ru,RN),yrs=ru==='year'?null:resFor('year',99);
   const lblEvery=ru==='day'?5:1;
   const retCard=`<div class="card zoomable" data-act="zoomret"><button type="button" class="zoom-hint" data-act="zoomret">Vergroten <span aria-hidden="true">⤢</span></button><h2 class="h3">Rendement per ${rl}</h2>${pSeg('repRet',ru)}<p class="hint">Koerswinst/-verlies plus gerealiseerde winst, min kosten. ${hasCash?'Stortingen':'Aankopen'} tellen niet als winst.${ru==='day'?' Per dag rekent de app met de dagkoers uit het archief.':''}</p>
@@ -1268,7 +1269,7 @@ function renderReports(){
   ${yrs?`<table class="mt-10 rt"><caption class="sr-only">Rendement per jaar</caption><tr><th scope="col">Jaar</th><th scope="col">Resultaat</th></tr>${[...yrs].reverse().map((r,i)=>`<tr><th scope="row">${pTime('year',r.ts)}${i===0?' (tot nu)':''}</th><td class="m ${cls(r.v)}"><b>${signed(r.v)}</b></td></tr>`).join('')}</table>`:''}</div>`;
 
   // 3. beste en slechtste munt
-  const perf=coinIds().map(computeCoin).map(c=>{const r=(c.unreal||0)+c.realized;return{c,r,pc:c.totalBought>0?r/c.totalBought*100:null}}).sort((a,b)=>b.r-a.r);
+  const perf=coinIds().map(computeCoin).map(c=>{const r=(c.qty>1e-12&&c.unreal==null?NaN:(c.unreal||0)+c.realized);return{c,r,pc:c.totalBought>0?r/c.totalBought*100:null}}).sort((a,b)=>b.r-a.r);
   const perfCard=`<div class="card"><h2 class="h3">Beste en slechtste munt</h2><p class="hint">Totaal resultaat per munt: ongerealiseerd + gerealiseerd, afgezet tegen alles wat je erin hebt gestoken.</p>
   <table class="rt"><caption class="sr-only">Beste en slechtste munt: resultaat in euro en procent</caption>${perf.map((x,i)=>`<tr class="clickable" data-coin="${esc(x.c.coinId)}"><td>${i===0&&perf.length>1?'🏆 ':i===perf.length-1&&perf.length>1?'↓ ':''}<a class="rowlink" href="#coin/${encodeURIComponent(x.c.coinId)}">${esc(x.c.meta.name)}</a></td><td class="m ${cls(x.r)}">${signed(x.r)}</td><td class="${cls(x.r)}">${pct(x.pc)}</td></tr>`).join('')}</table></div>`;
 
@@ -1284,7 +1285,7 @@ function renderReports(){
   <div><span class="label">Gemiddeld per ${il} (laatste ${A.n} ${iu==='day'?(A.n>1?'dagen':'dag'):iu==='week'?(A.n>1?'weken':'week'):iu==='month'?'mnd':'jaar'})</span><b class="m">${money(A.avg,2)}</b></div>
   <div><span class="label">Totaal ingelegd</span><b class="m">${money(totalIn,2)}</b></div>
   <div><span class="label">Inleg over 12 maanden bij huidig maandtempo</span><b class="m">${money(totalIn+M.avg*12,2)}</b></div>
-  <div><span class="label">Waarde over 12 maanden bij gelijkblijvende koersen</span><b class="m">${money(curVal+M.avg*12,2)}</b></div></div>`;
+  <div><span class="label">Waarde over 12 maanden bij gelijkblijvende koersen</span><b class="m">${money(p.missing||p.stale.length?null:curVal+M.avg*12,2)}</b></div></div>`;
 
     // Rendement: laptop links rendement en beste/slechtste munt, rechts inleg en kalender
   const ord=ord0;
@@ -1327,7 +1328,7 @@ function retRange(u,from,to){   // resultaat per periode voor periodes die begin
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const hc=hasCashTx(),now=Date.now(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
   const st=pList(u,from,to).filter(a=>a<=now);if(!st.length)return[];let prev=snapshot(st[0],S);
-  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0};prev=o;return r});
+  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
 }
 function calCard(){
   // Rendementskalender per dag (maand bladeren), week of maand (jaar bladeren) of jaar (alles)
@@ -1342,12 +1343,13 @@ function calCard(){
   else if(u==='week'){const y=new Date(m).getFullYear(),w1=pStart('week',new Date(y,0,4).getTime());from=w1;to=pStart('week',new Date(y,11,28).getTime())}
   else{from=pStart('year',first);to=now}
   const slots=pList(u,from,to),res=retRange(u,from,to),by={};res.forEach(r=>by[r.ts]=r);
-  const mx=Math.max(1e-9,...res.map(r=>Math.abs(r.v))),tot=res.reduce((s,r)=>s+r.v,0),pos=res.filter(r=>r.v>0.005).length,neg=res.filter(r=>r.v<-0.005).length;
+  const mx=Math.max(1e-9,...res.filter(r=>Number.isFinite(r.v)).map(r=>Math.abs(r.v))),tot=res.reduce((s,r)=>s+r.v,0),pos=res.filter(r=>r.v>0.005).length,neg=res.filter(r=>r.v<-0.005).length;
   const curP=pStart(u,now),firstP=pStart(u,first),base=hexRgb(getComputedStyle(document.body).getPropertyValue('--card').trim()||'#151922');
   const nf=v=>{const a=Math.abs(v);return a>=1e4?new Intl.NumberFormat('nl-NL',{maximumFractionDigits:1}).format(a/1e3)+'k':new Intl.NumberFormat('nl-NL',{minimumFractionDigits:a>=(u==='day'?100:10)?0:2,maximumFractionDigits:a>=(u==='day'?100:10)?0:2}).format(a)};   // per week/maand/jaar hele euro's vanaf 10, zodat het in een vakje past
   const num=ts=>{const d=new Date(ts);return u==='day'?d.getDate():u==='week'?'wk '+isoWeek(d):u==='month'?monthLbl(ts):d.getFullYear()};
   const cell=ts=>{const r=by[ts];
     if(ts>now||ts<firstP)return `<div class="cd f"><span class="n">${num(ts)}</span></div>`;
+    if(r&&!Number.isFinite(r.v))return `<div class="cd" title="Koersinformatie onvolledig"><span class="n">${num(ts)}</span><span class="v">–</span></div>`;
     const v=r?r.v:0,a=0.12+0.68*Math.min(1,Math.abs(v)/mx),rgb=v>0?[31,209,122]:[255,90,95];
     let bg='';if(Math.abs(v)>=0.005){const mix=rgb.map((c,i)=>Math.round(a*c+(1-a)*base[i]));bg=`background:rgb(${mix});color:${bestText(mix)}`}
     return `<div class="cd${ts===curP?' today':''}${bg?' c':''}" style="${bg}" title="${pLabel(u,ts,true)}: ${signed(v)}"><span class="n">${num(ts)}</span><span class="v m">${Math.abs(v)<0.005?'':(v>0?'+':'−')+nf(v)}</span></div>`};
@@ -1416,16 +1418,16 @@ function exportCSV(list,name){
 function printYear(Y){
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now,b=isCur?now:bEnd;
-  const o1=snapshot(a,S),o2=snapshot(b,S),hc=hasCashTx(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
+  const o1=snapshot(a,S,now),o2=snapshot(b,S,now),hc=hasCashTx(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
   const inY=TX().filter(t=>{const tt=txTime(t);return tt>=a&&tt<bEnd}).sort((x,y)=>x.date.localeCompare(y.date));
   let real=0,fees=0,dep=0,wd=0,buy=0,sell=0;
   for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs){const tt=txTime(t);if(tt<a||tt>=bEnd)continue;const si=c.sellInfo[t.id];if(si?.pl!=null)real+=si.pl}}
   for(const t of inY){fees+=t.fee||0;if(t.type==='deposit')dep+=t.amount;else if(t.type==='withdraw')wd+=t.amount;else if(t.type==='buy')buy+=txTotal(t);else if(t.type==='sell')sell+=txTotal(t)}
   const dl=ts=>new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
   const snapT=(o,label)=>`<h2>${label}</h2><table><caption class="sr-only">${label}</caption><tr><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Koers</th><th scope="col">Waarde</th></tr>
-    ${o.coins.map(c=>`<tr><td>${esc(c.name||c.id)} (${esc((c.symbol||'').toUpperCase())})</td><td>${qtyf(c.qty)}</td><td>${c.price!=null?(c.est?'≈ ':'')+money(c.price):'aankoopwaarde'}</td><td>${c.est?'≈ ':''}${money(c.value,2)}</td></tr>`).join('')}
+    ${o.coins.map(c=>`<tr><td>${esc(c.name||c.id)} (${esc((c.symbol||'').toUpperCase())})</td><td>${qtyf(c.qty)}</td><td>${c.price!=null?(c.est?'≈ ':'')+money(c.price):'onbekend'}</td><td>${c.est?'≈ ':''}${money(c.value,2)}</td></tr>`).join('')}
     ${hc?`<tr><td>Cash</td><td></td><td></td><td>${money(o.cash,2)}</td></tr>`:''}
-    <tr class="tot"><td>Totaal</td><td></td><td></td><td>${money(hc?o.total:o.crypto,2)}</td></tr></table>${o.missing.length?`<p class="sm">≈ Geen dagkoers bewaard voor ${o.missing.join(', ')}; geschat uit de dichtstbijzijnde bekende koersen.</p>`:''}`;
+    <tr class="tot"><td>Totaal</td><td></td><td></td><td>${money(hc?o.total:o.crypto,2)}</td></tr></table>${o.missing.length?`<p class="sm">≈ Geen dagkoers bewaard voor ${o.missing.join(', ')}; geschat uit de dichtstbijzijnde bekende koersen.</p>`:''}${o.unknown.length?`<p class="sm">Waarde onbekend: ${o.unknown.map(esc).join(', ')}.</p>`:''}`;
   let el=$('#print');if(!el){el=document.createElement('div');el.id='print';document.body.appendChild(el)}
   el.innerHTML=`<h1>Crypto Portfolio · Jaaroverzicht ${Y}</h1><div class="sm">Gemaakt op ${dl(now)}${isCur?' · lopend jaar, eindstand is vandaag':''}</div>
   ${snapT(o1,`Stand op 1 januari ${Y} (peildatum)`)}
@@ -1618,7 +1620,7 @@ function benchData(bid){
   const t0=flows[0].t,span=now-t0,step=span>400*DAY?7*DAY:span>3*DAY?DAY:36e5;
   const pts=[];let k=0,u=0;
   for(let t=t0;t<now+step;t+=step){const tt=Math.min(t,now);while(k<ev.length&&ev[k][0]<=tt){u=ev[k][1];k++}
-    const o=snapshot(tt,S),pr=tt>=now-15*6e4?prices[bid]?.price:px(tt);if(pr==null)continue;pts.push([tt,hc?o.total:o.crypto,u*pr]);if(tt===now)break}
+    const o=snapshot(tt,S,now),pr=tt>=now-15*6e4?prices[bid]?.price:px(tt);if(pr==null||o.unknown.length)return {pts:[],incomplete:true};pts.push([tt,hc?o.total:o.crypto,u*pr]);if(tt===now)break}
   const last=pts[pts.length-1];
   return{pts,you:last?.[1],bench:last?.[2],early,firstKnown,hc};
 }
@@ -1632,6 +1634,7 @@ function benchCard(){
   const sel=`<select class="bench-sel" data-act="bench">${opts.map(id=>`<option value="${esc(id)}"${id===bid?' selected':''}>${esc(nameOf(id))}</option>`).join('')}</select>`;
   let body;
   if(!B)body='<p class="hint">Nog geen stortingen of aankopen om te vergelijken.</p>';
+  else if(B.incomplete)body='<p class="hint">Vergelijking niet beschikbaar: koersinformatie onvolledig.</p>';
   else if(B.pending||!B.pts.length)body='<p class="hint">Koersgeschiedenis wordt opgehaald…</p>';
   else{
     const d=B.you-B.bench,dp=B.bench>0?d/B.bench*100:null,pts=B.pts,t0=pts[0][0],t1=pts[pts.length-1][0];
@@ -1906,13 +1909,17 @@ function coinStates(id){
 }
 function lastAtOrBefore(arr,t){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m][0]<=t){r=m;lo=m+1}else hi=m-1}return r}
 // Historische waardering: nooit een actuele koers terugprojecteren of ontbrekende koers als nul boeken.
-function chartValuation(id,t,now,series){
-  const valid=p=>Number.isFinite(p)&&p>0;
-  if(t===now)return quoteQuality(prices[id],now)
-  const c=series||[],j=lastAtOrBefore(c,t),point=c[j];
-  if(point&&valid(point[1])&&t-point[0]<=1.5*DAY)return {price:point[1],status:'observed'};
+function chartValuation(id,t,now=Date.now(),series=[]){
+  if(t===now)return quoteQuality(prices[id],now);
+  let best=null;
+  const consider=p=>{if(p&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=t&&t-p[0]<=1.5*DAY&&(!best||p[0]>best[0]||(p[0]===best[0]&&p[1]<best[1])))best=p};
+  const h=data.hist?.[id],day=Math.floor(t/DAY);
+  if(h)for(let d=day-2;d<=day;d++)consider(h[d]);
+  for(const key in chartCache)if(key.startsWith(id+'|')){const pts=chartCache[key].pts;consider(pts[lastAtOrBefore(pts,t)])}
+  consider(series[lastAtOrBefore(series,t)]);
+  if(best)return {price:best[1],status:'observed',ts:best[0]};
   const estimate=priceEst(id,t);
-  return valid(estimate)?{price:estimate,status:'estimated'}:{price:null,status:'unknown'};
+  return Number.isFinite(estimate)&&estimate>0?{price:estimate,status:'estimated',ts:null}:{price:null,status:'unknown',ts:null};
 }
 async function portfolioSeries(range,unit){
   const ids=coinIds(),now=Date.now();
