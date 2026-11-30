@@ -24,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/package-lock.json
+      - name: Check JavaScript syntax
+        run: npm run test:syntax
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:all

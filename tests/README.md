@@ -22,6 +22,8 @@ Automatische tests die controleren of de app nog goed werkt na een wijziging. Ze
 | `specs/inzicht.spec.mjs` | Afstand tot break-even op de munt-pagina en als kolom, bijdrage per munt per maand/kwartaal/jaar, meebewegen met bitcoin, munten vergelijken in één grafiek, en het Overzicht zelf indelen (blokken verbergen en verplaatsen). |
 | `specs/passkey.spec.mjs` | Na opnieuw installeren een bestaande passkey uit het wachtwoordbeheer opnieuw gebruiken, dezelfde passkey niet dubbel toevoegen, en ontgrendelen (met een virtuele passkey van Chromium). |
 | `specs/update.spec.mjs` | Een nieuwe versie komt direct binnen, ook als de server de browser laat cachen (zoals GitHub Pages). |
+| `npm run test:syntax` | Snelle syntaxiscontrole van `app.js` en `sw.js`, zonder browser of extra afhankelijkheden. |
+| `specs/mobile-layout.spec.mjs` | Mobile-first indeling, muntgrafiek, privacy en toetsenbordbediening. |
 | `npm run test:html` | De HTML voldoet aan de standaard (html-validate). |
 
 Alles draait op twee schermformaten: **telefoon** (iPhone 13) en **laptop** (1440 × 900).
@@ -44,7 +46,8 @@ Bij een fout maakt Playwright een rapport met schermafbeeldingen: `npx playwrigh
 ## Op GitHub
 
 - Bij elke upload start **Actions › Tests** vanzelf. Bij de commit verschijnt een groen vinkje of een rood kruisje.
-- Bij een rood kruisje staat onder de mislukte run bij **Artifacts** het `testrapport` om te downloaden.
+- Na Node-installatie voert de workflow eerst `npm run test:syntax` uit, nog vóór npm ci en Playwright-installatie. Bij een syntaxisfout stopt de workflow direct. `npm run test:all` begint lokaal eveneens met deze controle.
+- Bij mislukte browsertests staat onder de run bij **Artifacts** het `testrapport` als dit kon worden aangemaakt.
 - Een run met de hand starten kan via **Actions › Tests › Run workflow**.
 
 De tests hebben geen invloed op de app zelf; GitHub Pages blijft gewoon de bestanden in de hoofdmap publiceren.

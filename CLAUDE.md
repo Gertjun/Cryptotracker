@@ -17,6 +17,7 @@
   4. **niet mergen, releasen of deployen zonder afzonderlijk expliciet akkoord**;
   5. na akkoord de afgesproken versie-/releaseprocedure volgen (`tools/release.py`). Een gebouwd roadmappunt haal je weg met `python3 tools/wish.py W3` en noteer je in de changelog als "(wens W3)".
 - **Een wijziging alleen aan de documenten** (README, ROADMAP, ARCHITECTUUR, DECISIONS, CLAUDE.md) krijgt geen nieuwe appversie.
+- **Vóór iedere codecommit:** controleer de syntaxis van de daadwerkelijk te committen JavaScript-bestanden (voor `app.js` en `sw.js`: `cd tests && npm run test:syntax`; voor gewijzigde JS/MJS-bestanden ook `node --check <bestand>`). Bij een geautomatiseerde tekstvervanging moet vervangende code letterlijk worden ingevoegd, bijvoorbeeld via een vervangingsfunctie in plaats van een vervangingsstring. Stop bij een syntaxisfout; start geen volledige browserregressie voordat de controle slaagt.
 - **Bij een nieuw bestand of een nieuwe map:** noem het in de samenvatting.
 - **Screenshots:** controleer het versienummer in Instellingen, want een oude versie uit de cache was eerder de oorzaak van een "bug".
 - **Vóór elke release** (zie ook `tests/README.md`):
