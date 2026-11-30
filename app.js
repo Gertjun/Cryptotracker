@@ -1329,6 +1329,56 @@ function repDetails(id,label,html){
   const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
   return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
 }
+// Performance uses the existing FIFO and cash basis; never rewrites source records.
+function performanceReport(S,p,now){
+  const api=globalThis.CptFinancialPerformance,txs=TX().filter(t=>txTime(t)<=now);
+  const flows=api.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
+  const bad=reason=>({xirr:{rate:null,reason},twr:{rate:null,index:[],reason},draw:null,flows});
+  if(!flows||!flows.length)return bad('insufficient');
+  if(p.incomplete||p.missing||p.stale.length)return bad('unknown');
+  if(cashOpeningIssues(txs,now).length)return bad('opening-cash');
+  const hc=p.hasCash,effect=fixedCashEffect(now);
+  // Check cash separately per portfolio: aggregate cash can conceal an unfunded account.
+  const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map();
+  for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
+    const pf=pfOf(t);if(!cashPf.has(pf))continue;
+    const c=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,c);
+    if(c<-.005)return bad('opening-cash');
+  }
+  const terminal=hc?p.total:p.value,xirr=api.xirr(flows,terminal,now);
+  const first=Math.min(...txs.map(txTime)),flowMap=new Map();
+  for(const f of flows)flowMap.set(f.ts,(flowMap.get(f.ts)||0)+f.amount);
+  // Daily observations plus all transaction timestamps; no invented intraday market prices.
+  // Bound the synchronous work; XIRR remains available even if the historical chain is too long.
+  if(now-first>5000*DAY)return {xirr,twr:{rate:null,index:[],reason:'history-limit'},draw:null,flows};
+  const grid=new Set([first,now,...txs.map(txTime)]);
+  for(let t=(Math.floor(first/DAY)+1)*DAY;t<now;t+=DAY)grid.add(t);
+  const cash=hc?globalThis.CptFinancialCash.cashTimeline(txs,{at:now,txTime,effect}):null;
+  const points=[...grid].sort((a,b)=>a-b).map(ts=>{
+    let value=cash?cash(ts).cash:0,unknown=false,estimated=false;
+    for(const id in S){const st=S[id],i=lastAtOrBefore(st,ts);if(i<0)continue;const [,qty,,,incomplete]=st[i];if(incomplete){unknown=true;continue}if(qty<=1e-12)continue;
+      const q=chartValuation(id,ts,now);if(q.status==='unknown'){unknown=true;continue}
+      value+=qty*q.price;estimated=estimated||q.status!=='observed';
+    }
+    return {ts,value,flow:flowMap.get(ts)||0,unknown,estimated};
+  });
+  const twr=api.linkedReturn(points);
+  return {xirr,twr,draw:api.drawdown(twr.index),flows,first};
+}
+function performanceCard(S,p,now){
+  const heading='<div class="card rep-performance"><h2 class="h3">Rendementsmethoden</h2>';
+  if(settings.privacy)return heading+'<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
+  const r=performanceReport(S,p,now),reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Openingskas of eerdere stortingen ontbreken.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
+  const row=(label,v,why,approx=false)=>`<div><span class="label">${label}</span><b class="${cls(v)}">${v==null?'–':(approx?'≈ ':'')+pct(v*100)}</b></div>${v==null?`<p class="hint">${reason(why)}</p>`:''}`;
+  return heading+`<p class="hint">Sinds de eerste geregistreerde transactie, in euro.</p><div class="kv">
+  ${row('XIRR · per jaar',r.xirr.rate,r.xirr.reason)}
+  ${row('TWR · cumulatief',r.twr.rate,r.twr.reason,true)}
+  ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
+  ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
+  </div>${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
+  <p class="hint">TWR en drawdown zijn benaderingen; geen intradaywaardering. ${r.twr.estimated?'De reeks bevat geschatte of verouderde koersen.':''}</p></div>`;
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1385,7 +1435,7 @@ function renderReports(){
 
     // Rendement: laptop links rendement en beste/slechtste munt, rechts inleg en kalender
   const ord=ord0;
-  $('#view').innerHTML=cols(ord(retCard,1)+ord(perfCard,4),ord(inCard,2)+ord(calCard(),3)+ord(ctbCard(),5));
+  $('#view').innerHTML=cols(ord(performanceCard(S,p,now),1)+ord(retCard,2)+ord(perfCard,5),ord(inCard,3)+ord(calCard(),4)+ord(ctbCard(),6));
   fitBars();
 }
 /* ---------- sinds je vorige bezoek ---------- */
@@ -2193,7 +2243,7 @@ const PAL=['#4f8cff','#1fd17a','#f5b942','#b56cff','#ff7a59','#34c6d3','#8b93a5'
 const ASSET_DASH=['','7 3','2 3','8 3 2 3','12 4','5 2 1 2','3 5'];
 // '% Totaal': op elk moment je ongerealiseerde resultaat ten opzichte van wat je op dat moment had geïnvesteerd
 // (waarde crypto − geïnvesteerd) / geïnvesteerd; het laatste punt is gelijk aan het percentage bij 'Totaal ongerealiseerd'.
-function twrSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});return[{id:'__tot',name:'Portfolio',col:'var(--cpt-chart-primary)',v}]}
+function unrealizedReturnSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});return[{id:'__tot',name:'Portfolio',col:'var(--cpt-chart-primary)',v}]}
 function assetSeries(res,pct){
   const pts=res.pts,last=pts[pts.length-1][4]?.coins||{},ids=new Set();pts.forEach(p=>Object.keys(p[4]?.coins||{}).forEach(id=>ids.add(id)));
   const order=[...ids].filter(id=>pts.some(p=>(p[4].coins[id]||0)>0.005)).sort((a,b)=>(last[b]||0)-(last[a]||0)||(Math.max(...pts.map(p=>p[4].coins[b]||0))-Math.max(...pts.map(p=>p[4].coins[a]||0))));
@@ -2208,7 +2258,7 @@ function assetSeries(res,pct){
 function paintAssets(wrap,res,o){
   const pts=res.pts,big=!!o.big;
   if(pts.length<2){wrap.innerHTML='<div class="chart-msg">Nog te weinig gegevens</div>';return null}
-  const pc=!!o.pct,S=o.tot?twrSeries(res):assetSeries(res,pc);if(!S.length){wrap.innerHTML='<div class="chart-msg">Nog geen bezit in deze periode</div>';return null}
+  const pc=!!o.pct,S=o.tot?unrealizedReturnSeries(res):assetSeries(res,pc);if(!S.length){wrap.innerHTML='<div class="chart-msg">Nog geen bezit in deze periode</div>';return null}
   const W=360,H=170,pt=10,pb=10,t0=pts[0][0],t1=pts[pts.length-1][0],all=S.flatMap(s=>s.v).filter(Number.isFinite);
   if(!all.length){wrap.innerHTML='<div class="chart-msg">Geen rendement beschikbaar in deze periode</div>';return null}
   // '% Totaal' bij 1U, 4U en 24U: schaal op de lijn zelf (zoals bij € Totaal), anders zie je de beweging niet naast de 0%-lijn

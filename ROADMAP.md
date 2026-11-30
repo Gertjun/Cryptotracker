@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 30 november 2026 · ontwikkelplan op basis van releasekandidaat 5.0.2
+Bijgewerkt: 30 november 2026 · ontwikkelplan fase 4 vanaf v5.0.2
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W69.
@@ -21,7 +21,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 1 – Betrouwbaarheid | W57–W61 | Technisch geaccepteerd met beperking; historische kasbasis naar W62; fysieke acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
 | 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie geslaagd op cdd8ac7; gemerged op ab318cd |
-| 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
+| 4 – Rendement | W64, W39, W20, W21, W5, W40 | In uitvoering; bundel A eerste implementatie, validatie open |
 | 5 – Risico en plannen | W65, W46, W43, W23 | Gepland |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Gepland |
@@ -29,7 +29,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
 
 ### W68 – Resultaatkleur portfoliografiek
-Praktijkbevinding v5.0.0: waarde boven/onder inlegreferentie opnieuw herkenbaar in € Totaal en zoom, behoud gestippelde referentie, legenda en privacy. 5.0.1 technisch groen op 58dd9b9 en gemerged op 167ce3f. Vervolg 5.0.2: dubbele neutrale onderlaag en legenda verwijderen; validatie open.
+Praktijkbevinding v5.0.0: waarde boven/onder inlegreferentie opnieuw herkenbaar in € Totaal en zoom, behoud gestippelde referentie, legenda en privacy. 5.0.1 technisch groen op 58dd9b9 en gemerged op 167ce3f. Vervolg 5.0.2: technisch groen op 8ac9b1b, Tests 46513979005 en Core 46513979039; gemerged op 755451e. Fysieke visuele controle niet onafhankelijk vastgesteld.
 
 ### W56 – Technische uitgangssituatie
 CT-15: actuele CI/release/deployment verifiëren; W55 en W49 fysiek accepteren. Geen groene status aannemen op basis van lege checkresultaten.

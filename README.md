@@ -54,12 +54,12 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 30 november 2026 · releasekandidaat **5.0.2** met PWA-Core v1.5.0 (cache `crypto-portfolio-5.0.2-core1.5.0`). v5.0.1 gemerged via PR #90 op 167ce3f. Correctie op afzonderlijke branch; nog niet gemerged.
+Bijgewerkt: 30 november 2026 · ontwikkelbranch fase 4 vanaf v5.0.2 (main 755451e), PWA-Core v1.5.0 (cache `crypto-portfolio-5.0.2-core1.5.0-phase4-a`). W68 gemerged via PR #91; fase 4 nog niet geaccepteerd.
 
 - Fasen 0–3 doorlopen met geregistreerde beperkingen; W63 en W37 technisch geaccepteerd op `8c2060643ec105e225dbfd3f182abdf86c662b1f`: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 groen. Releaseversie vereist nieuwe CI op actuele head.
 - Betrouwbaardere FIFO, koerskwaliteit, validatie van back-ups en Core-payload, modulaire rekenkern, vernieuwde mobile-first schermen en grafieken, instelbare dichtheid, uitleg op aanvraag. Core 1.5.0, bestaande kluis, opslagprefix, datapad, schema en passkeys behouden.
 - Gebruiker ziet expliciet af van fysieke praktijkacceptatie voor deze ontwikkelfase en accepteert de resterende risico's. Geen bewijs voor fysieke Safari/PWA, VoiceOver, Face ID/Windows Hello, echte data en alle fysieke schermcombinaties; W49/W55/EA-06 blijven als niet uitgevoerd geregistreerd. Historische openingskas, individuele grafiekkleuren en W51-monitoring blijven beperkingen.
-- Praktijkbevinding na v5.0.0: waarde boven/onder bestaande inlegreferentie weer herkenbaar met groen/rood in € Totaal, ook in zoom; geen onderliggende neutrale duplicaatlijn of afzonderlijk legenda-item buiten privacy. Neutrale segmenten uitsluitend bij gelijkstand; volledige neutrale lijn in privacy. Fase 4 volgt op afzonderlijke branch. Geen XIRR/TWR in deze release.
+- Praktijkbevinding na v5.0.0: waarde boven/onder bestaande inlegreferentie weer herkenbaar met groen/rood in € Totaal, ook in zoom; geen onderliggende neutrale duplicaatlijn of afzonderlijk legenda-item buiten privacy. Neutrale segmenten uitsluitend bij gelijkstand; volledige neutrale lijn in privacy. Fase 4: eerste implementatie XIRR, benaderde TWR en drawdown op afzonderlijke branch; tests nog open.
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.

@@ -443,3 +443,8 @@ Gebruiker meldt verlies/winst minder duidelijk in Totale waarde. W68: kleur per 
 
 ### D77 vervolg – Eén waardelijn (30 november 2026)
 Praktijkbevinding na 5.0.1: neutrale totale-waardelijn en legenda-item overbodig naast rood/groen. In normale modus uitsluitend niet-overlappende resultaatsegmenten, neutraal bij gelijkstand; in privacy uitsluitend de neutrale waardelijn. Referentie behouden, geen financiële wijziging. Patch 5.0.2, volledige CI en afzonderlijk akkoord vereist.
+
+### D78 – Fase 4 rendementsbasis en gebundelde CI
+- Gebruiker wil zo veel mogelijk uitwerken vóór een gerichte test. Werk op feature/phase-4-returns vanaf main 755451e; commits zonder PR totdat een samenhangende bundel klaar is, dan concept-PR voor syntax/Node, volledige CI bij faseacceptatie. Geen merge/release zonder afzonderlijk akkoord.
+- XIRR: externe bruto storting/opname, zonder kasregistratie netto betaalde aankoop/verkoop inclusief kosten; per portefeuille bepaald. UTC-dagen ACT/365, één tekenwisseling vereist (conservatief bij meerdere mogelijke wortels), terminale waarde incl. cash waar geregistreerd. Geen correctie van transacties of fictieve openingskas.
+- TWR: gekoppelde deelperioden met kasstroom aan einde interval, dagpunten en transactietijdstippen; expliciet benadering vanwege beschikbare koerswaarnemingen. Drawdown op die index, niet op ruwe portfoliowaarde; onbekende waarderingen blokkeren hele keten. Negatieve historische kas per portefeuille en ontbrekende openingskas blokkeren de nieuwe methoden. Historie >5000 dagen: TWR niet berekend. Bestaande % Totaal blijft ongerealiseerd resultaat, intern hernoemd.
