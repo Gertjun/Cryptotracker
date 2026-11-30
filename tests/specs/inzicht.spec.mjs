@@ -61,12 +61,16 @@ test('meebewegen met bitcoin (W44)',async({page})=>{
   // bitcoin zelf beweegt precies mee
   await expect(card.locator('tr',{hasText:'(zelf)'})).toContainText('−10,0%');
   await expect(card.locator('tr',{hasText:'(zelf)'})).toContainText('sterk');
-  // Wacht tot de asynchrone koershistorie is bijgewerkt; anders vergelijken we twee verschillende snapshots.
-  await expect(card.getByText('Koersen van het afgelopen jaar ophalen…')).toHaveCount(0,{timeout:30000});
-  // de waarde in de tabel is dezelfde bèta als de berekening
-  const want=await page.evaluate(()=>{const B=new Map(dailySeries('bitcoin'));return pct1(-btcBeta(dailySeries('ethereum'),B).beta*10)});
-  expect(want).toMatch(/%$/);
-  await expect(card.locator('tr',{hasText:'ETH'})).toContainText(want);
+  // Vergelijk DOM en rekenkern binnen dezelfde browsertaak; een koersupdate kan
+  // anders tussen page.evaluate en de locator-assertie een nieuw resultaat tekenen.
+  await expect.poll(()=>page.evaluate(()=>{
+    const card=document.querySelector('.card.beta');
+    if(!card||riskQ||card.textContent.includes('Koersen van het afgelopen jaar ophalen…'))return {ready:false,match:false};
+    const B=new Map(dailySeries('bitcoin')),beta=btcBeta(dailySeries('ethereum'),B).beta;
+    const row=[...card.querySelectorAll('tr')].find(r=>r.querySelector('th')?.textContent.trim()==='ETH');
+    const want=Number.isFinite(beta)?pct1(-beta*10):null;
+    return {ready:Boolean(want&&row),match:Boolean(want&&row?.cells[1]?.textContent.trim()===want)};
+  }),{timeout:30000}).toEqual({ready:true,match:true});
   expect(errors).toEqual([]);
 });
 
