@@ -65,3 +65,6 @@ W63.4d.2: muntvergelijking behoudt kleur én lijnpatroon per munt, krijgt unifor
 
 
 W63.4d.3: benchmarkgrafiek met neutrale primaire lijn en gestippelde referentie, centrale hoogte, euro-as, legenda en toegankelijkheidsnaam. In privacymodus wordt de persoonlijke benchmark volledig verborgen. Bestaande benchmarkberekening, inclusief toelichting over kosten en oude koersgegevens, behouden. CI en fysieke acceptatie open.
+
+
+W63.4d.4: periodieke rendementsgrafieken behouden positieve/negatieve staven en bestaande cumulatieve berekening; cumulatieve lijn, eindlabel, raster en legenda volgen centrale grafiektokens in normaal en vergroot beeld. Privacymodus verbergt de volledige persoonlijke grafiek inclusief schermlezerbeschrijving en tooltipbedragen. Andere financiële oppervlakken vallen buiten deze wijziging. CI en fysieke acceptatie open.

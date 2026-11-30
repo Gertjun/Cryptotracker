@@ -1072,6 +1072,7 @@ function renderRetZoom(){
 function niceStep(raw){const p=10**Math.floor(Math.log10(raw)),r=raw/p;return (r<1.5?1:r<3?2:r<7?5:10)*p}
 function retChart(items,o={}){
   const n=items.length;if(!n)return '';
+  if(settings.privacy)return '<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p>';
   if(items.some(i=>!Number.isFinite(i.v)))return '<p class="hint">Grafiek niet beschikbaar: koersinformatie onvolledig.</p>';
   const H=o.h||200;let c=0;const cum=items.map(i=>c+=i.v);
   let lo=Math.min(0,...items.map(i=>i.v),...cum),hi=Math.max(0,...items.map(i=>i.v),...cum);if(hi-lo<1e-9)hi=lo+1;
@@ -1084,7 +1085,7 @@ function retChart(items,o={}){
     return `<div class="cb" style="left:${(i*w).toFixed(4)}%;width:${w.toFixed(4)}%" title="${esc(it.title||'')}"><i class="${v>=0?'u':'d'}" style="top:${a.toFixed(3)}%;height:${Math.max(h,0.4).toFixed(3)}%"></i>
       ${lab?`<em class="m ${v>=0?'up':'down'}" style="${v>=0?`bottom:calc(${(100-a).toFixed(3)}% + 2px)`:`top:calc(${(a+h).toFixed(3)}% + 2px)`}">${lab}</em>`:''}</div>`}).join('');
   const pts=cum.map((v,i)=>`${((i+0.5)*w*10).toFixed(2)},${Y(v).toFixed(3)}`).join(' ');
-  const line=o.line===false?'':`<svg aria-hidden="true" focusable="false" class="cc-line" viewBox="0 0 1000 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#f5b942" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  const line=o.line===false?'':`<svg aria-hidden="true" focusable="false" class="cc-line" viewBox="0 0 1000 100" preserveAspectRatio="none"><polyline class="cpt-chart-primary" points="${pts}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <span class="cc-last m" style="top:${Y(cum[n-1]).toFixed(3)}%">${signed(cum[n-1])}</span>`;
   return `<p class="sr-only">${esc(seriesAlt(items,o.alt||'Staafdiagram rendement met cumulatieve lijn'))}</p><div class="cc" style="--h:${H}px"><div class="cc-axis" aria-hidden="true">${ticks.map(t=>`<span class="m" style="top:${Y(t).toFixed(3)}%">${fmtT(t)}</span>`).join('')}</div>
   <div class="cc-scroll"${o.id?` id="${o.id}"`:''}><div style="min-width:${o.minW||0}px"><div class="cc-plot" aria-hidden="true">${ticks.map(t=>`<div class="cc-grid${t===0?' z':''}" style="top:${Y(t).toFixed(3)}%"></div>`).join('')}${bars}${line}</div>
@@ -1092,11 +1093,11 @@ function retChart(items,o={}){
 }
 // lijn met het opgetelde resultaat over de staven heen (eigen schaal, zodat hij altijd goed zichtbaar is)
 function cumLine(res){
-  if(res.length<2)return '';
+  if(settings.privacy||res.length<2||res.some(r=>!Number.isFinite(r.v)))return '';
   let c=0;const cum=res.map(r=>c+=r.v),lo=Math.min(0,...cum),hi=Math.max(0,...cum),sp=hi-lo||1,n=res.length;
   const Y=v=>8+(1-(v-lo)/sp)*84,X=i=>(i+0.5)/n*1000;
   const pts=cum.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(2)}`).join(' ');
-  return `<svg aria-hidden="true" focusable="false" class="zc-line" viewBox="0 0 1000 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#f5b942" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  return `<svg aria-hidden="true" focusable="false" class="zc-line" viewBox="0 0 1000 100" preserveAspectRatio="none"><polyline class="cpt-chart-primary" points="${pts}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
   <div class="zc-line"><span class="zc-last m" style="top:${Y(cum[n-1]).toFixed(2)}%">${signed(cum[n-1])}</span></div>`;
 }
 let zoomReturn=null;
