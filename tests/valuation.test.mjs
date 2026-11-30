@@ -66,7 +66,7 @@ test('W58 full-balance transfer without fee remains valid',()=>fifoCheck(ledger(
 
 /* W58: exercise the actual mixed-portfolio cash classification, not a stub. */
 function mixedCash(txs,selection,clock){
- const data={txs},curPf=()=>selection,pfOf=t=>t.pf||'main',isCash=t=>['deposit','withdraw'].includes(t.type),isOther=t=>['receive','transfer'].includes(t.type),txTime=t=>globalThis.Date.parse(t.date),Date={now:()=>clock};
+ const data={txs},curPf=()=>selection,pfOf=t=>t.pf||'main',isCash=t=>['deposit','withdraw'].includes(t),isOther=t=>['receive','transfer'].includes(t),txTime=t=>globalThis.Date.parse(t.date),Date={now:()=>clock};
  const txTotal=t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0);
  const src=part('function noCashPf(','// Een koers blijft');
  return Function('data','curPf','pfOf','isCash','isOther','txTime','Date','txTotal',src+';return {cashEffect,noCashPf}')(data,curPf,pfOf,isCash,isOther,txTime,Date,txTotal);
