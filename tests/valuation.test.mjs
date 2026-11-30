@@ -23,12 +23,13 @@ test('unknown historical value does not become zero or cost',()=>{const o=setup(
 test('future observation not treated as observed',()=>{const t=now-DAY;assert.equal(setup({chartCache:{'a|7':{pts:[[t+1000,200]]}}}).chartValuation('a',t,now).status,'unknown')});
 test('incomplete daily reference suppresses total daily result',()=>assert.equal(setup({coins:[{...a,ch24:null}]}).portfolio().ch24,null));
 
-const ledgerSource=[part('function validSaleFee(','/* ---------- brokers'),part('function coinStates(','function lastAtOrBefore('),part('function walletHistoryIssues(','function acctSummary('),part('function cashEffect(','// Een koers blijft'),part('function portfolio(){','/* ---------- koersen ---------- */')].join('\n');
+const ledgerSource=[part('function validSaleFee(','/* ---------- brokers'),part('function coinStates(','function lastAtOrBefore('),part('function walletHistoryIssues(','function acctSummary('),part('function noCashPf(','// Een koers blijft'),part('function portfolio(){','/* ---------- koersen ---------- */')].join('\n');
 const trade=(id,type,qty,price,date,pf='A',fee=0,acct='X',to='',feeQty=0)=>({id,type,qty,price,date,pf,fee,acct,to,feeQty,coinId:'x'});
 const close=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-8, a+' != '+b);
 function ledger(txs,{price=160,clock=Date.parse('2026-02-01')}={}){
- const D={now:()=>clock}, TX=()=>txs, txTime=t=>Date.parse(t.date), pfOf=t=>t.pf||'main', isIn=t=>['buy','receive'].includes(t.type),isOther=t=>['receive','transfer'].includes(t), isCash=t=>['deposit','withdraw'].includes(t),hasCashTx=()=>txs.some(t=>isCash(t.type)&&txTime(t)<=clock),noCashPf=()=>false;
- const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','noCashPf','isOther','Date','txTotal','fixedCashEffect',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,noCashPf,isOther,D,t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0),()=>x=>globalThis.CptFinancialCash.cashEffect(x,{noCashPf,isOther,txTotal:t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0)}));
+ const D={now:()=>clock}, TX=()=>txs, txTime=t=>Date.parse(t.date), pfOf=t=>t.pf||'main', isIn=t=>['buy','receive'].includes(t.type),isOther=t=>['receive','transfer'].includes(t), isCash=t=>['deposit','withdraw'].includes(t),hasCashTx=()=>txs.some(t=>isCash(t.type)&&txTime(t)<=clock),curPf=()=> 'A';
+ const txTotal=t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0);
+ const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','isOther','Date','txTotal','curPf','isCash',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{txs},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,isOther,D,txTotal,curPf,isCash);
  return {...api,advance:t=>{clock=Date.parse(t)}};
 }
 function fifoCheck(api,qty,cost,real){
