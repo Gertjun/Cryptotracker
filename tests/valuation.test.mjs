@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import '../js/financial-fifo.js';
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const part=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j)};
 const source=[part('function quoteQuality(','function quoteNotice('),part('function chartValuation(','async function portfolioSeries('),part('function portfolio(){','/* ---------- koersen ---------- */'),part('function snapshot(','// bedragen in de staafdiagrammen'),part('function btcAt(','function money(')].join('\n');
@@ -99,4 +100,10 @@ test('W61 cash opening diagnostic is portfolio-specific and ignores future cash'
  const before=JSON.stringify(txs),fn=Function('txTime','isCash','pfOf',part('function cashOpeningIssues(','function dataIssues(')+';return cashOpeningIssues')(t=>Date.parse(t.date),t=>['deposit','withdraw'].includes(t),t=>t.pf||'main');
  assert.deepEqual(fn(txs,Date.parse('2026-03-01')).map(x=>[x.pf,x.trade.id,x.cash.id]),[['A','a','d']]);
  assert.equal(JSON.stringify(txs),before);
+});
+
+test('W62 pure FIFO preserves source records and uses identical final historical balances',()=>{
+ const txs=[trade('b','sell',.5,150,'2026-01-02'),trade('a','buy',1,100,'2026-01-01')];const before=JSON.stringify(txs);
+ const api=globalThis.CptFinancialFifo.reduceFifo(txs,{now:Date.parse('2026-02-01'),txTime:t=>Date.parse(t.date),pfOf:t=>t.pf,isIn:t=>t.type==='buy',K:()=>1,validSaleFee:()=>true,history:true});
+ close(api.qty,.5);close(api.cost,50);close(api.realized,25);assert.deepEqual(api.states.at(-1).slice(1),[api.qty,api.cost,api.realized,false]);assert.equal(JSON.stringify(txs),before);
 });

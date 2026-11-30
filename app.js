@@ -277,38 +277,13 @@ function quoteNotice(q){
 // Verkoopkosten mogen de bruto-opbrengst niet overschrijden; een netto-opbrengst van nul is geldig.
 function validSaleFee(t){const fee=t.fee??0,gross=t.qty*t.price;return t.type!=='sell'||(Number.isFinite(fee)&&fee>=0&&Number.isFinite(gross)&&gross>0&&fee<=gross+1e-8)}
 function computeCoin(coinId){
-  const txs=TX().filter(t=>t.coinId===coinId).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
+  const {txs,lotMap,sellInfo,qty,cost,realized,totalBought,incomplete}=globalThis.CptFinancialFifo.reduceFifo(TX().filter(t=>t.coinId===coinId),{now:Date.now(),txTime,pfOf,isIn,K,validSaleFee});
   const last=txs[txs.length-1]||{};
   const w=live(data.watch).find(x=>x.id===coinId)||live(data.alerts).find(x=>x.coinId===coinId)||{};
   const meta={coinId,name:last.name||w.name,symbol:last.symbol||w.symbol,image:last.image||w.image};
-  const lots=[],sellInfo={};let realized=0,totalBought=0,incomplete=false;
-  for(const t of txs){
-    if(txTime(t)>Date.now())continue;
-    const fee=t.fee||0;
-    if(isIn(t)){const pr=t.price||0,k=K(txTime(t),t),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
-    else if(t.type==='transfer'){   // overboeking: alleen de netwerkkosten (in munten) verdwijnen uit je bezit
-      let left=t.feeQty||0,cost=0;
-      const available=lots.reduce((sum,l)=>sum+(pfOf(l.tx)===pfOf(t)?l.remaining:0),0),invalidTransfer=t.qty>available+1e-12;
-      for(const l of lots){if(left<=1e-12)break;if(pfOf(l.tx)!==pfOf(t)||l.remaining<=0)continue;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
-      if(left>1e-12||invalidTransfer)incomplete=true;
-      realized-=cost;sellInfo[t.id]={pl:left>1e-12||invalidTransfer?NaN:cost?-cost:null,cost,pct:null,transfer:true,oversold:left>1e-12||invalidTransfer};
-    }
-    else{
-      let left=t.qty,cost=0;
-      for(const l of lots){if(left<=1e-12)break;if(pfOf(l.tx)!==pfOf(t)||l.remaining<=0)continue;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
-      const matched=t.qty-left;
-      const proceeds=(matched*t.price-fee*(t.qty?matched/t.qty:1))*K(txTime(t),t);
-      const pl=proceeds-cost,oversold=left>1e-12,invalidFee=!validSaleFee(t);if(oversold||invalidFee)incomplete=true;realized+=pl;
-      sellInfo[t.id]={pl:oversold||invalidFee?NaN:pl,cost,pct:!oversold&&!invalidFee&&cost>0?(proceeds/cost-1)*100:null,oversold,invalidFee};
-    }
-  }
-  const lotMap={};lots.forEach(l=>lotMap[l.tx.id]=l);
-  const qty=lots.reduce((s,l)=>s+l.remaining,0);
-  const cost=lots.reduce((s,l)=>s+(l.remaining>0?l.remaining*l.unit:0),0);
   const P=prices[coinId],quote=quoteQuality(P);const price=quote.price;
   const value=price!=null?qty*price:null;
   const unreal=value!=null&&!incomplete?value-cost:null;
-  if(incomplete)realized=NaN;
   return{coinId,meta,txs,lotMap,sellInfo,qty,cost,avg:qty>1e-12?cost/qty:null,price,quote,ch1h:chP(P?.m?.ch1h,1/24),ch24:chU(P?.ch24),ch7:chP(P?.m?.ch7,7),ch30:chP(P?.m?.ch30,30),ch1y:chP(P?.m?.ch1y,365),value,unreal,unrealPct:cost>0&&unreal!=null?unreal/cost*100:null,realized,totalBought,incomplete};
 }
 /* ---------- brokers en wallets ---------- */
@@ -2011,17 +1986,7 @@ function sorter(){
 // Per tijdstip: wat je toen in bezit had × de koers van dat moment, plus je geïnvesteerde bedrag (FIFO).
 const txTime=t=>new Date(t.date).getTime();
 function coinStates(id){
-  const txs=TX().filter(t=>t.coinId===id).sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
-  const lots=[],st=[];let q=0,real=0,incomplete=false;
-  for(const t of txs){
-    if(txTime(t)>Date.now())continue;
-    const fee=t.fee||0;
-    if(isIn(t)){lots.push({pf:pfOf(t),rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
-    else if(t.type==='transfer'){let left=t.feeQty||0,c=0;const available=lots.reduce((sum,l)=>sum+(l.pf===pfOf(t)?l.rem:0),0);if(t.qty>available+1e-12)incomplete=true;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}if(left>1e-12)incomplete=true;real-=c;q-=(t.feeQty||0)-left}
-    else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;if(left>1e-12||!validSaleFee(t))incomplete=true;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
-    st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+(l.rem>0?l.rem*l.unit:0),0),incomplete?NaN:real,incomplete]);
-  }
-  return st;
+  return globalThis.CptFinancialFifo.reduceFifo(TX().filter(t=>t.coinId===id),{now:Date.now(),txTime,pfOf,isIn,K,validSaleFee,history:true}).states;
 }
 function lastAtOrBefore(arr,t){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m][0]<=t){r=m;lo=m+1}else hi=m-1}return r}
 // Historische waardering: nooit een actuele koers terugprojecteren of ontbrekende koers als nul boeken.
