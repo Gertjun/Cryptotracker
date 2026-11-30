@@ -545,6 +545,7 @@ async function fetchChart0(id,days,low){
 /* ---------- weergave ---------- */
 // Na het opnieuw opbouwen van het scherm de toetsenbordfocus terugzetten op hetzelfde element
 function focusKey(e){if(!e||e===document.body)return null;if(e.id)return '#'+CSS.escape(e.id);
+  if(e.matches?.('summary')){const p=e.parentElement;for(const k of ['financeHelp','repDetail'])if(p?.dataset[k]!=null)return `[data-${k==='financeHelp'?'finance-help':'rep-detail'}="${CSS.escape(p.dataset[k])}"]>summary`}
   if(e.dataset?.act==='ctbnav')return `[data-act="ctbnav"][data-d="${CSS.escape(e.dataset.d)}"]`;
   if(e.dataset?.act==='pview')return `[data-act="pview"][data-v="${CSS.escape(e.dataset.v)}"]`;
   for(const k of ['setsec','act','sort','wsort','prange','range','tf','rp','theme','cal','type'])if(e.dataset?.[k]!=null)return `[data-${k}="${CSS.escape(e.dataset[k])}"]`;
@@ -1320,13 +1321,16 @@ function saveAlloc(){
 const repDetailOpen=new Map();
 // W37: native disclosure, no hover dependency or new financial calculation.
 const financeHelpOpen=new Map();
+// Native toggle is asynchronous; capture the live DOM synchronously before replacing it.
+function rememberFinanceHelp(){document.querySelectorAll('#view .finance-help').forEach(el=>financeHelpOpen.set(el.dataset.financeHelp,el.open))}
 function financeHelp(label,description){return `<details class="finance-help" data-finance-help="${esc(label)}"${financeHelpOpen.get(label)?' open':''}><summary>ⓘ ${esc(label)}</summary><p class="hint">${esc(description)}</p></details>`}
-document.addEventListener('toggle',e=>{if(e.target.matches?.('.finance-help'))financeHelpOpen.set(e.target.dataset.financeHelp,e.target.open);if(e.target.matches?.('.rep-details')){if(e.target.dataset.calm==='yes')repDetailOpen.set(e.target.dataset.repDetail,e.target.open);if(e.target.open)markScrollers()}},true);
+document.addEventListener('toggle',e=>{if(e.target.isConnected&&e.target.matches?.('.finance-help'))financeHelpOpen.set(e.target.dataset.financeHelp,e.target.open);if(e.target.isConnected&&e.target.matches?.('.rep-details')){if(e.target.dataset.calm==='yes')repDetailOpen.set(e.target.dataset.repDetail,e.target.open);if(e.target.open)markScrollers()}},true);
 function repDetails(id,label,html){
   const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
   return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
 }
 function renderReports(){
+  rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
   $('#topbar').innerHTML=topbarHTML(null,'Analyse');
   const tab=repTab();if(settings.repTab!==tab){settings.repTab=tab;saveSettings()}
@@ -2305,6 +2309,7 @@ async function drawPfZoom(){
 let chartToken=0;
 let coinDetailState={id:null,market:false,tools:false};
 function renderCoin(id){
+  rememberFinanceHelp();
   if(coinDetailState.id!==id)coinDetailState={id,market:false,tools:false};
   else for(const key of ['market','tools']){const d=$('#coin-'+key+'-details');if(d)coinDetailState[key]=d.open}
   const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);

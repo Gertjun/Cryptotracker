@@ -467,8 +467,9 @@ test('W63.8 analysis navigation fits six widths in both densities with unchanged
     await page.evaluate(k=>{location.hash='#analyse/'+k},key);
     await expect(page.locator('#rep-section-title')).toHaveText(label);
     await expect(page.locator('.rep-tabs [aria-current=page]')).toHaveCount(1);
-    const heights=await page.locator('.rep-tabs a').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    const links=page.locator('.rep-tabs a');await expect(links).toHaveCount(5);
+    for(let i=0;i<5;i++)await expect(links.nth(i)).toBeVisible();
+    await expect.poll(()=>links.evaluateAll(nodes=>nodes.length===5?Math.min(...nodes.map(n=>n.getBoundingClientRect().height)):0),{message:width+' '+density+' '+key+' minimum target height'}).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+density+' '+key).toBe(true);
     const ids=await page.locator('#view [id]').evaluateAll(nodes=>nodes.map(n=>n.id));expect(new Set(ids).size).toBe(ids.length);
    }
@@ -498,6 +499,9 @@ test('W37 explanations remain open on render and are available on coin and risk 
   await page.evaluate(r=>{location.hash=r},route);
   const h=page.locator('.finance-help').filter({has:page.locator('summary',{hasText:label})});await expect(h).toBeVisible();
   await h.locator('summary').click();await expect(h.locator('p')).toBeVisible();await page.evaluate(()=>render());await expect(h.locator('p')).toBeVisible();
+  await h.locator('summary').focus();await h.locator('summary').press('Enter');await expect(h.locator('p')).toBeHidden();await page.evaluate(()=>render());await expect(h.locator('p')).toBeHidden();await expect(h.locator('summary')).toBeFocused();
+  // Simulate a redraw in the same task as the native state change, before toggle dispatch.
+  await h.evaluate(el=>{el.open=true;render()});await expect(h.locator('p')).toBeVisible();
  }
  expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);expect(errors).toEqual([]);
 });
