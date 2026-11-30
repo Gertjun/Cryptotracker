@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import '../js/financial-fifo.js';
+import '../js/financial-cash.js';
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const part=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j)};
 const source=[part('function quoteQuality(','function quoteNotice('),part('function chartValuation(','async function portfolioSeries('),part('function portfolio(){','/* ---------- koersen ---------- */'),part('function snapshot(','// bedragen in de staafdiagrammen'),part('function btcAt(','function money(')].join('\n');
@@ -27,7 +28,7 @@ const trade=(id,type,qty,price,date,pf='A',fee=0,acct='X',to='',feeQty=0)=>({id,
 const close=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-8, a+' != '+b);
 function ledger(txs,{price=160,clock=Date.parse('2026-02-01')}={}){
  const D={now:()=>clock}, TX=()=>txs, txTime=t=>Date.parse(t.date), pfOf=t=>t.pf||'main', isIn=t=>['buy','receive'].includes(t.type),isOther=t=>['receive','transfer'].includes(t), isCash=t=>['deposit','withdraw'].includes(t),hasCashTx=()=>txs.some(t=>isCash(t.type)&&txTime(t)<=clock),noCashPf=()=>false;
- const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','noCashPf','isOther','Date',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,noCashPf,isOther,D);
+ const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','noCashPf','isOther','Date','txTotal',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,noCashPf,isOther,D,t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0));
  return {...api,advance:t=>{clock=Date.parse(t)}};
 }
 function fifoCheck(api,qty,cost,real){
@@ -106,4 +107,17 @@ test('W62 pure FIFO preserves source records and uses identical final historical
  const txs=[trade('b','sell',.5,150,'2026-01-02'),trade('a','buy',1,100,'2026-01-01')];const before=JSON.stringify(txs);
  const api=globalThis.CptFinancialFifo.reduceFifo(txs,{now:Date.parse('2026-02-01'),txTime:t=>Date.parse(t.date),pfOf:t=>t.pf,isIn:t=>t.type==='buy',K:()=>1,validSaleFee:()=>true,history:true});
  close(api.qty,.5);close(api.cost,50);close(api.realized,25);assert.deepEqual(api.states.at(-1).slice(1),[api.qty,api.cost,api.realized,false]);assert.equal(JSON.stringify(txs),before);
+});
+
+test('W62 cash basis and valuation dates are separate and preserve mixed portfolio reconciliation',()=>{
+ const txs=[{pf:'A',type:'deposit',amount:1000,date:'2026-01-01'},trade('a','buy',2,100,'2026-01-02','A',4),trade('b','buy',1,200,'2026-01-02','B',2),trade('c','sell',.5,300,'2026-01-03','B',1),{pf:'B',type:'deposit',amount:500,date:'2026-03-01'}];
+ const txTime=t=>Date.parse(t.date),pfOf=t=>t.pf,isCash=t=>t==='deposit'||t==='withdraw',isOther=t=>t==='receive'||t==='transfer',txTotal=t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0);
+ const core=globalThis.CptFinancialCash,basis=core.createCashBasis(txs,{selection:'__all',asOf:Date.parse('2026-02-01'),txTime,pfOf,isCash});
+ const effect=x=>core.cashEffect(x,{noCashPf:basis.noCashPf,txTotal,isOther});
+ assert.deepEqual(core.cashAt(txs,{at:Date.parse('2026-01-02'),txTime,effect}),{cash:796,dep:1202});
+ assert.deepEqual(core.cashAt(txs,{at:Date.parse('2026-02-01'),txTime,effect}),{cash:796,dep:1053});
+ assert.equal(basis.noCashPf(txs[2]),true);
+ const later=core.createCashBasis(txs,{selection:'__all',asOf:Date.parse('2026-04-01'),txTime,pfOf,isCash});
+ assert.equal(later.noCashPf(txs[2]),false);
+ assert.equal(basis.noCashPf(txs[2]),true);
 });

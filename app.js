@@ -253,15 +253,8 @@ const hasCashTx=()=>TX().some(t=>txTime(t)<=Date.now()&&isCash(t.type));
 // Effect van een transactie op je cash en op 'netto gestort' (stortingen − opnames)
 // 'Alles samen': in een portefeuille zonder cash-transacties telt een aankoop als inleg (en een verkoop als opname),
 // net zoals die portefeuille los wordt getoond; anders zou zijn aankoop de cash van een andere portefeuille verlagen.
-function noCashPf(x){if(curPf()!=='__all')return false;const now=Date.now();return !data.txs.some(t=>pfOf(t)===pfOf(x)&&isCash(t.type)&&txTime(t)<=now)}
-function cashEffect(x){const f=x.fee||0;
-  if((x.type==='buy'||x.type==='sell')&&noCashPf(x))return[0,x.type==='buy'?txTotal(x):-txTotal(x)];
-  if(x.type==='deposit')return[x.amount-f,x.amount];
-  if(x.type==='withdraw')return[-(x.amount+f),-x.amount];
-  if(x.type==='buy')return[-(x.qty*x.price+f),0];
-  if(isOther(x.type))return[0,0];
-  return[x.qty*x.price-f,0];
-}
+function noCashPf(x){return globalThis.CptFinancialCash.createCashBasis(data.txs,{selection:curPf(),asOf:Date.now(),txTime,pfOf,isCash}).noCashPf(x)}
+function cashEffect(x){return globalThis.CptFinancialCash.cashEffect(x,{noCashPf,txTotal,isOther})}
 // Een koers blijft offline bruikbaar, maar is na 15 minuten niet meer actueel.
 // 'ts' is het lokale ontvangsttijdstip; 'sourceTs' is optioneel de oudere bronwaarneming.
 function quoteQuality(q,now=Date.now()){
@@ -336,8 +329,7 @@ function portfolio(){
   for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(Number.isFinite(c.ch24)&&c.ch24>-100)ch+=c.value-c.value/(1+c.ch24/100);else chMissing=true}
   const incomplete=coins.some(c=>c.incomplete);const unreal=missing||incomplete?null:value-cost;
   const hasCash=hasCashTx();let cash=0,dep=0;
-  if(hasCash)for(const x of TX()){if(txTime(x)>Date.now())continue;const [c,d]=cashEffect(x);cash+=c;dep+=d===0?0:d*K(txTime(x))}
-  cash=Math.round(cash*1e8)/1e8;dep=Math.round(dep*1e8)/1e8;   // rekenruis (0,000000000009) wegwerken
+  if(hasCash)({cash,dep}=globalThis.CptFinancialCash.cashAt(TX(),{at:Date.now(),txTime,effect:cashEffect,convert:K}));
   const total=value+cash,ret=missing||incomplete?null:total-dep;
   return{open,closed,value,cost,unreal,unrealPct:!missing&&!incomplete&&cost>0?unreal/cost*100:null,ch24:missing||incomplete||stale.length||chMissing?null:ch,ch24Pct:!missing&&!incomplete&&!stale.length&&!chMissing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,incomplete,
     hasCash,cash,dep,total,ret,retPct:!missing&&!incomplete&&dep>0?ret/dep*100:null};
@@ -982,8 +974,8 @@ function snapshot(ts,S,now=Date.now()){   // stand van je portfolio op tijdstip 
     if(quote.status==='unknown')o.unknown.push(sym);else if(quote.status!=='observed')o.missing.push(sym);
     if(v!=null)o.crypto+=v;
     o.coins.push({id,name:c.name,symbol:c.symbol,qty:q,price:pr,value:v,est:quote.status!=='observed'&&quote.status!=='unknown',status:quote.status})}
-  for(const x of TX())if(txTime(x)<=ts){const [c,d]=cashEffect(x);o.cash+=c;o.dep+=d}
-  o.cash=Math.round(o.cash*1e8)/1e8;o.total=o.unknown.length?NaN:o.crypto+o.cash;if(o.unknown.length)o.crypto=NaN;o.coins.sort((a,b)=>(b.value??0)-(a.value??0));return o;
+  const balances=globalThis.CptFinancialCash.cashAt(TX(),{at:ts,txTime,effect:cashEffect});o.cash=balances.cash;o.dep=balances.dep;
+  o.total=o.unknown.length?NaN:o.crypto+o.cash;if(o.unknown.length)o.crypto=NaN;o.coins.sort((a,b)=>(b.value??0)-(a.value??0));return o;
 }
 // bedragen in de staafdiagrammen: € 1.000 (heel bedrag) of € 43,50 (altijd 2 decimalen)
 function cmp(v,sign){const a=Math.round(Math.abs(v)*100)/100,whole=Math.abs(a-Math.round(a))<0.005;
