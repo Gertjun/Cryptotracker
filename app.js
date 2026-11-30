@@ -2135,7 +2135,7 @@ function pfHover(g,onPoint,onReset){
   const move=e=>{const r=el.getBoundingClientRect();if(!r.width)return;const x=((e.touches?e.touches[0].clientX:e.clientX)-r.left)/r.width;
     const t=g.t0+Math.max(0,Math.min(1,x))*(g.t1-g.t0);let i=Math.max(0,lastAtOrBefore(g.pts,t));if(i<n-1&&t-g.pts[i][0]>g.pts[i+1][0]-t)i++;showAt(i);el.setAttribute('aria-valuenow',String(i));el.setAttribute('aria-valuetext',vtext(i))};
   const reset=()=>{g.line.style.display='none';inUnit(onReset);el.setAttribute('aria-valuenow',String(n-1));el.setAttribute('aria-valuetext',vtext(n-1))};
-  el.onmousemove=move;el.ontouchmove=move;el.ontouchstart=move;el.onmouseleave=()=>{if(ki==null)reset()};el.ontouchend=el.ontouchcancel=()=>{ki=null;el._hideTip?.();reset()};
+  el.onmousemove=move;el.ontouchmove=move;el.ontouchstart=move;el.onmouseleave=()=>{if(ki==null)reset()};const finishTouch=()=>{ki=null;el._hideTip?.();reset()};el.addEventListener('touchend',finishTouch);el.addEventListener('touchcancel',finishTouch);
   const vtext=i=>inUnit(()=>{const p=g.pts[i],d0=new Date(p[0]);let t=d0.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})+' '+d0.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});if(settings.privacy)return t+': bedragen verborgen';t+=': totaal '+money(p[1],2)+(p[4]?.estimated?.length?' (geschatte of verouderde koersen)':'');
     if(g.S)t+='. '+g.S.map(s=>s.name+' '+(s.v[i]==null?'geen':g.pct?pct1(s.v[i]):money(s.v[i],2))).join(', ');
     const d=el.querySelector(`.pdot[data-i="${i}"]`);if(d)t+='. '+(d.classList.contains('sell')?'Verkoop':'Aankoop')+' op dit moment';return t});

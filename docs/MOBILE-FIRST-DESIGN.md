@@ -83,3 +83,6 @@ W63.4e.3: marktsentiment behoudt functionele kleurzones en openbare waarde in pr
 
 
 W63.4e technisch gereed op 52e3a26. W63.4f.1: gedeelde portfoliobediening synchroniseert ARIA-waarde ook bij muisbeweging, reset bij touchcancel, verbergt markerknop en perioderesultaat in privacy, en onderscheidt meerdere lijnen met patronen in grafiek en legenda. Portfoliogevormte en bestaande privacy-slider blijven behouden. Verdere beoordeling van persoonlijke hoverinformatie, contrast en fysieke toegankelijkheid blijft open.
+
+
+W63.4f.1 herstel: CI 46454513830 faalde uitsluitend op desktop touchcancel-reset (verwacht laatste index 368, feitelijk 0). Expliciete DOM-eventlisteners voor touchend en touchcancel vervangen event-handlerproperties, zodat ook configuraties zonder native touch-handlerproperty de gebeurtenis ontvangen. De oorspronkelijke regressietest blijft ongewijzigd. Nieuwe CI vereist.
