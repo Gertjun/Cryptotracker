@@ -64,3 +64,21 @@ test('W63.3 calm mobile holdings keep financial values visible and market detail
  await b.click();await expect(row.locator('.mkt-chg')).toBeHidden();
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4c coin chart uses a neutral line and hides personal overlays in privacy',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.pMarkers=false;settings.privacy=false;location.hash='#coin/'+encodeURIComponent(data.txs.find(t=>t.type==='buy'&&t.coinId).coinId)});
+ const chart=page.locator('#chart'),toggle=page.locator('[data-act=pfmarkers]');
+ await expect(chart.locator('.cpt-chart-primary')).toBeVisible();
+ await expect(chart.locator('linearGradient')).toHaveCount(0);
+ await expect(chart.locator('.buy-dot')).toHaveCount(0);
+ await expect(toggle).toHaveAttribute('aria-pressed','false');
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-pressed','true');
+ await page.evaluate(()=>{settings.privacy=true;render()});
+ await expect(chart.locator('.cpt-chart-primary')).toBeVisible();
+ await expect(chart.locator('.buy-dot,.avg-lbl,.cpt-key-reference')).toHaveCount(0);
+ await expect(chart).not.toHaveAttribute('aria-label',/gemiddelde aankoopprijs/i);
+ await expect(toggle).toHaveCount(0);
+ expect(errors).toEqual([]);
+});

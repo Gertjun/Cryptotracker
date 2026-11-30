@@ -2284,6 +2284,7 @@ function renderCoin(id){
     <div><div class="price-big" id="pxMain">${money(c.price)}</div>${c.quote.status==='stale'?'<div class="hint">'+esc(quoteNotice(c.quote))+'</div>':''}<div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
     <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>
   <div class="chart-wrap" id="chart"><div class="chart-msg">Grafiek laden…</div></div>
+  ${!settings.privacy&&c.txs.some(t=>t.type==='buy')?pfMarkersButton():''}
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${ranges.map(([d,l])=>`<button type="button" data-range="${d}" class="${settings.range===d?'on':''}">${l}</button>`).join('')}</fieldset></div>
   <div class="coin-side">${!c.txs.length?`<div class="card"><b>Je hebt nog geen ${esc(sym)}</b><p class="watch-hint hint">Deze munt staat op je volglijst.</p><button type="button" class="btn" data-act="addbuy">Aankoop toevoegen</button></div>`:c.qty>1e-12?`
   <div class="pl-card stat wide card">
@@ -2339,34 +2340,31 @@ async function drawChart(c){
   const W=360,H=190,pt=14,pb=14;
   const t0=pts[0][0],t1=pts[pts.length-1][0];
   let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
-  const avg=c.qty>1e-12?c.avg:null;
+  const avg=!settings.privacy&&c.qty>1e-12?c.avg:null;
   // Stip = prijs incl. kosten (betaald ÷ aantal), net als de gemiddelde aankoopprijs
-  const buys=c.txs.filter(t=>t.type==='buy').map(t=>({t:new Date(t.date).getTime(),p:atT(txTotal(t)/t.qty,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1&&Number.isFinite(b.p));
+  const buys=settings.pMarkers&&!settings.privacy?c.txs.filter(t=>t.type==='buy').map(t=>({t:txTime(t),p:atT(txTotal(t)/t.qty,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1&&Number.isFinite(b.p)):[];
   const showAvg=avg&&avg>lo*0.6&&avg<hi*1.4;
   if(showAvg){lo=Math.min(lo,avg);hi=Math.max(hi,avg)}
   buys.forEach(b=>{lo=Math.min(lo,b.p);hi=Math.max(hi,b.p)});
   if(hi===lo){hi*=1.01;lo*=0.99}
   const X=t=>(t-t0)/(t1-t0||1)*W,Y=v=>pt+(1-(v-lo)/(hi-lo))*(H-pt-pb);
-  const up=pts[pts.length-1][1]>=pts[0][1],col=up?'var(--green)':'var(--red)';
+  const col='var(--cpt-chart-primary)';
   const d=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
-  const gid='g'+my;
   // y-as: ronde koersen in de gekozen eenheid, met hulplijnen (zoals de portfoliografiek)
   const f=unitF(),A=axisTicks(lo*f,hi*f,4),ticks=A.t.map(v=>v/f).filter(v=>Y(v)>=2&&Y(v)<=H-2);
   const labs=ticks.map(v=>tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
   const grid=ticks.map(v=>`<line class="pc-grid" x1="0" x2="${W}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
   {const a=pts[0][1],z=pts[pts.length-1][1],mx=Math.max(...pts.map(p=>p[1])),mn=Math.min(...pts.map(p=>p[1]));
-   chartAlt($('#chart'),`Koersgrafiek ${c.meta.name||''}, ${RANGE_L[settings.range]||''}: van ${money(a)} naar ${money(z)} (${pct((z/a-1)*100)}). Hoogste ${money(mx)}, laagste ${money(mn)}.${c.avg?' Je gemiddelde aankoopprijs: '+money(c.avg)+'.':''}`)}
+   chartAlt($('#chart'),`Koersgrafiek ${c.meta.name||''}, ${RANGE_L[settings.range]||''}: van ${money(a)} naar ${money(z)} (${pct((z/a-1)*100)}). Hoogste ${money(mx)}, laagste ${money(mn)}.${showAvg?' Je gemiddelde aankoopprijs: '+money(avg)+'.':''}`)}
   $('#chart').innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     ${grid}
-    <defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${up?'#1fd17a':'#ff5a5f'}" stop-opacity=".25"/><stop offset="1" stop-color="${up?'#1fd17a':'#ff5a5f'}" stop-opacity="0"/></linearGradient></defs>
-    <path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#${gid})"/>
-    <path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-    ${showAvg?`<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="#8b93a5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`:''}
-    <line id="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="#8b93a5" vector-effect="non-scaling-stroke" style="display:none"/>
+    <path class="cpt-chart-primary" d="${d}" fill="none" stroke="${col}" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    ${showAvg?`<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--cpt-chart-reference)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`:''}
+    <line id="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--cpt-chart-reference)" vector-effect="non-scaling-stroke" style="display:none"/>
   </svg>
   ${buys.map(b=>`<span title="Aankoop ${fmtDate(new Date(b.t).toISOString().slice(0,10))}: ${money(b.p)} incl. kosten (koers ${priceF(b.k)})" class="buy-dot" style="left:calc(${X(b.t)/W*100}% - 5px);top:calc(${(Y(b.p)/H*100).toFixed(2)}% - 5px)"></span>`).join('')}
   ${showAvg?`<span class="avg-lbl m" style="top:calc(${(Y(avg)/H*100).toFixed(2)}% - 18px)">gem. ${money(avg)}</span>`:''}</div>
-  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}`;
+  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Aankoopmarkeringen: prijs inclusief kosten</li>':''}</ul>`;
   // scrubben (alleen over het grafiekvlak, niet over de y-as)
   const wrap=$('#chart').querySelector('.pc-plot'),line=wrap.querySelector('#cur');
   const reset=()=>{line.style.display='none';$('#pxMain').textContent=money(c.price);$('#pxSub').className=cls(c.ch24);$('#pxSub').innerHTML=`${pct(c.ch24)} <span class="sym">24 uur</span>`};
@@ -3165,7 +3163,7 @@ document.addEventListener('click',e=>{
     case 'hblkreset':delete settings.home;if(!fngOn()){settings.fng=true;refreshFng()}saveSettings();render();openHomeBlocks('[data-act="hblkreset"]');toast('Standaardindeling hersteld');break;
     case 'hcolreset':setHoldCols(HCOLS.map(x=>({k:x.k,off:x.off,hide:!!x.off})));render();openHoldCols('[data-act="hcolreset"]');toast('Standaardkolommen hersteld');break;
     case 'unitmenu':if(!hasPopover){const i=UNITS.findIndex(x=>x[0]===(settings.unit||'EUR'));setUnit(UNITS[(i+1)%3][0],a)}break;
-    case 'pfmarkers':settings.pMarkers=!settings.pMarkers;saveSettings();document.querySelectorAll('[data-act=pfmarkers]').forEach(b=>b.setAttribute('aria-pressed',String(!!settings.pMarkers)));drawPortfolioChart();if($('#pzchart'))drawPfZoom();break;
+    case 'pfmarkers':{settings.pMarkers=!settings.pMarkers;saveSettings();document.querySelectorAll('[data-act=pfmarkers]').forEach(b=>b.setAttribute('aria-pressed',String(!!settings.pMarkers)));const m=location.hash.match(/^#coin\/(.+)$/);if(m)drawChart(computeCoin(decodeURIComponent(m[1])));else{drawPortfolioChart();if($('#pzchart'))drawPfZoom()}break;}
     case 'pview':settings.pView=a.dataset.v;saveSettings();document.querySelectorAll('[data-act=pview]').forEach(b=>{const on=b.dataset.v===a.dataset.v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});drawPortfolioChart();if($('#pzchart'))drawPfZoom();break;
     case 'addwatch':openWatchAdd();break;
     case 'watch':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');const c=computeCoin(id);const on=!isWatched(id);setWatch({id,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image},on);if(!on&&!c.txs.length)location.hash='';render();toast(on?'Toegevoegd aan volglijst':'Van volglijst verwijderd');break}
