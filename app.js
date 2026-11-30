@@ -2284,7 +2284,7 @@ function renderCoin(id){
     <div><div class="price-big" id="pxMain">${money(c.price)}</div>${c.quote.status==='stale'?'<div class="hint">'+esc(quoteNotice(c.quote))+'</div>':''}<div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
     <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>
   <div class="chart-wrap" id="chart"><div class="chart-msg">Grafiek laden…</div></div>
-  ${!settings.privacy&&c.txs.some(t=>t.type==='buy')?pfMarkersButton():''}
+  ${!settings.privacy&&c.txs.some(t=>['buy','sell'].includes(t.type))?pfMarkersButton():''}
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${ranges.map(([d,l])=>`<button type="button" data-range="${d}" class="${settings.range===d?'on':''}">${l}</button>`).join('')}</fieldset></div>
   <div class="coin-side">${!c.txs.length?`<div class="card"><b>Je hebt nog geen ${esc(sym)}</b><p class="watch-hint hint">Deze munt staat op je volglijst.</p><button type="button" class="btn" data-act="addbuy">Aankoop toevoegen</button></div>`:c.qty>1e-12?`
   <div class="pl-card stat wide card">
@@ -2347,7 +2347,7 @@ async function drawChart(c){
   let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
   const avg=!settings.privacy&&c.qty>1e-12?c.avg:null;
   // Stip = prijs incl. kosten (betaald ÷ aantal), net als de gemiddelde aankoopprijs
-  const buys=settings.pMarkers&&!settings.privacy?c.txs.filter(t=>t.type==='buy').map(t=>({t:txTime(t),p:atT(txTotal(t)/t.qty,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1&&Number.isFinite(b.p)):[];
+  const buys=settings.pMarkers&&!settings.privacy?c.txs.filter(t=>['buy','sell'].includes(t.type)&&t.qty>0).map(t=>({kind:t.type,t:txTime(t),p:atT(t.type==='buy'?txTotal(t)/t.qty:t.price,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1&&Number.isFinite(b.p)&&b.p>0):[];
   const showAvg=avg&&avg>lo*0.6&&avg<hi*1.4;
   if(showAvg){lo=Math.min(lo,avg);hi=Math.max(hi,avg)}
   buys.forEach(b=>{lo=Math.min(lo,b.p);hi=Math.max(hi,b.p)});
@@ -2356,12 +2356,12 @@ async function drawChart(c){
   const X=t=>(t-t0)/(t1-t0||1)*W,Y=v=>pt+(1-(v-lo)/(hi-lo))*(H-pt-pb);
   const col='var(--cpt-chart-primary)';
   const gaps=pts.slice(1).map((p,i)=>p[0]-pts[i][0]).filter(v=>v>0).sort((a,b)=>a-b);
-  const cadence=gaps[Math.floor(gaps.length/2)]||864e5,limit=Math.max(3*cadence,settings.range==='max'?3*864e5:0);
+  const cadence=gaps[Math.floor((gaps.length-1)/2)]||864e5,limit=Math.max(3*cadence,settings.range==='max'?3*864e5:0);
   const broken=pts.some((p,i)=>i>0&&p[0]-pts[i-1][0]>limit);
   const d=pts.map((p,i)=>(i&&p[0]-pts[i-1][0]<=limit?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
   // y-as: ronde koersen in de gekozen eenheid, met hulplijnen (zoals de portfoliografiek)
   const f=unitF(),A=axisTicks(lo*f,hi*f,4),ticks=A.t.map(v=>v/f).filter(v=>Y(v)>=2&&Y(v)<=H-2);
-  const labs=ticks.map(v=>Math.abs(v*f)>0&&Math.abs(v*f)<1e-12?format(v):tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
+  const labs=ticks.map(v=>A.step<1e-12?((unitNow()==='BTC'?'₿':unitNow()==='USD'?'$':'€')+' '+(v*f).toExponential(6)):tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
   const grid=ticks.map(v=>`<line class="pc-grid" x1="0" x2="${W}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
   $('#chart').innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     ${grid}
@@ -2369,9 +2369,9 @@ async function drawChart(c){
     ${showAvg?`<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--cpt-chart-reference)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`:''}
     <line id="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--cpt-chart-reference)" vector-effect="non-scaling-stroke" style="display:none"/>
   </svg>
-  ${buys.map(b=>`<span title="Aankoop ${fmtDate(new Date(b.t).toISOString().slice(0,10))}: ${money(b.p)} incl. kosten (koers ${priceF(b.k)})" class="buy-dot" style="left:calc(${X(b.t)/W*100}% - 5px);top:calc(${(Y(b.p)/H*100).toFixed(2)}% - 5px)"></span>`).join('')}
+  ${buys.map(b=>`<span title="${b.kind==='sell'?'Verkoop':'Aankoop'} ${fmtDate(new Date(b.t).toISOString().slice(0,10))}: ${format(b.p)} ${b.kind==='sell'?'(bruto koers)':'incl. kosten'}" class="buy-dot${b.kind==='sell'?' sell':''}" style="left:calc(${X(b.t)/W*100}% - 5px);top:calc(${(Y(b.p)/H*100).toFixed(2)}% - 5px)"></span>`).join('')}
   ${showAvg?`<span class="avg-lbl m" style="top:calc(${(Y(avg)/H*100).toFixed(2)}% - 18px)">gem. ${money(avg)}</span>`:''}</div>
-  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Aankoopmarkeringen: prijs inclusief kosten</li>':''}</ul>${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
+  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Open stip: aankoop incl. kosten · gevulde stip: verkoopkoers</li>':''}</ul>${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
   // scrubben (alleen over het grafiekvlak, niet over de y-as)
   const wrap=$('#chart').querySelector('.pc-plot'),line=wrap.querySelector('#cur');
   const when=p=>new Date(p[0]).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});

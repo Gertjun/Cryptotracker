@@ -1,5 +1,5 @@
 // Service worker: app werkt offline; koersen en GitHub-sync gaan altijd via het netwerk.
-const CACHE = 'crypto-portfolio-4.4.0-core1.5.0-w63-charts-f';
+const CACHE = 'crypto-portfolio-4.4.0-core1.5.0-w63-charts-g';
 const PRECACHE = [
   "index.html",
   "app.js",

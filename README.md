@@ -54,10 +54,10 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 30 november 2026 · ontwikkelbranch **4.4.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-4.4.0-core1.5.0-w63-charts-f`). `main` blijft ongewijzigd tot na afzonderlijk akkoord.
+Bijgewerkt: 30 november 2026 · ontwikkelbranch **4.4.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-4.4.0-core1.5.0-w63-charts-g`). `main` blijft ongewijzigd tot na afzonderlijk akkoord.
 
 - Nieuwe gedeelde QR-koppeling vanaf het startscherm, met behoud van handmatige GitHub-import, oude v2-koppelcodes en de bestaande kluis en passkeys.
-- Fase 1 en 2 technisch geaccepteerd met beperkingen; W63.1–W63.3 technisch gereed op 2066399 (Tests en Core validation geslaagd). W63.4a en W63.4b automatisch gevalideerd op 4501c456; W63.4c eerste visuele en privacywijzigingen gevalideerd op 6404674; grafiekassen, waarnemingstijd en bediening: CI op 3514049 afgebroken na syntaxisfout; herstelde code vooraf syntactisch gecontroleerd, nieuwe volledige CI nog vereist. Historische openingskas, W51-monitoring, fysieke platform- en visuele acceptatie blijven open.
+- Fase 1 en 2 technisch geaccepteerd met beperkingen; W63.1–W63.3 technisch gereed op 2066399 (Tests en Core validation geslaagd). W63.4a en W63.4b automatisch gevalideerd op 4501c456; W63.4c eerste visuele en privacywijzigingen gevalideerd op 6404674; grafiekassen, waarnemingstijd en bediening gevalideerd op dfb2e91; verkoopmarkeringen en integrale muntgrafiekregressie wachten op CI. Historische openingskas, W51-monitoring, fysieke platform- en visuele acceptatie blijven open.
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.

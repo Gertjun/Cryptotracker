@@ -95,3 +95,13 @@ test('W63.4c coin chart keyboard navigation exposes public quotes in privacy',as
  await expect(page.locator('#chart .avg-lbl,#chart .buy-dot')).toHaveCount(0);
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4c coin chart six widths and all periods',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.pMarkers=false;settings.privacy=false;location.hash='#coin/'+encodeURIComponent(data.txs.find(t=>t.type==='buy'&&t.coinId).coinId)});
+ const plot=page.locator('#chart [role=slider]');await expect(plot).toBeVisible();
+ for(const width of [320,393,768,1024,1920,3840]){await page.setViewportSize({width,height:900});await expect(plot).toBeVisible();expect(await page.evaluate(()=>{const p=document.querySelector('#chart .pc-plot').getBoundingClientRect(),c=document.querySelector('#chart').getBoundingClientRect();return p.left>=c.left-1&&p.right<=c.right+1&&p.width>0})).toBe(true)}
+ for(const range of ['1','7','30','90','365','max']){await page.locator('[data-range="'+range+'"]').click();await expect(plot).toBeVisible();await expect(page.locator('#chart .cpt-chart-primary')).toBeVisible()}
+ expect(errors).toEqual([]);
+});
