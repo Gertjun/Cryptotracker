@@ -255,6 +255,10 @@ const hasCashTx=()=>TX().some(t=>txTime(t)<=Date.now()&&isCash(t.type));
 // net zoals die portefeuille los wordt getoond; anders zou zijn aankoop de cash van een andere portefeuille verlagen.
 function noCashPf(x){return globalThis.CptFinancialCash.createCashBasis(data.txs,{selection:curPf(),asOf:Date.now(),txTime,pfOf,isCash}).noCashPf(x)}
 function cashEffect(x){return globalThis.CptFinancialCash.cashEffect(x,{noCashPf,txTotal,isOther})}
+function fixedCashEffect(asOf=Date.now()){
+  const basis=globalThis.CptFinancialCash.createCashBasis(data.txs,{selection:curPf(),asOf,txTime,pfOf,isCash});
+  return x=>globalThis.CptFinancialCash.cashEffect(x,{noCashPf:basis.noCashPf,txTotal,isOther});
+}
 // Een koers blijft offline bruikbaar, maar is na 15 minuten niet meer actueel.
 // 'ts' is het lokale ontvangsttijdstip; 'sourceTs' is optioneel de oudere bronwaarneming.
 function quoteQuality(q,now=Date.now()){
@@ -329,7 +333,7 @@ function portfolio(){
   for(const c of open){cost+=c.cost;if(c.value==null){missing=true;continue}value+=c.value;if(Number.isFinite(c.ch24)&&c.ch24>-100)ch+=c.value-c.value/(1+c.ch24/100);else chMissing=true}
   const incomplete=coins.some(c=>c.incomplete);const unreal=missing||incomplete?null:value-cost;
   const hasCash=hasCashTx();let cash=0,dep=0;
-  if(hasCash)({cash,dep}=globalThis.CptFinancialCash.cashAt(TX(),{at:Date.now(),txTime,effect:cashEffect,convert:K}));
+  if(hasCash){const now=Date.now();({cash,dep}=globalThis.CptFinancialCash.cashAt(TX(),{at:now,txTime,effect:fixedCashEffect(now),convert:K}));}
   const total=value+cash,ret=missing||incomplete?null:total-dep;
   return{open,closed,value,cost,unreal,unrealPct:!missing&&!incomplete&&cost>0?unreal/cost*100:null,ch24:missing||incomplete||stale.length||chMissing?null:ch,ch24Pct:!missing&&!incomplete&&!stale.length&&!chMissing&&value-ch>0?ch/(value-ch)*100:null,realized,missing,stale,incomplete,
     hasCash,cash,dep,total,ret,retPct:!missing&&!incomplete&&dep>0?ret/dep*100:null};
@@ -974,7 +978,7 @@ function snapshot(ts,S,now=Date.now()){   // stand van je portfolio op tijdstip 
     if(quote.status==='unknown')o.unknown.push(sym);else if(quote.status!=='observed')o.missing.push(sym);
     if(v!=null)o.crypto+=v;
     o.coins.push({id,name:c.name,symbol:c.symbol,qty:q,price:pr,value:v,est:quote.status!=='observed'&&quote.status!=='unknown',status:quote.status})}
-  const balances=globalThis.CptFinancialCash.cashAt(TX(),{at:ts,txTime,effect:cashEffect});o.cash=balances.cash;o.dep=balances.dep;
+  const balances=globalThis.CptFinancialCash.cashAt(TX(),{at:ts,txTime,effect:fixedCashEffect(now)});o.cash=balances.cash;o.dep=balances.dep;
   o.total=o.unknown.length?NaN:o.crypto+o.cash;if(o.unknown.length)o.crypto=NaN;o.coins.sort((a,b)=>(b.value??0)-(a.value??0));return o;
 }
 // bedragen in de staafdiagrammen: € 1.000 (heel bedrag) of € 43,50 (altijd 2 decimalen)
@@ -2020,8 +2024,7 @@ async function portfolioSeries(range,unit){
   }
   {const tt=TX().map(txTime).filter(t=>t>t0&&t<now-60000);if(tt.length)grid=[...new Set([...grid,...tt])].sort((a,b)=>a-b)}
   // Met cash: totale waarde (crypto + cash) afgezet tegen netto gestort; anders crypto tegen geïnvesteerd.
-  const withCash=hasCashTx(),cev=withCash?TX().filter(x=>txTime(x)<=now).map(x=>[txTime(x),...cashEffect(x)]).sort((a,b)=>a[0]-b[0]):[];
-  let ci=0,cumC=0,cumD=0;
+  const withCash=hasCashTx(),cashTimeline=withCash?globalThis.CptFinancialCash.cashTimeline(TX(),{at:now,txTime,effect:fixedCashEffect(now),convert:K}):null;
   const pts=grid.map(t=>{
     let value=0,inv=0,real=0;const coins={},pxs={},costs={},estimated=[],unknown=[];
     for(const id of ids){
@@ -2035,7 +2038,7 @@ async function portfolioSeries(range,unit){
       value+=q*px;coins[id]=q*px;
     }
     const k=K(t);for(const id in coins)coins[id]*=k;for(const id in pxs)pxs[id]*=k;
-    if(withCash){while(ci<cev.length&&cev[ci][0]<=t){cumC+=cev[ci][1];cumD+=cev[ci][2]===0?0:cev[ci][2]*K(cev[ci][0]);ci++}return[t,unknown.length?null:(value+cumC)*k,cumD,0,{estimated,unknown,v:unknown.length?null:value*k,cash:cumC*k,inv,real,coins,pxs,costs}]}
+    if(withCash){const {cash:cumC,dep:cumD}=cashTimeline(t);return[t,unknown.length?null:(value+cumC)*k,cumD,0,{estimated,unknown,v:unknown.length?null:value*k,cash:cumC*k,inv,real,coins,pxs,costs}]}
     return[t,unknown.length?null:value*k,inv,real,{estimated,unknown,v:unknown.length?null:value*k,cash:0,inv,real,coins,pxs,costs}];
   });
   return{pts,btcUnknown:pts.some(p=>!Number.isFinite(p[1])&&p[1]!==null||!Number.isFinite(p[2])||!Number.isFinite(p[3])||!Number.isFinite(p[4].inv)||!Number.isFinite(p[4].real)),partial:!!err,estimated:pts.some(p=>p[4].estimated.length),unknown:pts.some(p=>p[4].unknown.length),from:range==='max'&&first<t0-2*DAY?t0:null};

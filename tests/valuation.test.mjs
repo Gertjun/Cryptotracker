@@ -9,7 +9,7 @@ const source=[part('function quoteQuality(','function quoteNotice('),part('funct
 const DAY=864e5,now=1800000000000;
 function setup({coins=[],prices={},hist={},chartCache={},estimate=()=>null,unit='EUR',txs=[],fx={btcEur:80000,ts:now}}={}){
  const Date={now:()=>now},data={hist},lastAtOrBefore=(a,t)=>a.findLastIndex(p=>p[0]<=t),priceEst=estimate,coinIds=()=>coins.map(c=>c.coinId),computeCoin=id=>coins.find(c=>c.coinId===id),TX=()=>txs,hasCashTx=()=>false,txTime=t=>t.ts,cashEffect=()=>[0,0],unitNow=()=>unit;
- return Function('DAY','Date','data','prices','chartCache','lastAtOrBefore','priceEst','coinIds','computeCoin','TX','hasCashTx','txTime','cashEffect','unitNow','fx',source+';return {quoteQuality,chartValuation,portfolio,snapshot,K,chU,btcHistoryMissing}')(DAY,Date,data,prices,chartCache,lastAtOrBefore,priceEst,coinIds,computeCoin,TX,hasCashTx,txTime,cashEffect,unitNow,fx);
+ return Function('DAY','Date','data','prices','chartCache','lastAtOrBefore','priceEst','coinIds','computeCoin','TX','hasCashTx','txTime','cashEffect','unitNow','fx','fixedCashEffect',source+';return {quoteQuality,chartValuation,portfolio,snapshot,K,chU,btcHistoryMissing}')(DAY,Date,data,prices,chartCache,lastAtOrBefore,priceEst,coinIds,computeCoin,TX,hasCashTx,txTime,cashEffect,unitNow,fx,()=>cashEffect);
 }
 const a={coinId:'a',qty:10,cost:1000,value:1200,ch24:5,realized:0,quote:{status:'observed'}},b={coinId:'b',qty:5,cost:1000,value:null,ch24:null,realized:0,quote:{status:'unknown'}};
 test('F01 incomplete current valuation',()=>{const p=setup({coins:[a,b]}).portfolio();assert.equal(p.value,1200);assert.equal(p.unreal,null);assert.equal(p.unrealPct,null);assert.equal(p.ch24,null)});
@@ -28,7 +28,7 @@ const trade=(id,type,qty,price,date,pf='A',fee=0,acct='X',to='',feeQty=0)=>({id,
 const close=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-8, a+' != '+b);
 function ledger(txs,{price=160,clock=Date.parse('2026-02-01')}={}){
  const D={now:()=>clock}, TX=()=>txs, txTime=t=>Date.parse(t.date), pfOf=t=>t.pf||'main', isIn=t=>['buy','receive'].includes(t.type),isOther=t=>['receive','transfer'].includes(t), isCash=t=>['deposit','withdraw'].includes(t),hasCashTx=()=>txs.some(t=>isCash(t.type)&&txTime(t)<=clock),noCashPf=()=>false;
- const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','noCashPf','isOther','Date','txTotal',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,noCashPf,isOther,D,t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0));
+ const api=Function('TX','data','live','isIn','K','txTime','prices','quoteQuality','chP','chU','pfOf','coinIds','hasCashTx','noCashPf','isOther','Date','txTotal','fixedCashEffect',ledgerSource+';return {computeCoin,coinStates,portfolio,walletHistoryIssues,validSaleFee}')(TX,{},()=>[],isIn,()=>1,txTime,{x:{price}},q=>({price:q.price,status:'observed'}),()=>null,()=>null,pfOf,()=>['x'],hasCashTx,noCashPf,isOther,D,t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0),()=>x=>globalThis.CptFinancialCash.cashEffect(x,{noCashPf,isOther,txTotal:t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0)}));
  return {...api,advance:t=>{clock=Date.parse(t)}};
 }
 function fifoCheck(api,qty,cost,real){
@@ -120,4 +120,12 @@ test('W62 cash basis and valuation dates are separate and preserve mixed portfol
  const later=core.createCashBasis(txs,{selection:'__all',asOf:Date.parse('2026-04-01'),txTime,pfOf,isCash});
  assert.equal(later.noCashPf(txs[2]),false);
  assert.equal(basis.noCashPf(txs[2]),true);
+});
+
+test('W62 cash timeline reconciles with point-in-time balance, including same-day and out-of-order transactions',()=>{
+ const txs=[trade('s','sell',.5,300,'2026-01-03','B',1),trade('b','buy',1,200,'2026-01-02','B',2),{pf:'A',type:'deposit',amount:1000,date:'2026-01-01'},trade('a','buy',2,100,'2026-01-02','A',4),{pf:'B',type:'deposit',amount:500,date:'2026-03-01'}];
+ const txTime=t=>Date.parse(t.date),at=Date.parse('2026-02-01'),effect=mixedCash(txs,'__all',at).cashEffect,core=globalThis.CptFinancialCash;
+ const timeline=core.cashTimeline(txs,{at,txTime,effect});
+ for(const date of ['2025-12-31','2026-01-01','2026-01-02','2026-01-03','2026-02-01']){const ts=Date.parse(date);assert.deepEqual(timeline(ts),core.cashAt(txs,{at:ts,txTime,effect}));}
+ assert.deepEqual(timeline(at),{cash:796,dep:1053});
 });
