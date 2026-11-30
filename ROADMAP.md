@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 29 november 2026 · ontwikkelplan op basis van 4.4.0
+Bijgewerkt: 30 november 2026 · ontwikkelplan op basis van 4.4.0
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W68.
@@ -18,7 +18,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | Fase | Werkpakketten | Status |
 | --- | --- | --- |
 | 0 – Uitgangssituatie | W56, W55, W49 | Statische audit vastgelegd; CI/release en fysieke acceptatie open |
-| 1 – Betrouwbaarheid | W57–W61 | Implementatie en regressies; EA-06 technisch groen, integrale acceptatie open |
+| 1 – Betrouwbaarheid | W57–W61 | CI groen; technische eindbeoordeling, historische kasbasis en fysieke acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Gepland |
 | 3 – Mobile-first | W63, W37 | Gepland; prototype en ontwerpstandaard beschikbaar |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
@@ -70,7 +70,7 @@ Meetbare render- en cacheprestaties, koerswachtrij, API-limieten en offline-regr
 
 ## Open punten en praktijktests
 
-### W55 – Fysieke acceptatie PWA-Core v1.4.0
+### W55 – Fysieke acceptatie PWA-Core v1.4.0/v1.5.0
 Test op iPhone/iPad (Safari en geïnstalleerde PWA) en Windows: bestaande kluis/passkeys, QR of tekstcode op nieuw apparaat, weigering bij bestaande kluis, v2-fallback, synchronisatie, vergrendelen, offline en service-worker-update. Nog niet afgevinkt.
 
 ### W49 – Nog te bevestigen op een echte iPhone

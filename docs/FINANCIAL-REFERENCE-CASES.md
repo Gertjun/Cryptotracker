@@ -29,3 +29,14 @@ F04, F12, F17 en F19: domein-/conflictsemantiek vastleggen vóór definitieve ge
 
 ## Uitvoering
 Eerst reproduceerbare karakterisering van de huidige code op de broncommit, vervolgens gerichte regressies op ontwikkelbranch. Node waar mogelijk, Playwright voor integratie en presentatie. Teststatus nooit afleiden uit deze tabel. Volledige regressie en fysieke acceptatie blijven afzonderlijk. 
+
+## Aanvullende referentiegevallen W58/W59/W61
+
+| Geval | Verwacht |
+| --- | --- |
+| F20 Overboeking 2 bij portefeuillebezit 1, met/zonder fee; andere portefeuille heeft 5 | Rendement onbekend, geen compensatie uit andere portefeuille |
+| F21 A stort 1000, koopt 2 × 100 + 4; B koopt 1 × 200 + 2, verkoopt 0,5 × 300 − 1; koers 160 | Cash 796, netto-inleg 1053, waarde 1196, resultaat 143; maandinleg 1053 bij één maand |
+| F22 Eerste kasboeking na eerdere trade | Toekomstige kasboeking verandert actuele classificatie niet; na eerste kasboeking waarschuwing voor ontbrekende openingskas. Historische methodiek blijft huidig en behoeft beoordeling |
+| F23 Dubbele transactie- of collectie-ID in import | Weigeren vóór merge |
+
+Broncommit 80f2368b1003b3a1a94b556d33949bd7dcac27ce; Tests 46401732371: 34/34 Node, 183 browsertests geslaagd, 43 overgeslagen; PWA-Core validation 46401732394 geslaagd. Browserprofielen zijn Chromium, geen fysieke Safari/Windows Hello-acceptatie.

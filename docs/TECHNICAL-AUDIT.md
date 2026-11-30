@@ -35,3 +35,21 @@ Methode: gerichte statische inspectie van app.js, sw.js, Core-app-adapter/runtim
 
 ## Open fase-0-verificatie
 Main-head gecontroleerd, geen open PR gevonden. PR-gefilterde workflowlookup en gecombineerde statussen beide leeg: niet gelijk aan bewezen groene CI; push-runs/deployment/release-tag niet onafhankelijk bevestigd. README noemt 4.3.0 main terwijl bron 4.4.0 is. W55 fysieke acceptatie open volgens roadmap. Geen volledige security-audit van upstream Core of live browser/praktijktest. Geen productiecode gewijzigd. Fase 0 statische audit gereed voor beoordeling; formele acceptatie en CI-bewijs nog open.
+
+## Fase 1 – technische eindbeoordeling (30 november 2026)
+
+Broncommit 80f2368b1003b3a1a94b556d33949bd7dcac27ce; Tests 46401732371: 34/34 Node, 183 browsertests geslaagd, 43 overgeslagen; PWA-Core validation 46401732394 geslaagd. Browserprofielen zijn Chromium, geen fysieke Safari/Windows Hello-acceptatie.
+
+| Audit | Werkpakket | Implementatie / regressiebewijs | Beoordeling |
+| --- | --- | --- | --- |
+| CT-01, CT-02, CT-03, CT-07, CT-10 | W57 | F01/F02/F08–F11/F16, quoteQuality, chartValuation, BTC-waarschuwing | Technisch gedekt; fysieke acceptatie open |
+| CT-04, CT-05, CT-09, CT-11, CT-18, CT-19 | W58 | F03–F07/F12/F13/F17, portefeuille-FIFO, historische wallettekorten, overschrijding transferbezit, gemengde kasstromen | Technisch gedekt voor geteste gevallen; historische kasbasis hieronder |
+| CT-06, CT-13 | W59/EA-06 | F14, backupValidationError, dubbele ID's vóór merge, exportwaarschuwingen, payload-guard.spec.mjs | Technisch gedekt; bestaande echte administratie nog fysiek testen |
+| CT-08, CT-12, CT-14 | W60 | F15/F18/F19, sync.spec.mjs, legacy-adapter.spec.mjs, update.spec.mjs | Technisch gedekt; echte offline-/update-/multidevice-test open |
+| CT-16 | W61 | dataIssues/checkCard, cashOpeningIssues, Core getSyncInfo | Implementatie en regressies aanwezig; UI-waarschuwingen nog fysiek verifiëren |
+| CT-15 | W56/W55 | Core 1.5.0 pin; synthetische Core-integratie, QR/passkey-regressie | Fase-0 release/deployment en fysieke acceptatie niet bewezen |
+| CT-17 | W62 | Dubbele FIFO-logica gekarakteriseerd door referentietests | Uitvoering fase 2; niet afsluiten in fase 1 |
+
+**Resterende beperking:** historische grafieken en rapportages houden de op de huidige administratie gebaseerde kasmethodiek aan. Bij transacties vóór de eerste kasboeking signaleert Controle mogelijk ontbrekende openingskas. Dit is geen bewijs dat iedere historische kasstroomaansluiting correct is; wijziging van de boekhoudkundige basis vereist een expliciet besluit en referentiegevallen. W58/W61 blijven voor dit punt open tot beoordeling. Geen automatische reparatie van brontransacties.
+
+**Acceptatie:** kandidaat voor technische beoordeling; geen formele acceptatie, merge, app-release of fysieke test in deze stap.
