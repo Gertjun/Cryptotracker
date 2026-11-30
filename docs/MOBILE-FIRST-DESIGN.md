@@ -106,3 +106,6 @@ Eerste stap: zichtbare sectiekoppen Positie, Markt, Tools en bestaande Transacti
 
 
 W63.5.1 groen op 146c7fe. W63.5.2: rustige muntweergave gebruikt native details voor Markt en Tools, standaard dicht per munt, toestand behouden bij hertekenen van dezelfde munt. Uitgebreid blijft open. Positie en transacties blijven zichtbaar. Bestaande rekenhulpen en alerts blijven in DOM, geen rekenwijzigingen. Tests openen secties via de nieuwe bediening; bestaande criteria behouden. CI en fysieke acceptatie open.
+
+
+W63.5.2 technisch groen op f5c8837 (Tests 46479404405, PWA-Core validation 46479404321). W63.5.3: integrale regressie op zes CSS-breedtes en beide dichtheden, 44px disclosures, bereikbaarheid van alert/rekentools/volgknop, unieke IDs en pagina-overflow. Afzonderlijke synthetische bezitssituaties toetsen open positie, volledig gesloten positie en munt zonder transacties. Geen applicatiecode gewijzigd; CI en fysieke acceptatie open.

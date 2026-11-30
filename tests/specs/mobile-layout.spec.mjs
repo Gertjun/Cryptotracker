@@ -239,3 +239,54 @@ test('W63.5 calm coin details disclose market and tools and retain state on rend
  const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{settings.density='calm';location.hash='#coin/ethereum'});
  const market=page.locator('#coin-market-details'),tools=page.locator('#coin-tools-details');await expect(market).toBeVisible();await expect(tools).toBeVisible();await expect(market).not.toHaveAttribute('open','');await expect(tools).not.toHaveAttribute('open','');await expect(page.locator('#chart')).toBeVisible();await expect(page.locator('.coin-txs')).toBeVisible();await expect(page.locator('[data-act=addalert]')).toBeHidden();await market.locator('summary').click();await expect(page.locator('[data-act=addalert]')).toBeVisible();await tools.locator('summary').click();await expect(page.locator('.sell-sim')).toBeVisible();await page.evaluate(()=>render());await expect(market).toHaveAttribute('open','');await expect(tools).toHaveAttribute('open','');await tools.locator('summary').click();await expect(page.locator('.sell-sim')).toBeHidden();await page.evaluate(()=>{settings.density='full';render()});await expect(market).toHaveCount(0);await expect(page.locator('.sell-sim')).toBeVisible();expect(errors).toEqual([]);
 });
+
+
+test('W63.5 integral coin detail layout across six widths and both densities',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#coin/ethereum'});
+ await expect(page.locator('#chart')).toBeVisible();
+ for(const width of [320,393,768,1024,1920,3840]){
+  await page.setViewportSize({width,height:900});
+  for(const density of ['calm','full']){
+   await page.evaluate(density=>{settings.density=density;applyDensity();render()},density);
+   const plot=page.locator('#chart');await expect(plot).toBeVisible();
+   await expect(page.locator('.coin-txs')).toBeVisible();
+   if(density==='calm'){
+    for(const key of ['market','tools']){
+     const details=page.locator('#coin-'+key+'-details'),summary=details.locator('summary');
+     await expect(summary).toBeVisible();
+     expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+     if(await details.getAttribute('open')===null)await summary.click();
+     await expect(details).toHaveAttribute('open','');
+    }
+   }
+   for(const selector of ['[data-act=addalert]','.sell-sim','.avg-calc','.coin-head [data-act=watch]'])await expect(page.locator(selector)).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+density).toBe(true);
+   const ids=await page.locator('.coin-page [id]').evaluateAll(nodes=>nodes.map(n=>n.id));
+   expect(new Set(ids).size).toBe(ids.length);
+  }
+ }
+ expect(errors).toEqual([]);
+});
+
+test('W63.5 coin detail handles held, closed and watch-only positions',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='full';location.hash='#coin/ethereum'});
+ await expect(page.locator('.pl-card')).toBeVisible();
+ await expect(page.locator('.sell-sim')).toBeVisible();
+ await page.evaluate(()=>{
+  const id='ethereum',original=data.txs.find(t=>t.coinId===id&&t.type==='buy');
+  const buy={...original,id:'w635-buy',qty:1,price:100,fee:0,date:'2025-01-01T10:00:00'};
+  const sell={...buy,id:'w635-sell',type:'sell',price:120,date:'2025-01-02T10:00:00'};
+  data.txs=[buy,sell];data.updated=Date.now()+1;render();
+ });
+ await expect(page.locator('.coin-side')).toContainText('Positie gesloten');
+ await expect(page.locator('.sell-sim,.avg-calc')).toHaveCount(0);
+ await expect(page.locator('.coin-txs')).toBeVisible();
+ await page.evaluate(()=>{data.txs=[];data.updated=Date.now()+2;render()});
+ await expect(page.locator('[data-act=addbuy]')).toBeVisible();
+ await expect(page.locator('.coin-txs')).toHaveCount(0);
+ await expect(page.locator('[data-act=addalert]')).toBeVisible();
+ await expect(page.locator('.coin-head [data-act=watch]')).toBeVisible();
+ expect(errors).toEqual([]);
+});
