@@ -44,3 +44,12 @@
 #homeHoldList:not(.market-expanded)>.row{min-height:64px;gap:10px}
 #homeHoldList .right{min-width:0;max-width:60%;white-space:normal;overflow-wrap:anywhere}
 #homeHoldList .chg{font-variant-numeric:tabular-nums}
+
+/* W63.5.1: explicit coin information groups, existing controls and routes retained. */
+#view .coin-section-title{margin:0 0 var(--cpt-space-sm);font-size:var(--cpt-text-heading);font-weight:650}
+#view .coin-market{min-width:0;grid-column:1/-1}
+#view .coin-market>.card:last-child{margin-bottom:0}
+#view .coin-tools>.coin-section-title{grid-column:1/-1;margin-bottom:0}
+#view .coin-tools>.card:last-child:nth-child(even){grid-column:1/-1}
+#view .coin-tools>.card:last-child:nth-child(odd){grid-column:auto}
+#view .coin-position{min-width:0}

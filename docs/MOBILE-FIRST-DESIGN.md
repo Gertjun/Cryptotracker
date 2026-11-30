@@ -99,3 +99,7 @@ W63.4f.2 herstel: CI 46458981496 liet beide contrastregressies stranden op een d
 Broncommit `bc47ed0c82a96a842a4709c554a44159a2d44e1c`: [Tests](https://github.com/Gertjun/Cryptotracker/actions/runs/46460904461) en [PWA-Core validation](https://github.com/Gertjun/Cryptotracker/actions/runs/46460904455) voltooid met success. W63.4a–f technisch gereed binnen de gedocumenteerde scope. De herstelregressies voor touchcancel en contrastparser zijn groen; geen versoepeling van testcriteria. Cache `crypto-portfolio-4.4.0-core1.5.0-w63-charts-r`.
 
 Beperkingen: fysieke acceptatie op iPhone/iPad Safari en geïnstalleerde PWA, Windows, leesbaarheid/contrast van individuele categoriekleuren en schermlezerpraktijk blijven open. Geen volledige WCAG-conformiteitsclaim; privacy is een weergavemodus, geen beveiligingsgrens. Portfoliogevormte blijft zichtbaar; overige financiële tabellen en formulieren vallen buiten grafiekscope. Geen nieuwe financiële methode geïntroduceerd. Geen merge of publicatie. Volgende stap: resterende mobile-first schermen inventariseren tegen ontwerpstandaard en W37; fysieke acceptatie gebundeld voorbereiden.
+
+
+## W63.5.1 – muntdetail
+Eerste stap: zichtbare sectiekoppen Positie, Markt, Tools en bestaande Transacties, toegankelijke regio’s voor de hoofdgroepen. Bestaande kaartinhoud, bediening, financiële berekeningen en routes blijven intact. Mobiele transacties blijven vóór rekentools; desktopgrid blijft behouden. Volgende stap: rustige modus en details op aanvraag, met behoud van acties en toestand. CI en fysieke acceptatie open.

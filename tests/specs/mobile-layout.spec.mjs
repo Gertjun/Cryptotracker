@@ -225,3 +225,10 @@ test('W63.4f private portfolio hover does not render historical amounts and perc
 test('W63.4f primary chart and axis contrast across all six themes',async({page})=>{
  const errors=await openApp(page);const result=await page.evaluate(()=>{const old=settings.theme,probe=document.createElement('div');document.body.append(probe);const get=v=>{probe.style.color='var('+v+')';const color=getComputedStyle(probe).color,m=color.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*1(?:\.0+)?)?\s*\)$/);if(!m)throw new Error('Unsupported computed color for '+v+': '+color);return m.slice(1,4).map(Number)};const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};try{return THEMES.map(([theme])=>{settings.theme=theme;applyTheme();const bg=get('--card');return {theme,primary:contrast(get('--cpt-chart-primary'),bg),reference:contrast(get('--cpt-chart-reference'),bg),axis:contrast(get('--cpt-chart-axis'),bg)}})}finally{settings.theme=old;applyTheme();probe.remove()}});for(const r of result){expect(r.primary,r.theme+' primary').toBeGreaterThanOrEqual(3);expect(r.reference,r.theme+' reference').toBeGreaterThanOrEqual(3);expect(r.axis,r.theme+' axis').toBeGreaterThanOrEqual(4.5)}expect(errors).toEqual([]);
 });
+
+
+test('W63.5 coin detail has named groups and retains existing actions',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{location.hash='#coin/bitcoin'});
+ for(const name of ['Positie','Markt','Tools','Transacties'])await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Markt',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Tools',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Transacties',exact:true})).toBeVisible();await expect(page.locator('#chart')).toBeVisible();await expect(page.locator('.coin-txs [data-tx]').first()).toBeAttached();await expect(page.locator('.coin-head [data-act=watch]')).toBeVisible();expect(errors).toEqual([]);
+});

@@ -2289,7 +2289,7 @@ function renderCoin(id){
   $('#topbar').innerHTML=topbarHTML(c);
   const ranges=[['1','24U'],['7','1W'],['30','1M'],['90','3M'],['365','1J'],['max','Max']];
   const txs=[...c.txs].reverse();
-  $('#view').innerHTML=`<div class="coin-page">${btcHistoryNotice()}<div class="coin-grid"><div class="panel">
+  $('#view').innerHTML=`<div class="coin-page">${btcHistoryNotice()}<div class="coin-grid"><div class="panel coin-position" aria-labelledby="coinPositionTitle"><h2 class="h3 coin-section-title" id="coinPositionTitle">Positie</h2>
   <div class="coin-head">${coinIcon(c.meta,44)}
     <div><div class="price-big" id="pxMain">${money(c.price)}</div>${c.quote.status==='stale'?'<div class="hint">'+esc(quoteNotice(c.quote))+'</div>':''}<div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
     <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>
@@ -2309,9 +2309,9 @@ function renderCoin(id){
     <div class="stat"><div class="label">Geïnvesteerd</div><div class="val m">${money(c.cost,2)}</div></div>
     <div class="stat"><div class="label">Koers t.o.v. gemiddelde</div><div class="val ${cls(c.price-c.avg)}">${c.price!=null&&c.avg?pct((c.price/c.avg-1)*100):'–'}</div></div>
     <div class="stat"><div class="label">Gerealiseerd</div><div class="val m ${cls(c.realized)}">${Math.abs(c.realized)>0.005?signed(c.realized):'–'}</div></div>
-  </div>`:`<div class="stats"><div class="stat wide"><div class="label">Positie gesloten · gerealiseerde winst/verlies</div><div class="val-lg val m ${cls(c.realized)}">${signed(c.realized)}</div></div></div>`}${inEUR(()=>marketCard(c))}${inEUR(()=>alertsCard(c))}</div>
-  <div class="coin-tools">${inEUR(()=>avgCalcCard(computeCoin(c.coinId)))}${inEUR(()=>sellSimCard(computeCoin(c.coinId)))}</div></div>
-  ${c.txs.length?`<div class="coin-txs"><div class="list-head"><h2>Transacties</h2><span class="label">${c.txs.length}</span></div>
+  </div>`:`<div class="stats"><div class="stat wide"><div class="label">Positie gesloten · gerealiseerde winst/verlies</div><div class="val-lg val m ${cls(c.realized)}">${signed(c.realized)}</div></div></div>`}<section class="coin-market" aria-labelledby="coinMarketTitle"><h2 class="h3 coin-section-title" id="coinMarketTitle">Markt</h2>${inEUR(()=>marketCard(c))}${inEUR(()=>alertsCard(c))}</section></div>
+  <div class="coin-tools" role="region" aria-labelledby="coinToolsTitle"><h2 class="h3 coin-section-title" id="coinToolsTitle">Tools</h2>${inEUR(()=>avgCalcCard(computeCoin(c.coinId)))}${inEUR(()=>sellSimCard(computeCoin(c.coinId)))}</div></div>
+  ${c.txs.length?`<div class="coin-txs" role="region" aria-labelledby="coinTxTitle"><div class="list-head"><h2 id="coinTxTitle">Transacties</h2><span class="label">${c.txs.length}</span></div>
   <ul class="list only-m">${txs.map(t=>txRow(t,c)).join('')}</ul>${txTable(txs,c)}
   <div class="note">Winst per transactie wordt berekend met FIFO: verkopen worden afgeboekt op je oudste aankopen eerst. Transactiekosten tellen mee in de aankoopprijs.</div></div>`:''}</div>`;
   drawChart(c);initAvgCalc(inEUR(()=>computeCoin(c.coinId)));initSellSim(inEUR(()=>computeCoin(c.coinId)));
