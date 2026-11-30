@@ -121,3 +121,9 @@ Broncommit 1db6603: Tests 46483931410 en PWA-Core validation 46483930855 groen. 
 Bestaande zoekfunctie en filters behouden; actieve transactietypeknoppen krijgen aria-pressed, alle filterbediening minimaal 44px en één zichtbare resetactie bij actieve zoekopdracht of filters. Reset wijzigt uitsluitend schermfilter en paginalimiet, niet de administratie. Bestaande export en berekeningen ongemoeid. CI en fysieke acceptatie open.
 
 W63.6.1 technisch groen op 1ea337e (Tests 46485134601, PWA-Core validation 46485134425). W63.6.2: integrale browserregressie op zes CSS-breedtes en beide dichtheden voor bereikbaarheid van zoekveld, filters en export, 44px filterdoelen, lege zoekresultaten, reset, pagina-overflow en ongewijzigde transactiedata. Geen applicatiecode gewijzigd; CI en fysieke acceptatie open.
+
+## W63.6 – technische afsluiting
+Broncommit 5000a36: Tests 46486871347 en PWA-Core validation 46486871364 geslaagd; zes breedtes, beide dichtheden, filters en bereikbaarheid van export technisch gevalideerd. Fysieke acceptatie blijft open.
+
+## W63.7.1 – Instellingen
+Op smalle schermen zijn de bestaande zeven categorieknoppen zichtbaar en springen ze naar de bijbehorende instellingen. Alle formulieren blijven gemonteerd; bestaande desktopselectie en opslag blijven intact. Statuslabels mogen omlopen. Dit is een eerste navigatiestap, nog geen uitklapbare categorieën. CI en fysieke acceptatie open.

@@ -2589,7 +2589,12 @@ function setNavHTML(){const cur=curSetSec();
 function updSetNav(){const n=$('#setNav');if(n)keepFocus(()=>{n.innerHTML=setNavHTML()})}
 function showSetSec(k){settings.setSec=k;saveSettings();
   document.querySelectorAll('.set-pane').forEach(el=>el.classList.toggle('on',el.dataset.pane===k));
-  document.querySelectorAll('[data-setsec]').forEach(b=>{if(b.dataset.setsec===k)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')})}
+  document.querySelectorAll('[data-setsec]').forEach(b=>{if(b.dataset.setsec===k)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+  if(!matchMedia('(min-width:1000px), (min-width:700px) and (min-height:700px)').matches){
+    const pane=[...document.querySelectorAll('.set-pane')].find(el=>el.dataset.pane===k);
+    pane?.scrollIntoView({block:'start'});
+  }
+}
 function renderSettings(){
   const g=settings.gh;
   const pks=lockCfg?.pks||[];

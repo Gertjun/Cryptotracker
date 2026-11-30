@@ -54,7 +54,7 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 30 november 2026 · ontwikkelbranch **4.4.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-4.4.0-core1.5.0-w63-tx-a`). `main` blijft ongewijzigd tot na afzonderlijk akkoord.
+Bijgewerkt: 30 november 2026 · ontwikkelbranch **4.4.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-4.4.0-core1.5.0-w63-settings-a`). `main` blijft ongewijzigd tot na afzonderlijk akkoord.
 
 - Nieuwe gedeelde QR-koppeling vanaf het startscherm, met behoud van handmatige GitHub-import, oude v2-koppelcodes en de bestaande kluis en passkeys.
 - Fase 1 en 2 technisch geaccepteerd met beperkingen; W63.1–W63.3 technisch gereed op 2066399 (Tests en Core validation geslaagd). W63.4a en W63.4b automatisch gevalideerd op 4501c456; W63.4c eerste visuele en privacywijzigingen gevalideerd op 6404674; grafiekassen, waarnemingstijd en bediening gevalideerd op dfb2e91; verkoopmarkeringen en layoutregressie gevalideerd op 9cdc344; aanvullende deterministische koerskwaliteits- en eenheidstests gevalideerd op 7c5baf0; historische BTC-lookup en markeringstest geslaagd op 2d3fe88; W63.4c technisch gereed. W63.4d eerste rendementsgrafiekwijziging groen op d845220; muntvergelijking met uniforme assen groen op c3bfe4e; benchmarkgrafiek groen op 0f82693; periodieke rendementsgrafieken groen op 8702855; integrale layout- en themaregressie groen op f8a404c; W63.4d technisch gereed. W63.4e portefeuilleverdeling groen op ecd769f; historische inleggrafiek groen op 7555ef5; kalender, doelen en marktsentiment groen op 52e3a26; W63.4e technisch gereed. W63.4f bediening, lijnpatronen, historische grafiekprivacy en contrastregressie technisch gevalideerd op bc47ed0. W63.4 technisch gereed binnen de gedocumenteerde scope; fysieke grafische acceptatie en individuele categoriekleuren blijven open. Historische openingskas, W51-monitoring, fysieke platform- en visuele acceptatie blijven open.
@@ -94,4 +94,4 @@ De app is gewoon HTML, CSS en JavaScript, zonder framework of bouwstap. GitHub P
 
 Dit is een persoonlijk hulpmiddel, geen financieel of belastingadvies. Controleer belangrijke bedragen altijd bij je broker of exchange.
 
-W63.5 technisch gereed op 1db6603; W63.6 transacties in uitvoering. Fysieke acceptatie open.
+W63.5 technisch gereed op 1db6603; W63.6 technisch gereed op 5000a36; W63.7 instellingen in uitvoering. Fysieke acceptatie open.

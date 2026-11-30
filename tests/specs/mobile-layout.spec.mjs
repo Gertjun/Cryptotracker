@@ -332,3 +332,20 @@ test('W63.6 transaction controls remain reachable across six widths and both den
  expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);
  expect(errors).toEqual([]);
 });
+
+test('W63.7 mobile settings categories are reachable without replacing unsaved fields',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.setViewportSize({width:393,height:852});
+ await page.evaluate(()=>{location.hash='#instellingen'});
+ const nav=page.locator('#setNav');await expect(nav).toBeVisible();
+ await expect(nav.locator('button')).toHaveCount(7);
+ const repo=page.locator('#s_repo');await expect(repo).toBeVisible();
+ await repo.fill('example/unsaved');
+ await nav.locator('[data-setsec=view]').click();
+ await expect(nav.locator('[data-setsec=view]')).toHaveAttribute('aria-current','true');
+ await expect(page.locator('#s_density')).toBeInViewport();
+ await nav.locator('[data-setsec=sync]').click();
+ await expect(repo).toHaveValue('example/unsaved');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
