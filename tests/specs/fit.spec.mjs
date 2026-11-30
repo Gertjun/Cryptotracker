@@ -36,8 +36,16 @@ test('te brede tabel: minst belangrijke kolommen verdwijnen, met melding; op 144
 test('telefoon: koersverandering 1u, 24u, 7d en 30d op één regel onder elke munt (heel smal: twee regels)',async({page},testInfo)=>{
   test.skip(!isPhone(testInfo),'de lijst staat alleen op de telefoon');
   await openApp(page);await seedTransactions(page);
+  // W63.3: open the optional market details before measuring actual layout.
+  const toggle=page.locator('#homeMarketToggle');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
   for(const w of [430,390,375,360,320]){await page.setViewportSize({width:w,height:844});await page.waitForTimeout(300);
-    const res=await page.evaluate(()=>[...document.querySelectorAll('.list .mkt-chg')].map(el=>{
+    const details=page.locator('#homeHoldList .mkt-chg');
+    await expect(details.first()).toBeVisible();
+    const res=await page.evaluate(()=>[...document.querySelectorAll('#homeHoldList .mkt-chg')].map(el=>{
+      if(!el.getClientRects().length)throw new Error('Market details must be visible before measuring');
       const sp=[...el.children].filter(s=>!s.classList.contains('sr-only'));
       return{labels:sp.map(s=>s.querySelector('abbr').textContent).join(' '),
         lines:new Set(sp.map(s=>Math.round(s.getBoundingClientRect().top))).size,
