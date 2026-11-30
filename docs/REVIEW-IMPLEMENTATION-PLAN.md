@@ -50,3 +50,7 @@ Broncommit 80f2368b1003b3a1a94b556d33949bd7dcac27ce; Tests 46401732371: 34/34 No
 **Resterende beperking:** historische grafieken en rapportages houden de op de huidige administratie gebaseerde kasmethodiek aan. Bij transacties vóór de eerste kasboeking signaleert Controle mogelijk ontbrekende openingskas. Dit is geen bewijs dat iedere historische kasstroomaansluiting correct is; wijziging van de boekhoudkundige basis vereist een expliciet besluit en referentiegevallen. W58/W61 blijven voor dit punt open tot beoordeling. Geen automatische reparatie van brontransacties.
 
 **Acceptatie:** kandidaat voor technische beoordeling; geen formele acceptatie, merge, app-release of fysieke test in deze stap.
+
+## Overgang fase 2 (30 november 2026)
+
+Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akkoord met voortzetting; historische kasbasis overgedragen aan W62, fysieke acceptatie open. PR #88 blijft open, geen merge of publicatie. Zie docs/W62-MODULAR-CORE.md.

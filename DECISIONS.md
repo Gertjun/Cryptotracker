@@ -417,3 +417,7 @@ Vorm: `D<n> – titel (datum, versie)` · **Besluit** · **Waarom** · **Niet ge
 - Implementatiekeuze ter beoordeling: bestaande kasmethodiek behouden; waarschuwen bij trades vóór eerste kasboeking. Geen automatische broncorrectie. Historische aansluiting bij wisseling van kasbasis is nog niet volledig bewezen.
 - Gemengde maandinleg volgt dezelfde kasstroomregels als het portefeuilleoverzicht. Dubbele ID's worden vóór backupmerge afgewezen. Controle vraagt bevestigde synchronisatie of recente export.
 - Broncommit 80f2368b1003b3a1a94b556d33949bd7dcac27ce; Tests 46401732371: 34/34 Node, 183 browsertests geslaagd, 43 overgeslagen; PWA-Core validation 46401732394 geslaagd. Browserprofielen zijn Chromium, geen fysieke Safari/Windows Hello-acceptatie.
+
+## Overgang fase 2 (30 november 2026)
+
+Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akkoord met voortzetting; historische kasbasis overgedragen aan W62, fysieke acceptatie open. PR #88 blijft open, geen merge of publicatie. Zie docs/W62-MODULAR-CORE.md.
