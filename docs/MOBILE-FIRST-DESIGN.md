@@ -89,3 +89,6 @@ W63.4f.1 herstel: CI 46454513830 faalde uitsluitend op desktop touchcancel-reset
 
 
 W63.4f.1 herstel technisch groen op 33dcb5c. W63.4f.2: persoonlijke hovergegevens op het overzicht worden vervangen door datum en privacytekst; grafiekvorm en ARIA-navigatie blijven behouden. Contrastregressie controleert primaire lijn, referentielijn en assen tegen kaartachtergrond in alle zes thema’s (3:1 grafische elementen, 4,5:1 aslabels). Dit is geen volledige WCAG-audit; contrast van individuele categoriekleuren en fysieke platformacceptatie blijven open.
+
+
+W63.4f.2 herstel: CI 46458981496 liet beide contrastregressies stranden op een dubbel ge-escapete digit-regex; privacyregressie geslaagd. Parser valideert expliciete RGB(A)-notatie en geeft bij afwijkende waarden een duidelijke fout. Onafhankelijke berekening op de zes actuele thematokens bevestigt alle primaire en referentie/axis-drempels. Browser-CI blijft vereist; acceptatiegrenzen ongewijzigd.
