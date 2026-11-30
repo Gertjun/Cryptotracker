@@ -2,7 +2,10 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.0.0 – 30 november 2026 (releasekandidaat)
+## 5.0.1 – 30 november 2026 (releasekandidaat)
+- W68: herstelt groen/rood in € Totaal boven/onder de bestaande gestippelde inlegreferentie, ook in zoom; neutraal bij gelijkstand en privacy. Geen wijziging in rendementberekeningen. CI en publicatie open.
+
+## 5.0.0 – 30 november 2026
 - Fasen 0–3: waardering en koerskwaliteit, FIFO per portefeuille, gegevenscontrole, veilige back-upimport, deterministische synchronisatie en offline herstel (W56–W61).
 - Modulaire financiële rekenkern en onafhankelijke regressies (W62); historische openingskas blijft een gedocumenteerde beperking.
 - PWA-Core v1.5.0: payloadvalidatie en versleutelde herstelkopie (EA-06), gedeelde QR-koppeling met bestaande terugvalopties; bestaande kluis en passkeys behouden.

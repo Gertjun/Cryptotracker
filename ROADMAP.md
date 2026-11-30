@@ -6,7 +6,7 @@
 Bijgewerkt: 30 november 2026 · ontwikkelplan op basis van releasekandidaat 5.0.0
 
 **Zo werkt deze lijst**
-- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W68.
+- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W69.
 - Wordt een punt gebouwd of afgerond, dan verdwijnt het hier (`python3 tools/wish.py W3`). In de [changelog](CHANGELOG.md) staat dan bij die versie "(wens W3)", zodat je kunt terugvinden wat ervan is geworden.
 
 ---
@@ -20,13 +20,16 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 0 – Uitgangssituatie | W56, W55, W49 | Statische audit vastgelegd; CI/release en fysieke acceptatie open |
 | 1 – Betrouwbaarheid | W57–W61 | Technisch geaccepteerd met beperking; historische kasbasis naar W62; fysieke acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
-| 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie open |
+| 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie geslaagd op cdd8ac7; gemerged op ab318cd |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
 | 5 – Risico en plannen | W65, W46, W43, W23 | Gepland |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Gepland |
 | 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | Afzonderlijk prioriteren |
 | Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
+
+### W68 – Resultaatkleur portfoliografiek
+Praktijkbevinding v5.0.0: waarde boven/onder inlegreferentie opnieuw herkenbaar in € Totaal en zoom, behoud gestippelde referentie, legenda en privacy. Correctie 5.0.1 in validatie.
 
 ### W56 – Technische uitgangssituatie
 CT-15: actuele CI/release/deployment verifiëren; W55 en W49 fysiek accepteren. Geen groene status aannemen op basis van lege checkresultaten.
