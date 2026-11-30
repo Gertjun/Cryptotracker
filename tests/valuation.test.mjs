@@ -63,3 +63,26 @@ test('W58 transfer above portfolio holdings suppresses current and historical re
  }
 });
 test('W58 full-balance transfer without fee remains valid',()=>fifoCheck(ledger([trade('a','buy',1,100,'2026-01-01'),trade('b','transfer',1,0,'2026-01-02','A',0,'X','Y',0)]),1,100,0));
+
+/* W58: exercise the actual mixed-portfolio cash classification, not a stub. */
+function mixedCash(txs,selection,clock){
+ const data={txs},curPf=()=>selection,pfOf=t=>t.pf||'main',isCash=t=>['deposit','withdraw'].includes(t.type),isOther=t=>['receive','transfer'].includes(t.type),txTime=t=>globalThis.Date.parse(t.date),Date={now:()=>clock};
+ const txTotal=t=>t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0);
+ const src=part('function noCashPf(','// Een koers blijft');
+ return Function('data','curPf','pfOf','isCash','isOther','txTime','Date','txTotal',src+';return {cashEffect,noCashPf}')(data,curPf,pfOf,isCash,isOther,txTime,Date,txTotal);
+}
+test('W58 mixed portfolios preserve independent cash and direct investment',()=>{
+ const txs=[{pf:'A',type:'deposit',amount:1000,date:'2026-01-01'},trade('a','buy',2,100,'2026-01-02','A',4),trade('b','buy',1,200,'2026-01-02','B',2),trade('c','sell',.5,300,'2026-01-03','B',1)];
+ const api=mixedCash(txs,'__all',Date.parse('2026-02-01'));
+ const flows=txs.map(api.cashEffect);
+ assert.deepEqual(flows,[[1000,1000],[-204,0],[0,202],[0,-149]]);
+ close(flows.reduce((s,f)=>s+f[0],0),796);
+ close(flows.reduce((s,f)=>s+f[1],0),1053);
+ // Independent reference: A value 796+2*160, B value .5*160.
+ close(796+2*160+.5*160-1053,143);
+});
+test('W58 future cash record cannot change current mixed portfolio classification',()=>{
+ const buy=trade('a','buy',1,100,'2026-01-01','A',2),future={pf:'A',type:'deposit',amount:500,date:'2026-03-01'};
+ assert.deepEqual(mixedCash([buy,future],'__all',Date.parse('2026-02-01')).cashEffect(buy),[0,102]);
+ assert.deepEqual(mixedCash([buy,future],'__all',Date.parse('2026-04-01')).cashEffect(buy),[-102,0]);
+});
