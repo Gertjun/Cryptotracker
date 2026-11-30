@@ -121,3 +121,6 @@
 #view .finance-help{min-width:0;margin:4px 0 8px}
 #view .finance-help>summary{display:flex;align-items:center;min-height:44px;color:var(--text);font-size:var(--cpt-text-body,14px);cursor:pointer;overflow-wrap:anywhere}
 #view .finance-help>p{margin:0 0 8px;overflow-wrap:anywhere}
+
+#view .finance-help>summary:focus-visible,#view .rep-details>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+#view .pl-card .finance-help{margin:0}

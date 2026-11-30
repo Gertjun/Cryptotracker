@@ -482,3 +482,22 @@ test('W37 financial explanations are reachable with keyboard and touch without c
  const summary=help.locator('summary');await summary.focus();await summary.press('Enter');await expect(help.locator('p')).toBeVisible();await summary.press('Enter');await expect(help.locator('p')).toBeHidden();
  await summary.click();await expect(help.locator('p')).toBeVisible();expect(errors).toEqual([]);
 });
+
+test('W63.8 fixed contribution detail retains result and table contents across densities',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='calm';location.hash='#analyse/vergelijken';render()});
+ const d=page.locator('[data-rep-detail=dca-table]');await expect(d).toBeVisible();await expect(d.locator('table')).toBeHidden();
+ const result=page.locator('.rep-dca .note-after');await expect(result).toBeVisible();
+ await d.locator('summary').click();await expect(d.locator('table')).toBeVisible();
+ await page.evaluate(()=>render());await expect(d.locator('table')).toBeVisible();
+ await page.evaluate(()=>{settings.density='full';render()});await expect(d.locator('table')).toBeVisible();await expect(result).toBeVisible();expect(errors).toEqual([]);
+});
+test('W37 explanations remain open on render and are available on coin and risk pages',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);const before=await page.evaluate(()=>JSON.stringify(data.txs));
+ for(const [route,label] of [['#coin/ethereum','Ongerealiseerd resultaat'],['#analyse/vergelijken','Benchmark'],['#analyse/risico','Correlatie en bèta']]){
+  await page.evaluate(r=>{location.hash=r},route);
+  const h=page.locator('.finance-help').filter({has:page.locator('summary',{hasText:label})});await expect(h).toBeVisible();
+  await h.locator('summary').click();await expect(h.locator('p')).toBeVisible();await page.evaluate(()=>render());await expect(h.locator('p')).toBeVisible();
+ }
+ expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);expect(errors).toEqual([]);
+});

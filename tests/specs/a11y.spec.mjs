@@ -95,3 +95,9 @@ test('portefeuillemarkeringen optioneel, gedeeld met zoom en verborgen bij priva
   await expect(page.locator('#pchart .pc-plot')).toHaveAttribute('aria-valuetext',/bedragen verborgen/);
   await expect(page.locator('#pchart .pc-plot')).toHaveAttribute('aria-label',/bedragen verborgen/);
 });
+
+for(const theme of ['dark','light','black','navy','soft','contrast'])test('W37 open financial explanations accessible ('+theme+')',async({page})=>{
+ await openApp(page);await seedTransactions(page);await page.evaluate(t=>{settings.theme=t;applyTheme();location.hash='#analyse/rendement'},theme);
+ const help=page.locator('.finance-help').filter({hasText:'Gerealiseerd en ongerealiseerd'});await expect(help).toBeVisible();await help.locator('summary').click();await expect(help.locator('p')).toBeVisible();
+ expect(await axe(page)).toEqual([]);
+});

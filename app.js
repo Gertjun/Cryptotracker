@@ -1233,6 +1233,7 @@ function betaCard(){
   const lead=P.beta==null?'':onlyBtc?'<p class="risk-lead">Je hebt alleen bitcoin, dus je crypto beweegt precies mee.</p>'
     :`<p class="risk-lead">Als bitcoin 10% daalt, daalt je crypto gemiddeld <b>${pct1(Math.abs(P.beta)*10).replace(/^[+−]/,'')}</b>${P.beta<0?' (en stijgt dan juist)':''}. ${P.corr>=0.8?'Je munten gaan vrijwel steeds samen met bitcoin op en neer: weinig spreiding.':P.corr>=0.5?'Je munten volgen bitcoin grotendeels, maar niet altijd.':'Je munten volgen bitcoin maar beperkt: dat geeft spreiding.'}</p>`;
   return `<div class="card risk beta"><h2 class="h3">Meebewegen met bitcoin</h2>${lead}
+  ${financeHelp('Correlatie en bèta','Correlatie meet hoe sterk dagelijkse koersbewegingen samenhangen. Bèta meet hoe gevoelig de koers gemiddeld is voor bewegingen van bitcoin. Beide zijn historische maatstaven, geen voorspellingen.')}
   ${loading?'<p class="hint">Koersen van het afgelopen jaar ophalen…</p>':''}
   ${repDetails('beta-table','Samenhang per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Hoe sterk je munten meebewegen met bitcoin, over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Als bitcoin −10%</th><th scope="col">Samenhang</th></tr>
   ${row('Je crypto samen',P,true)}${W.map(x=>row(esc(symOf(x.c))+(x.c.coinId==='bitcoin'?' <span class="label">(zelf)</span>':''),x.b)).join('')}</table></div>`)}
@@ -1318,7 +1319,9 @@ function saveAlloc(){
   saveData();closeSheet();render();toast('Doelverdeling opgeslagen')}
 const repDetailOpen=new Map();
 // W37: native disclosure, no hover dependency or new financial calculation.
-function financeHelp(label,description){return `<details class="finance-help"><summary>ⓘ ${esc(label)}</summary><p class="hint">${esc(description)}</p></details>`}
+const financeHelpOpen=new Map();
+function financeHelp(label,description){return `<details class="finance-help" data-finance-help="${esc(label)}"${financeHelpOpen.get(label)?' open':''}><summary>ⓘ ${esc(label)}</summary><p class="hint">${esc(description)}</p></details>`}
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.finance-help'))financeHelpOpen.set(e.target.dataset.financeHelp,e.target.open);if(e.target.matches?.('.rep-details')){if(e.target.dataset.calm==='yes')repDetailOpen.set(e.target.dataset.repDetail,e.target.open);if(e.target.open)markScrollers()}},true);
 function repDetails(id,label,html){
   const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
   return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
@@ -1781,7 +1784,7 @@ function benchCard(){
       ${xAxisRow(t0,t1,aw.toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Jouw portfolio</li><li><i class="cpt-key-reference" aria-hidden="true"></i>Alles in ${esc(nm)}</li></ul>
       <p class="note-after hint">${d>=0?`Je doet het <b class="up">beter</b> dan alles in ${esc(nm)}.`:`Met alles in ${esc(nm)} had je <b class="down">meer</b> gehad.`} De vergelijking rekent zonder transactiekosten voor ${esc(nm)}.${B.early?` Voor stortingen vóór ${new Date(B.firstKnown).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})} is de oudst bekende koers gebruikt.`:''}</p>`;
   }
-  return `<div class="card bench-card"><h2 class="h3">Vergelijking</h2><p class="hint">Wat als je elke ${hasCashTx()?'storting':'aankoop'} direct in één munt had gestoken?</p>
+  return `<div class="card bench-card"><h2 class="h3">Vergelijking</h2>${financeHelp('Benchmark','Een referentie waarmee je het resultaat van je portefeuille vergelijkt. Hier simuleert de app dezelfde inleg en opnames in de gekozen munt.')}<p class="hint">Wat als je elke ${hasCashTx()?'storting':'aankoop'} direct in één munt had gestoken?</p>
   <label class="bench-label label">Vergelijk met ${sel}</label>${body}</div>`;
 }
 /* ---------- munten vergelijken in één grafiek (wens W27) ---------- */
@@ -2320,6 +2323,7 @@ function renderCoin(id){
   <div class="coin-side">${!c.txs.length?`<div class="card"><b>Je hebt nog geen ${esc(sym)}</b><p class="watch-hint hint">Deze munt staat op je volglijst.</p><button type="button" class="btn" data-act="addbuy">Aankoop toevoegen</button></div>`:c.qty>1e-12?`
   <div class="pl-card stat wide card">
     <div class="label">Ongerealiseerde winst/verlies</div>
+    ${financeHelp('Ongerealiseerd resultaat','Het verschil tussen de actuele waarde van je resterende bezit en de aankoopkosten die daaraan zijn toegerekend. Het is nog niet gerealiseerd door verkoop.')}
     <div class="pl-big ${cls(c.unreal)}"><span class="m">${signed(c.unreal)}</span> <span class="pl-pct">${pct(c.unrealPct)}</span></div>
     ${beNeed(c)!=null?`<p class="be-note hint">Tot break-even: de koers moet nog <b>${pct(beNeed(c))}</b> stijgen, tot <b class="m">${money(c.cost/c.qty)}</b>. Na een daling is de stijging die je nodig hebt altijd groter: na −50% is dat +100%.</p>`:''}
   </div>
