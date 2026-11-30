@@ -74,3 +74,6 @@ W63.4d.4 gevalideerd op 8702855. W63.4d.5 voegt integrale browserregressie toe v
 
 
 W63.4d technisch gereed op f8a404c. W63.4e.1: portefeuilleverdeling behoudt compacte horizontale balk, gebruikt gedeeld PAL-palet, zichtbare titel en semantische responsieve legenda met percentages. Privacymodus verbergt segmenten, waarden en verhoudingen; bestaande ontbrekende-koersblokkade blijft. Cash behoudt afzonderlijke grijstint. Berekening ongewijzigd. CI en fysieke acceptatie open.
+
+
+W63.4e.1 technisch gevalideerd op ecd769f. W63.4e.2: risico, beta en vaste-inlegvergelijking blijven tabellen; geen onnodige nieuwe grafieken. De historische inleggrafiek krijgt centrale primaire kleur/raster en wordt inclusief tooltips en schermlezerbeschrijving verborgen in privacymodus. Ongeldige waarden worden niet als nul getekend. Financiële berekening ongewijzigd. CI en fysieke acceptatie open; privacy van overige tabellen en formulieren niet met deze grafiekwijziging gevalideerd.

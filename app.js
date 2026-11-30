@@ -1018,6 +1018,8 @@ function fitBars(){setTimeout(markScrollers,0);document.querySelectorAll('.bars,
   if([...b.querySelectorAll('em')].some(e=>e.scrollWidth>w+3))b.classList.add('vt')})}
 window.addEventListener('resize',()=>{clearTimeout(window._fb);window._fb=setTimeout(()=>{fitBars();fitTables()},150)});
 function bars(items,neutral){
+  if(settings.privacy)return '<p class="hint">Persoonlijke inleg verborgen in privacymodus.</p>';
+  if(items.some(i=>!Number.isFinite(i.v)))return '<p class="hint">Grafiek niet beschikbaar: gegevens onvolledig.</p>';
   const mx=Math.max(1e-9,...items.map(i=>Math.abs(i.v||0))),neg=items.some(i=>i.v<0),vt=items.length>6;   // veel staven: ruimte houden voor verticale bedragen
   const lab=(v,c)=>Math.abs(v)<0.005?'':`<em class="m ${c}">${cmp(v,!neutral)}</em>`,H=v=>Math.max(1,Math.abs(v)/mx*(vt?50:78));
   return `${neutral&&items.some(i=>i.title)?`<p class="sr-only">${esc(seriesAlt(items,'Staafdiagram inleg',true))}</p>`:''}<div class="bars${neg?' neg':''}" aria-hidden="true">${items.map(i=>`<div class="bar" title="${esc(i.title||'')}">
