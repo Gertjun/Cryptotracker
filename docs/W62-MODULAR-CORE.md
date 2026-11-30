@@ -47,3 +47,5 @@ flowchart TD
 ```
 
 Classic scripts laden vóór app.js; Core importeert dezelfde validatiemodule. Modules zijn opgenomen in offline precache. Geen wijziging in Core-pin of gegevensschema. Resterend: fysieke acceptatie, historische openingskas en monitoring W51. Geen nieuwe boekhoudkundige methode aangenomen. Geen merge of release.
+
+Technisch geaccepteerd door gebruiker op 64d2e5c1853ed1395a9368bff7e6450c0249e346 (30 november 2026), beperkingen behouden. Tests 46415266915 en Core validation 46415266931 geslaagd.

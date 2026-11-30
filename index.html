@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://coin-images.coingecko.com https://assets.coingecko.com; connect-src 'self' https://api.coingecko.com https://api.github.com https://api.alternative.me; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b0d12">
+  <meta name="theme-color" content="#101722">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -28,9 +28,9 @@
    Iconen (svg) vallen erbuiten: revert zou ook hun eigen kenmerken (fill, stroke) wissen. */
 @layer inhoud{:is(#view,#sheet) :not(svg,svg *),:is(#view,#sheet) :not(svg,svg *)::before,:is(#view,#sheet) :not(svg,svg *)::after,#sheet,#toast,.fab{all:revert}}</style>
   <style>
-:root{--sheet:#121620;--side:#0f1218;--tab:rgba(11,13,18,.94);--toast:#2a3040;--bg:#0b0d12;--card:#151922;--card2:#1c212c;--line:#262c39;--text:#eef1f6;--muted:#8b93a5;--green:#1fd17a;--red:#ff5a5f;--accent:#4f8cff;--yellow:#f5b942}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;font-variant-numeric:tabular-nums}
+html,body{margin:0;background:var(--bg);color:var(--text);font:var(--cpt-text-body)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;font-variant-numeric:tabular-nums}
 body{padding:calc(env(safe-area-inset-top) + var(--top-extra,0px)) 0 env(safe-area-inset-bottom);overscroll-behavior-y:contain}
 button,input,select{font:inherit;color:inherit}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -55,15 +55,15 @@ th>button.rowlink{font-weight:inherit;color:inherit;text-transform:inherit;lette
 .dot.ok{background:var(--green)}.dot.err{background:var(--red)}.dot.busy{background:var(--yellow);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.3}}
 .hero{text-align:center;padding:14px 0 18px}
-.label{color:var(--muted);font-size:13px}
-.big{font-size:40px;font-weight:700;letter-spacing:-.8px;margin:2px 0 6px}
+.label{color:var(--muted);font-size:var(--cpt-text-caption)}
+.big{font-size:var(--cpt-text-amount);font-weight:700;letter-spacing:-.8px;margin:2px 0 6px}
 .pl-toggle{background:var(--card);border:0;font-weight:600;cursor:pointer;padding:6px 12px;border-radius:999px;display:inline-flex;gap:8px;align-items:center}
 .pl-toggle small{color:var(--muted);font-weight:500}
 .up{color:var(--green)}.down{color:var(--red)}.flat{color:var(--muted)}
 .pill{display:inline-block;padding:2px 7px;border-radius:7px;font-weight:600;font-size:13px}
 .pill.up{background:rgba(31,209,122,.13)}.pill.down{background:rgba(255,90,95,.13)}
 .sub{color:var(--muted);font-size:13px;margin-top:10px}
-.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:14px}
+.card{background:var(--card);border-radius:var(--cpt-radius-card);padding:var(--cpt-space-md);margin-bottom:var(--cpt-space-md)}
 .alloc-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin-bottom:10px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
@@ -117,7 +117,7 @@ dialog.sheet::backdrop,dialog.zoom::backdrop{background:transparent}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 @keyframes fade{from{opacity:0}}
-.h3{margin:0 0 4px;font-size:16px}   /* kaartkoppen zijn <h2>, met het uiterlijk van de oude h3 */
+.h3{margin:0 0 4px;font-size:var(--cpt-text-heading)}   /* kaartkoppen zijn <h2>, met het uiterlijk van de oude h3 */
 .sheet h3,.sheet .h3{margin:4px 0 16px;font-size:18px}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px 2px}
@@ -168,12 +168,12 @@ html{scroll-padding-bottom:96px}
 .private .m{filter:blur(7px);user-select:none}
 a{color:var(--accent)}
 /* lichte weergave */
-:root.light{--sheet:#ffffff;--side:#fbfbfc;--tab:rgba(255,255,255,.94);--toast:#1f2430;--bg:#f3f4f7;--card:#ffffff;--card2:#eceef2;--line:#e2e5ea;--text:#151821;--muted:#5b6372;--green:#047857;--red:#c8333a;--accent:#2563eb;--yellow:#8a5a0f}   /* licht thema: alle tekstkleuren ≥ 4,5:1 contrast */
+   /* licht thema: alle tekstkleuren ≥ 4,5:1 contrast */
 /* Extra thema's (Instellingen › Weergave). Zwart en Nachtblauw zijn donker; Zacht en Hoog contrast zijn licht en krijgen ook de klasse .light. Alle tekstkleuren ≥ 4,5:1 contrast */
-:root.th-black{--sheet:#0a0b0e;--side:#050608;--tab:rgba(0,0,0,.94);--toast:#22262f;--bg:#000000;--card:#0e1014;--card2:#181b22;--line:#1f232c;--text:#eef1f6;--muted:#8f97a9;--green:#1fd17a;--red:#ff5a5f;--accent:#4f8cff;--yellow:#f5b942}
-:root.th-navy{--sheet:#0f182b;--side:#0c1325;--tab:rgba(10,16,32,.94);--toast:#263453;--bg:#0a1020;--card:#111a2e;--card2:#1a2540;--line:#24314f;--text:#e9eefb;--muted:#97a4c2;--green:#22d483;--red:#ff6a70;--accent:#62a0ff;--yellow:#f5bd4a}
-:root.th-soft{--sheet:#fffaf2;--side:#faf4ea;--tab:rgba(255,250,242,.94);--toast:#2b2620;--bg:#f3ede3;--card:#fffaf2;--card2:#ece3d4;--line:#e2d7c5;--text:#2a2420;--muted:#5c5248;--green:#046b4b;--red:#b02e2b;--accent:#1d58c4;--yellow:#7a4f0a}
-:root.th-contrast{--sheet:#ffffff;--side:#ffffff;--tab:rgba(255,255,255,.97);--toast:#000000;--bg:#ffffff;--card:#ffffff;--card2:#e6e6e6;--line:#6b6b6b;--text:#000000;--muted:#2e2e2e;--green:#00592c;--red:#9e0f17;--accent:#0035a0;--yellow:#5c3a00}
+
+
+
+
 .th-contrast .card,.th-contrast .stat,.th-contrast .list,.th-contrast .tbl-wrap,.th-contrast .panel,.th-contrast .icon-btn,.th-contrast .seg{box-shadow:0 0 0 1px var(--line)}
 .th-contrast .seg button.on.all{box-shadow:inset 0 0 0 2px var(--text)}
 /* Themakeuze in Instellingen: knoppen met een kleurvoorbeeld */
@@ -933,6 +933,7 @@ html{scroll-padding-top:calc(69px + var(--safe-top))}
   .fab{display:none}
 }
 </style>
+  <link rel="stylesheet" href="css/design-tokens.css">
 </head>
 <body>
   <div id="sbTint" aria-hidden="true"></div>

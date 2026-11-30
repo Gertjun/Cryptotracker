@@ -424,3 +424,6 @@ Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akko
 
 ## W62 – Architectuurgrens fase 2 (30 november 2026)
 Vier pure financiële modules achter klassieke adapters; Core-envelopecontrole blijft apart. Historische kasbasis blijft retrospectief met waarschuwing voor ontbrekende openingskas. FIFO-historie gebruikt voortaan dezelfde afrondingsgrens als actuele FIFO. Differentiële vergelijking met bevroren fase-1-code toegevoegd; verificatie op nieuwe head vereist. W51 één groene run, stabiliteit blijven volgen.
+
+## Overgang fase 3 (30 november 2026)
+Gebruiker accepteert fase 2 technisch op 64d2e5c1853ed1395a9368bff7e6450c0249e346; Tests 46415266915 (39 Node, 183 browser, 43 skipped), Core validation 46415266931 groen. Historische openingskas, W51-monitoring en fysieke acceptatie blijven open. W63.1 centrale app-tokens; geen Core-wijziging of merge/release.

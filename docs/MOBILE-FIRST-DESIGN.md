@@ -23,3 +23,6 @@ Basis: main b4266226f68777a96eeb3c4dd4384ecdc5a96813, app 4.4.0, Core 1.4.0.
 - Vergelijk screenshots voor en na, fysieke iPhone/iPad Safari en geïnstalleerde PWA, Windows Chrome/Edge.
 - Prototype v1: 160 Chromium-controles geslaagd op 320x568, 393x852, 768x1024, 1920x1080, 3840x2160, twee thema's en twee dichtheden; scherminhoud/overflow/JS-fouten. Geen echte data, geen volledige interactie- of contrasttest, geen visuele praktijkacceptatie. Lokaal bestand werd door browserbeleid geblokkeerd; HTML rechtstreeks geladen.
 - Prototype is illustratief, geen financiële rekenkern of productiecode. Geen release zonder afzonderlijke acceptatie.
+
+## W63.1 implementatie
+Centrale app-eigen tokens in css/design-tokens.css, standaard donker/licht volgens overeengekomen palet; overige vier thema's behouden. Scriptvoorbeeld en browserkleur aangepast; CSS offline precache. Integrale contrast- en fysieke beoordeling volgt. Geen Core-pinwijziging.
