@@ -58,6 +58,7 @@ test('meebewegen met bitcoin (W44)',async({page})=>{
   const card=page.locator('.card.beta');
   await expect(card).toBeVisible();
   await expect(card.locator('.risk-lead')).toContainText('Als bitcoin 10% daalt, daalt je crypto gemiddeld',{timeout:15000});
+  const detail=card.locator('.rep-details');if(!(await detail.evaluate(el=>el.open)))await detail.locator('summary').click();
   // bitcoin zelf beweegt precies mee
   await expect(card.locator('tr',{hasText:'(zelf)'})).toContainText('−10,0%');
   await expect(card.locator('tr',{hasText:'(zelf)'})).toContainText('sterk');

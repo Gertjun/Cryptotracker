@@ -106,3 +106,9 @@
 #view .rep-tabs{max-width:680px}
 #view .rep-tabs a{overflow-wrap:anywhere}
 @media (max-width:430px){#screen-app #view .rep-tabs a:last-child{grid-column:1/-1}}
+
+/* W63.8.3: native report table disclosures, summary and data quality notes remain visible. */
+#view .rep-details{min-width:0;margin:8px 0 12px}
+#view .rep-details>summary{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+#view .rep-details>summary::before{content:'›';font-size:20px;color:var(--accent)}
+#view .rep-details[open]>summary::before{transform:rotate(90deg)}

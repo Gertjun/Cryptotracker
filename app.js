@@ -965,7 +965,7 @@ function arrangeHomeSecondary(){
 }
 calmHomeMedia.addEventListener?.('change',()=>{arrangeHomeSecondary();updateHomeMarket();fitTables()});
 /* ---------- analyse (voorheen Rapporten) ---------- */
-// Analyse in vier tabbladen; '#analyse' zonder tabblad opent het laatst bekeken tabblad.
+// Analyse in vijf tabbladen; '#analyse' zonder tabblad opent het laatst bekeken tabblad.
 // Oude adressen (#rapporten/…, en het tabblad 'analyse' dat nu 'vergelijken' heet) blijven werken via fixOldHash().
 const REP_TABS=[['rendement','Rendement'],['vergelijken','Vergelijken'],['risico','Risico'],['plannen','Plannen'],['administratie','Administratie']];
 function fixOldHash(){const m=location.hash.match(/^#rapporten(?:\/(\w+))?$/);if(m)history.replaceState(null,'','#analyse'+(m[1]?'/'+(m[1]==='analyse'?'vergelijken':m[1]):''))}
@@ -1208,8 +1208,9 @@ function riskCard(){
   <p class="risk-lead"><b>${pct0(top.w*100)}</b> van je crypto zit in ${esc(top.c.meta.name||symOf(top.c))}.${W.length>3?` Je grootste drie munten zijn samen <b>${pct0(top3)}</b>.`:''}${cashPct!=null?` Daarnaast is ${pct0(cashPct)} van je totale waarde cash.`:''}</p>
   <p class="hint">Gespreid over effectief <b>${eff.toFixed(1).replace('.',',')}</b> ${eff>=1.95?'munten':'munt'}: zoveel munten in gelijke delen geven dezelfde spreiding als jouw verdeling.</p>
   ${loading?'<p class="hint">Koersen van het afgelopen jaar ophalen…</p>':''}
-  <div class="tbl-scroll"><table class="rt"><caption class="sr-only">Risico per munt over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Aandeel</th><th scope="col">Beweeglijk­heid</th><th scope="col">Grootste daling</th><th scope="col">Nu onder top</th></tr>
-  ${row('Je crypto samen','100%',P,true)}${W.map(x=>row(esc(symOf(x.c)),pct0(x.w*100),x.r)).join('')}</table></div>
+  <p class="hint">Je crypto samen: beweeglijkheid ${pct0(P.vol)}, grootste daling ${pct1(P.mdd)}, nu onder top ${pct1(P.fromHi)}.</p>
+  ${repDetails('risk-table','Risico per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Risico per munt over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Aandeel</th><th scope="col">Beweeglijk­heid</th><th scope="col">Grootste daling</th><th scope="col">Nu onder top</th></tr>
+  ${row('Je crypto samen','100%',P,true)}${W.map(x=>row(esc(symOf(x.c)),pct0(x.w*100),x.r)).join('')}</table></div>`)}
   <p class="hint mb-0">Over het afgelopen jaar. <b>Beweeglijkheid</b>: hoe sterk de koers van dag tot dag schommelt, omgerekend naar een jaar (standaarddeviatie); hoger is onrustiger. <b>Grootste daling</b>: het grootste verlies van een top naar een later dal. <b>Nu onder top</b>: hoe ver de koers nu onder de hoogste koers van het jaar staat. "Je crypto samen" rekent met je huidige verdeling, alsof je die het hele jaar had gehad.${miss?' – = minder dan 30 dagen koersen bekend.':''}</p></div>`}
 /* ---------- meebewegen met bitcoin (wens W44) ---------- */
 // Per munt en voor je crypto samen: hoeveel procent beweegt het gemiddeld als bitcoin 10% beweegt (bèta), en hoe vast
@@ -1232,8 +1233,8 @@ function betaCard(){
     :`<p class="risk-lead">Als bitcoin 10% daalt, daalt je crypto gemiddeld <b>${pct1(Math.abs(P.beta)*10).replace(/^[+−]/,'')}</b>${P.beta<0?' (en stijgt dan juist)':''}. ${P.corr>=0.8?'Je munten gaan vrijwel steeds samen met bitcoin op en neer: weinig spreiding.':P.corr>=0.5?'Je munten volgen bitcoin grotendeels, maar niet altijd.':'Je munten volgen bitcoin maar beperkt: dat geeft spreiding.'}</p>`;
   return `<div class="card risk beta"><h2 class="h3">Meebewegen met bitcoin</h2>${lead}
   ${loading?'<p class="hint">Koersen van het afgelopen jaar ophalen…</p>':''}
-  <div class="tbl-scroll"><table class="rt"><caption class="sr-only">Hoe sterk je munten meebewegen met bitcoin, over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Als bitcoin −10%</th><th scope="col">Samenhang</th></tr>
-  ${row('Je crypto samen',P,true)}${W.map(x=>row(esc(symOf(x.c))+(x.c.coinId==='bitcoin'?' <span class="label">(zelf)</span>':''),x.b)).join('')}</table></div>
+  ${repDetails('beta-table','Samenhang per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Hoe sterk je munten meebewegen met bitcoin, over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Als bitcoin −10%</th><th scope="col">Samenhang</th></tr>
+  ${row('Je crypto samen',P,true)}${W.map(x=>row(esc(symOf(x.c))+(x.c.coinId==='bitcoin'?' <span class="label">(zelf)</span>':''),x.b)).join('')}</table></div>`)}
   <p class="hint mb-0">Over de dagkoersen van het afgelopen jaar. <b>Als bitcoin −10%</b>: hoeveel de munt gemiddeld meebeweegt op een dag dat bitcoin 10% daalt; bij een stijging werkt het andersom. <b>Samenhang</b>: hoe vast dat verband is. Bij <i>sterk</i> beweegt de munt bijna altijd mee; bij <i>zwak</i> gaat hij vaak zijn eigen gang en geeft hij meer spreiding. Dit is een gemiddelde uit het verleden, geen voorspelling.${W.some(x=>x.b.beta==null)?' – = minder dan 30 dagen koersen bekend.':''}</p></div>`}
 /* ---------- doelverdeling en herbalanceren (wens W3) ---------- */
 // Eén doelverdeling per portefeuille: {id:'alloc-<pf>', items:{coinId|'__cash': procent}}
@@ -1314,7 +1315,13 @@ function saveAlloc(){
   const pf=curPf(),id='alloc-'+pf,L=data.allocs||(data.allocs=[]),e=L.find(x=>x.id===id),now=Date.now();
   if(e){e.items=items;e.mod=now;delete e.del}else L.push({id,items,mod:now,...(pf!=='main'?{pf}:{})});
   saveData();closeSheet();render();toast('Doelverdeling opgeslagen')}
+const repDetailOpen=new Map();
+function repDetails(id,label,html){
+  const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
+  return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
+}
 function renderReports(){
+  document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
   $('#topbar').innerHTML=topbarHTML(null,'Analyse');
   const tab=repTab();if(settings.repTab!==tab){settings.repTab=tab;saveSettings()}
   const note=settings.unit&&settings.unit!=='EUR'?'<p class="hint rep-note">Analyse staat altijd in euro, ook als je bedragen elders in '+(settings.unit==='USD'?'dollar':'bitcoin')+' bekijkt.</p>':'';

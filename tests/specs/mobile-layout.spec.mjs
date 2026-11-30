@@ -426,3 +426,16 @@ test('W63.8 risk and comparison keep separate existing tools',async({page})=>{
  await expect(page.locator('.card.beta')).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test('W63.8 risk details are optional in calm and expanded in full without changing tables',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='calm';location.hash='#analyse/risico';render()});
+ const risk=page.locator('[data-rep-detail=risk-table]'),beta=page.locator('[data-rep-detail=beta-table]');
+ await expect(risk).toBeVisible();await expect(beta).toBeVisible();
+ await expect(risk.locator('table')).toBeHidden();await expect(beta.locator('table')).toBeHidden();
+ await expect(page.locator('.card.risk:not(.beta) .risk-lead')).toBeVisible();
+ await risk.locator('summary').click();await expect(risk.locator('table')).toBeVisible();
+ await page.evaluate(()=>render());await expect(risk.locator('table')).toBeVisible();await expect(beta.locator('table')).toBeHidden();
+ await page.evaluate(()=>{settings.density='full';render()});await expect(risk.locator('table')).toBeVisible();await expect(beta.locator('table')).toBeVisible();
+ expect(errors).toEqual([]);
+});
