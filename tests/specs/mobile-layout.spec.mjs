@@ -206,3 +206,13 @@ test('W63.4e allocation legend uses shared palette and hides proportions in priv
  await page.setViewportSize({width:320,height:900});await expect(card).toBeVisible();expect(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
  await page.evaluate(()=>{settings.privacy=true;render()});await expect(card).toContainText('verborgen in privacymodus');await expect(card.locator('.alloc-bar,.cpt-allocation-legend')).toHaveCount(0);expect(errors).toEqual([]);
 });
+
+
+test('W63.4f portfolio pointer and touch cancellation synchronize accessible value',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.privacy=false;settings.pView='total';location.hash='';render()});
+ const plot=page.locator('#pchart [role=slider]');await expect(plot).toBeVisible();
+ const result=await plot.evaluate(el=>{const r=el.getBoundingClientRect();el.dispatchEvent(new MouseEvent('mousemove',{clientX:r.left,clientY:r.top+10,bubbles:true}));const first=el.getAttribute('aria-valuenow');el.dispatchEvent(new Event('touchcancel',{bubbles:true}));return {first,last:el.getAttribute('aria-valuenow'),max:el.getAttribute('aria-valuemax')}});
+ expect(result.first).toBe('0');expect(result.last).toBe(result.max);
+ await page.evaluate(()=>{settings.privacy=true;render()});await expect(page.locator('#view [data-act=pfmarkers]')).toHaveCount(0);await expect(page.locator('#pperiod')).not.toContainText('Rendement');expect(errors).toEqual([]);
+});

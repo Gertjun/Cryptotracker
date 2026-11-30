@@ -26,7 +26,8 @@
 /* De gedeelde opmaak is voor de schil (kopbalk en navigatie). In de inhoud, bladen en meldingen geldt alleen
    de eigen opmaak van de app: "revert" zet de regels van de laag core daar terug (D67).
    Iconen (svg) vallen erbuiten: revert zou ook hun eigen kenmerken (fill, stroke) wissen. */
-@layer inhoud{:is(#view,#sheet) :not(svg,svg *),:is(#view,#sheet) :not(svg,svg *)::before,:is(#view,#sheet) :not(svg,svg *)::after,#sheet,#toast,.fab{all:revert}}</style>
+@layer inhoud{:is(#view,#sheet) :not(svg,svg *),:is(#view,#sheet) :not(svg,svg *)::before,:is(#view,#sheet) :not(svg,svg *)::after,#sheet,#toast,.fab{all:revert}}.pa-legend .cmp-key{width:24px;height:8px;flex:none;vertical-align:middle}
+</style>
   <style>
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}

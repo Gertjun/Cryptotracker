@@ -80,3 +80,6 @@ W63.4e.1 technisch gevalideerd op ecd769f. W63.4e.2: risico, beta en vaste-inleg
 
 
 W63.4e.3: marktsentiment behoudt functionele kleurzones en openbare waarde in privacy, met semantische meter. Rendementskalender verbergt persoonlijke bedragen en kleurvlakken in privacy. Doelen krijgen een toegankelijke voortgangsbalk, centrale primaire kleur en afscherming van namen, bedragen en voortgang in privacy. Bestaande kalendercontrastfunctie en rekenmethoden behouden; contrast op fysieke apparaten nog te beoordelen. CI open.
+
+
+W63.4e technisch gereed op 52e3a26. W63.4f.1: gedeelde portfoliobediening synchroniseert ARIA-waarde ook bij muisbeweging, reset bij touchcancel, verbergt markerknop en perioderesultaat in privacy, en onderscheidt meerdere lijnen met patronen in grafiek en legenda. Portfoliogevormte en bestaande privacy-slider blijven behouden. Verdere beoordeling van persoonlijke hoverinformatie, contrast en fysieke toegankelijkheid blijft open.
