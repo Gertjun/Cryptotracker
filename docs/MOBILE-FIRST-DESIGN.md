@@ -68,3 +68,6 @@ W63.4d.3: benchmarkgrafiek met neutrale primaire lijn en gestippelde referentie,
 
 
 W63.4d.4: periodieke rendementsgrafieken behouden positieve/negatieve staven en bestaande cumulatieve berekening; cumulatieve lijn, eindlabel, raster en legenda volgen centrale grafiektokens in normaal en vergroot beeld. Privacymodus verbergt de volledige persoonlijke grafiek inclusief schermlezerbeschrijving en tooltipbedragen. Andere financiële oppervlakken vallen buiten deze wijziging. CI en fysieke acceptatie open.
+
+
+W63.4d.4 gevalideerd op 8702855. W63.4d.5 voegt integrale browserregressie toe voor benchmark, muntvergelijking en periodiek rendement op zes CSS-breedtes en twee thema’s. De gedeelde primaire lijnkleur wordt via computed style gecontroleerd. De afzonderlijke regressies dekken de berekeningen, ontbrekende data en grafiekprivacy; fysieke leesbaarheid, contrast en platformacceptatie blijven open.

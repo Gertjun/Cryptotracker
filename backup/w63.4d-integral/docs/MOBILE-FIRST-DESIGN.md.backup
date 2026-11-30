@@ -1,0 +1,70 @@
+# Mobile-first ontwerpstandaard
+
+Status: overeengekomen ontwerprichting, 29 november 2026. Visuele praktijkacceptatie nog open.
+Basis: main b4266226f68777a96eeb3c4dd4384ecdc5a96813, app 4.4.0, Core 1.4.0.
+
+## Uitgangspunten
+- Professionele, rustige financiële interface; mobile-first, details op aanvraag.
+- Behoud de vier hoofdbestemmingen en gedeelde Core-navigatie; wijzig geen vastgepinde Core-bestanden.
+- Rustig standaard op telefoon, uitgebreid op desktop; keuze per apparaat, tablet configureerbaar. Bestaande voorkeuren en functionaliteit behouden.
+- Overzicht: waarde, expliciet benoemd resultaat en grafiek eerst, daarna bezittingen; cash, doelen, verdeling, sentiment en volglijst secundair en configureerbaar.
+- Bezittingen: naam, aantal, waarde en gekozen resultaat; overige periodes en gemiddelde aankoopprijs in uitgebreide modus. Maak onderscheid tussen koersverandering en portefeuilleresultaat.
+- Muntpagina: Positie, Transacties, Markt, Tools; behoud alle acties en bestaande routes.
+- Analyse: Rendement, Vergelijken, Risico, Plannen, Administratie; details uitklapbaar; toekomstige metrics pas na financiële validatie.
+- Transacties: zoekveld, inklapbare filters en totalen, bestaande edit/exportacties. Instellingen: uitklapbare categorieën.
+- Grafieken: één primaire lijn, maximaal één rustige referentielijn standaard; overige lijnen en transactiemarkeringen optioneel; 3–4 subtiele horizontale rasterlijnen, leesbare tijd- en waardeschaal, geen misleidende ontbrekende data. Alle bestaande perioden behouden via aanvullende keuze. Aanraken/toetsenbord en vergroting behouden.
+- Centrale CSS-tokens voor kleur, ruimte, typografie en grafieken; alle bestaande thema's behouden. Voorgestelde donkere kleuren bg #101722, panel #192330, tekst #E6EDF5, accent #90B5E5, positief #62CBA0, negatief #DF8585. Licht bg #F4F6F9, panel #FFFFFF, tekst #202B39, accent #38659B, positief #227A52, negatief #B84343. Pas aan indien contrast onvoldoende.
+- Bedragen 32–36px, secties 17–20px, tekst 14–16px, secundair 12–13px; aanraakdoelen minimaal 44px, ruimte 16–24px waar passend; geen kleur als enige informatiedrager.
+
+## Acceptatie
+- 320, 393, 768, 1024, 1920 en 3840 CSS-pixels; portrait/landscape, 100–200% zoom, safe areas, geen horizontale pagina-overflow.
+- Alle thema's, WCAG 2.2 AA, toetsenbord, focus, VoiceOver; relevante tests met lange bedragen, lege data, ontbrekende koersen en grote datasets.
+- Alle bestaande acties, routes, gegevens, offline modus, privacy en Core-lock/sync behouden. Geen schemawijziging voor louter presentatie.
+- Vergelijk screenshots voor en na, fysieke iPhone/iPad Safari en geïnstalleerde PWA, Windows Chrome/Edge.
+- Prototype v1: 160 Chromium-controles geslaagd op 320x568, 393x852, 768x1024, 1920x1080, 3840x2160, twee thema's en twee dichtheden; scherminhoud/overflow/JS-fouten. Geen echte data, geen volledige interactie- of contrasttest, geen visuele praktijkacceptatie. Lokaal bestand werd door browserbeleid geblokkeerd; HTML rechtstreeks geladen.
+- Prototype is illustratief, geen financiële rekenkern of productiecode. Geen release zonder afzonderlijke acceptatie.
+
+## W63.1 implementatie
+Centrale app-eigen tokens in css/design-tokens.css, standaard donker/licht volgens overeengekomen palet; overige vier thema's behouden. Scriptvoorbeeld en browserkleur aangepast; CSS offline precache. Integrale contrast- en fysieke beoordeling volgt. Geen Core-pinwijziging.
+
+### Contrastcorrectie W63.1
+De lichte positieve tekstkleur is aangepast van #227A52 naar #17633F nadat axe onvoldoende contrast meldde op munt- en transactieschermen. Bestaande toegankelijkheidstests blijven ongewijzigd; CI-verificatie vereist.
+
+## W63.2 implementatie – eerste stap
+App-inhoud: afzonderlijke layoutregels, minimale breedten van hoofdblokken, veilige zijmarges, portefeuillekeuze die kan omlopen, analyse-subnavigatie met 44px doelen en twee kolommen op smalle schermen. Core-navigatie en routes ongewijzigd. Dichtheidskeuze volgt bij de inhoudsschermen; nog geen visuele praktijkacceptatie.
+
+W63.2 vervolg: apparaatinstelling Weergavedichtheid (Automatisch/Rustig/Uitgebreid), met centrale afstanden. Voorlopig wijzigt dit alleen witruimte; inhoudsselectie volgt W63.3 en verdere schermen. Core-device-settings bestaande opslag, geen payloadschemawijziging. Browserregressie toegevoegd voor selectie en herladen.
+
+## W63.3 eerste stap
+Rustige modus plaatst bestaande secundaire kaarten na de configureerbare bezittingen/volglijst, in één native uitklapbaar blok. Standaard open om de bestaande toegang en testdekking te behouden; open/dicht blijft tijdens hertekenen behouden. Uitgebreid behoudt de oorspronkelijke kolomindeling. Geen duplicatie van HTML-ID's, geen gewijzigde berekening. Visuele en CI-acceptatie volgen.
+
+W63.3 vervolg: mobiele bezittingen tonen in rustige modus naam, hoeveelheid, waarde en gekozen resultaat; gemiddelde aankoopprijs en vier koersperioden achter één bediening Koersdetails tonen/verbergen. De tijdelijke keuze blijft bij koersrenders behouden; uitgebreide modus toont details standaard. Desktopkolommen blijven configureerbaar zoals voorheen; rustige desktopkolomselectie is niet gewijzigd. Geen financiële formule gewijzigd. CI en fysieke acceptatie open.
+
+## W63.4 – grafische vernieuwing
+Uitvoeringsvolgorde: a inventarisatie en tokens, b portefeuille, c muntgrafiek, d vergelijking/rendement, e overige analyses, f interactie en integrale regressie. Bestaande SVG/HTML: paintPf/drawPfZoom, paintAssets, drawChart, cmpCard, retChart/cumLine, benchmark en analytische kaarten. Geen nieuw framework of rekenmethode.
+Eerste stap a/b: neutrale primaire waardelijn, gestippelde referentie voor netto-inleg/geïnvesteerd, expliciete legenda in normaal en vergroot venster, subtiel raster en gelijke tickdoelstelling. Geen gekleurde resultaatvlakken. Bestaande schalen, periodekeuze, koerskwaliteitsblokkades, privacygedrag en markeringen blijven in deze stap intact; optionele markeringen, verdere toegankelijkheid en schaalbeoordeling volgen. Fysieke acceptatie en CI nog open.
+
+W63.4b eerste stap: transactiemarkeringen standaard uit, apparaatvoorkeur pMarkers, één gedeelde keuze in overzicht en zoom. Privacy onderdrukt transactiemarkeringen en bedragen in de toegankelijkheidsnaam en waardetekst van de portefeuilleslider. Gerichte browserregressie toegevoegd; CI, overige privacyoppervlakken, assen en fysieke acceptatie blijven open.
+
+W63.4b vervolg: gedeelde tijdnotatie in overzicht en zoom, adaptieve grafiekhoogte en aslabels (drie op smalle grafiekcontainers), focusrand binnen het plotvlak. Privacy verbergt de waarde-as en bedragen in de zoominformatie en muntlegenda; toetsenbordreset zet ook ARIA-waarde terug naar het eindpunt en geschatte/verouderde koersen worden in de waardetekst gemeld. Geen financiële berekening of eenheidsconversie veranderd. Browserregressie toegevoegd voor zes breedtes en privacy in zoom; CI en fysieke acceptatie open.
+
+
+W63.4c: individuele muntgrafiek gebruikt dezelfde neutrale koerslijn, referentiestijl, adaptieve assen en apparaatvoorkeur pMarkers. Aankoopmarkering inclusief kosten (open), verkoopmarkering bruto koers (gevuld); privacymodus verwijdert beide en de gemiddelde aankoopprijs. Koerspunten gebruiken waarnemingstijd; grote tijdsgaten worden onderbroken. Toetsenbord en schermlezer behouden openbare koersinformatie. Eerste twee stappen gevalideerd op dfb2e91; afrondende regressie en fysieke acceptatie open.
+
+
+W63.4c vervolg: layout/perioden en verkoopmarkeringen CI groen op 9cdc344. Aanvullende gecontroleerde koersreeksen toetsen waarnemingstijd, tijdsgaten, toekomstige punten, eenheden, ontbrekende BTC-factor en kleine koersen; fysieke acceptatie blijft open.
+
+
+W63.4c: gecontroleerde koerskwaliteits- en eenheidstests groen op 7c5baf0. Afsluitende browserregressie gebruikt de echte historische BTC-lookup met vaste koershistorie en controleert afzonderlijk aan-/verkoopmarkeringen, uitschakeling en privacy. Fysieke acceptatie blijft open.
+
+
+W63.4c technisch gereed op 2d3fe88 (Tests en PWA-Core validation groen). W63.4d eerste stap: % Totaal gebruikt één neutrale primaire lijn en behoudt de bestaande rendementscijfers en nullijn waar deze binnen de schaal valt; geen lijn bij volledig ontbrekend rendement. Meerdere muntreeksen behouden hun onderscheidende kleuren. CI en fysieke acceptatie open.
+
+
+W63.4d.2: muntvergelijking behoudt kleur én lijnpatroon per munt, krijgt uniforme procentuele rasterlijnen en responsieve hoogte/tijdas, een toegankelijke samenvatting en een melding bij onvoldoende overlappende waarnemingen. Bestaande normalisering en eindpercentages behouden voor geldige koersreeksen. CI en fysieke acceptatie open.
+
+
+W63.4d.3: benchmarkgrafiek met neutrale primaire lijn en gestippelde referentie, centrale hoogte, euro-as, legenda en toegankelijkheidsnaam. In privacymodus wordt de persoonlijke benchmark volledig verborgen. Bestaande benchmarkberekening, inclusief toelichting over kosten en oude koersgegevens, behouden. CI en fysieke acceptatie open.
+
+
+W63.4d.4: periodieke rendementsgrafieken behouden positieve/negatieve staven en bestaande cumulatieve berekening; cumulatieve lijn, eindlabel, raster en legenda volgen centrale grafiektokens in normaal en vergroot beeld. Privacymodus verbergt de volledige persoonlijke grafiek inclusief schermlezerbeschrijving en tooltipbedragen. Andere financiële oppervlakken vallen buiten deze wijziging. CI en fysieke acceptatie open.

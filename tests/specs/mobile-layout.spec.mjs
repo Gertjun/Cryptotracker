@@ -175,3 +175,23 @@ test('W63.4c actual historical BTC lookup and transaction marker privacy',async(
  expect(result.hidden).toBe(0);expect(result.privateCount).toBe(0);
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4d integrated comparison charts fit six widths in both themes',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.privacy=false;location.hash='#analyse/vergelijken'});
+ await expect(page.locator('.cmp-chart')).toBeVisible();
+ await page.evaluate(()=>{const now=Date.now();const host=document.createElement('section');host.id='w634d-check';host.className='card';document.querySelector('#view').prepend(host);const original=benchData;try{benchData=()=>({you:120,bench:100,pts:[[now-864e5,90,90],[now,120,100]]});host.innerHTML=benchCard()+retChart([{v:120,label:'jan',title:'jan: 120'},{v:-20,label:'feb',title:'feb: -20'}],{h:210})}finally{benchData=original}});
+ const result=await page.evaluate(()=>{const original=settings.theme;const colors=[];try{for(const theme of ['light','dark']){settings.theme=theme;applyTheme();const p=document.querySelector('#w634d-check .bench-chart .cpt-chart-primary');const c=document.querySelector('#w634d-check .cc-line polyline');colors.push({primary:getComputedStyle(p).stroke,cumulative:getComputedStyle(c).stroke})}return colors}finally{settings.theme=original;applyTheme()}});
+ for(const c of result){expect(c.primary).toBe(c.cumulative);expect(c.primary).not.toBe('none')}
+ for(const theme of ['light','dark']){
+   await page.evaluate(v=>{settings.theme=v;applyTheme()},theme);
+   for(const width of [320,393,768,1024,1920,3840]){
+     await page.setViewportSize({width,height:900});
+     const sizes=await page.evaluate(()=>[...document.querySelectorAll('#w634d-check .bench-chart,#w634d-check .cc,.cmp-chart')].map(e=>{const b=e.getBoundingClientRect();return {width:b.width,height:b.height,left:b.left,right:b.right,viewport:innerWidth}}));
+     expect(sizes.length).toBeGreaterThanOrEqual(3);
+     for(const b of sizes){expect(b.width).toBeGreaterThan(0);expect(b.height).toBeGreaterThan(0);expect(b.left).toBeGreaterThanOrEqual(-1);expect(b.right).toBeLessThanOrEqual(b.viewport+1)}
+   }
+ }
+ expect(errors).toEqual([]);
+});
