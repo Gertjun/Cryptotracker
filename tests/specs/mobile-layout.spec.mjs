@@ -294,3 +294,11 @@ test('W63.5 coin detail handles held, closed and watch-only positions',async({pa
  await expect(page.locator('.coin-head [data-act=watch]')).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+
+test('W63.6 transaction filters reset search and selections without modifying data',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{location.hash='#transacties'});
+ const q=page.locator('#tf_q'),reset=page.locator('#txReset');await expect(q).toBeVisible();await expect(reset).toBeHidden();const before=await page.evaluate(()=>JSON.stringify(data.txs));
+ const filter=page.locator('.filt-btn');if(await filter.isVisible())await filter.click();
+ await page.locator('#tf_coin').selectOption('ethereum');await page.locator('[data-tf=buy]').click();await expect(page.locator('[data-tf=buy]')).toHaveAttribute('aria-pressed','true');await q.fill('no-match-w636');await expect(page.locator('#txOut')).toContainText('Geen transacties gevonden');await expect(reset).toBeVisible();await reset.click();await expect(q).toBeFocused();await expect(q).toHaveValue('');await expect(page.locator('#tf_coin')).toHaveValue('all');await expect(page.locator('[data-tf=all]')).toHaveAttribute('aria-pressed','true');await expect(reset).toBeHidden();expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);expect(errors).toEqual([]);
+});

@@ -61,3 +61,10 @@
 #view :is(.coin-market-details,.coin-tools-details)[open]>summary::before{transform:rotate(90deg)}
 #view .coin-tools-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cpt-density-gap)}
 #view .coin-tools-content>.card{margin-bottom:var(--cpt-space-sm)}
+
+/* W63.6.1: predictable filter controls, search always available. */
+#view .tx-reset{min-height:var(--cpt-tap);padding-inline:8px;white-space:normal}
+#view .tx-reset[hidden]{display:none}
+#view .filters :is(input,select,.seg button){min-height:var(--cpt-tap)}
+#view .filters .seg{flex-wrap:wrap}
+#view .filters .seg button{min-width:0}

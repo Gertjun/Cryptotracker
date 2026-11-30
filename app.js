@@ -653,7 +653,7 @@ function renderTxs(){
   const accts=accounts();if(txf.acct!=='all'&&!accts.includes(txf.acct))txf.acct='all';
   $('#view').innerHTML=`${btcHistoryNotice()}<div class="txp${txOpen?' open':''}"><div class="tx-actions"><button type="button" class="link" data-act="csvfiltered">Exporteren (CSV)</button></div><div class="filters">
     <label class="sr-only" for="tf_q">Zoek op munt of notitie</label><input id="tf_q" type="search" enterkeyhint="search" placeholder="Zoek op munt of notitie" value="${esc(txf.q)}" autocomplete="off">
-    <button type="button" class="filt-btn" data-act="txfilt" aria-expanded="${txOpen}" aria-controls="txMore">Filter<span class="filt-n" id="filtN"></span></button>
+    <button type="button" class="filt-btn" data-act="txfilt" aria-expanded="${txOpen}" aria-controls="txMore">Filter<span class="filt-n" id="filtN"></span></button><button type="button" class="link tx-reset" data-act="txreset" id="txReset" hidden>Filters wissen</button>
     <div class="tx-more" id="txMore"><fieldset class="seg"><legend class="sr-only">Soort transactie</legend>${[['all','Alle'],['buy','Koop'],['sell','Verkoop'],...(TX().some(t=>isCash(t.type))?[['cash','Cash']]:[]),...(data.txs.some(t=>isOther(t.type))?[['other','Overig']]:[])].map(([v,l])=>`<button type="button" data-tf="${v}" class="${v} ${txf.type===v?'on':''}">${l}</button>`).join('')}</fieldset>
     <label class="sr-only" for="tf_coin">Munt</label><select id="tf_coin"><option value="all">Alle munten</option>${coins.map(c=>`<option value="${esc(c.coinId)}"${txf.coin===c.coinId?' selected':''}>${esc(c.meta.name)}</option>`).join('')}</select>
     <label class="sr-only" for="tf_year">Jaar</label><select id="tf_year"><option value="all">Alle jaren</option>${years.map(y=>`<option${txf.year===y?' selected':''}>${y}</option>`).join('')}</select>
@@ -688,7 +688,7 @@ let txLimit=100;   // transacties per keer tonen (sneller bij een lange lijst)
 function fillTxs(){inUnit(fillTxsInner)}
 function fillTxsInner(){
   const out=$('#txOut');if(!out)return;
-  document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf===txf.type));
+  document.querySelectorAll('[data-tf]').forEach(b=>{const active=b.dataset.tf===txf.type;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});
   const cm={};coinIds().forEach(id=>cm[id]=computeCoin(id));
   const q=txf.q.trim().toLowerCase();
   let list=TX().filter(t=>(txf.type==='all'||t.type===txf.type||(txf.type==='cash'&&isCash(t.type))||(txf.type==='other'&&isOther(t.type)))&&(txf.acct==='all'||t.acct===txf.acct||t.to===txf.acct)&&(txf.coin==='all'||t.coinId===txf.coin)&&(txf.year==='all'||t.date.startsWith(txf.year))
@@ -702,7 +702,7 @@ function fillTxsInner(){
     <div class="stat"><div class="label">Verkocht</div><div class="val m">${money(sold,2)}</div></div>
     <div class="stat"><div class="label">Betaalde kosten</div><div class="val m">${money(fees,2)}</div></div>
     <div class="stat"><div class="label">Gerealiseerd</div><div class="val m ${cls(real)}">${Math.abs(real)>0.005?signed(real):'–'}</div></div>${showDep?`<div class="stat"><div class="label">Netto gestort</div><div class="val m">${money(dep,2)}</div></div>`:''}</div>`;
-  const nf=['type','coin','year','acct'].filter(k=>txf[k]!=='all').length,fn=$('#filtN');if(fn)fn.textContent=nf?` (${nf})`:'';
+  const nf=['type','coin','year','acct'].filter(k=>txf[k]!=='all').length,fn=$('#filtN');if(fn)fn.textContent=nf?` (${nf})`:'';const reset=$('#txReset');if(reset)reset.hidden=!(nf||q);
   // telefoon: één regel met het belangrijkste; de zes totalen staan onder Filter
   const brief=`<p class="tx-brief"><span>${list.length} ${list.length===1?'transactie':'transacties'}</span>${Math.abs(real)>0.005?` · gerealiseerd <span class="m ${cls(real)}">${signed(real)}</span>`:''}</p>`;
   sum=brief+sum;
@@ -3226,6 +3226,7 @@ document.addEventListener('click',e=>{
     case 'plmode':settings.plMode=settings.plMode==='24h'?'total':'24h';saveSettings();render();break;
     case 'changecoin':readForm();form.coin=null;renderTxSheet();break;
     case 'savetx':saveTx();break;
+    case 'txreset':{txf={q:'',type:'all',coin:'all',year:'all',acct:'all'};txLimit=100;for(const key of ['q','coin','year','acct']){const el=$('#tf_'+key);if(el)el.value=txf[key]}fillTxs();$('#tf_q')?.focus();break}
     case 'txmore':txLimit+=100;fillTxs();break;
     case 'deltx':deleteTx();break;
     case 'export':if(confirmPlainExport('De JSON-back-up'))exportData();break;

@@ -112,3 +112,10 @@ W63.5.2 technisch groen op f5c8837 (Tests 46479404405, PWA-Core validation 46479
 
 
 W63.5.3 herstel: CI 46482279825: 232 geslaagd, 2 gefaald, 44 overgeslagen. Beide layoutregressies groen; test van munt zonder transacties faalde doordat de fixture geen volglijstregistratie had. renderInner accepteert de muntroute alleen bij transacties of isWatched. Test gebruikt nu de bestaande volgknop vóór het leegmaken van de synthetische transacties en controleert de volglijststatus expliciet. Alle oorspronkelijke assertions behouden. Geen applicatiecode gewijzigd; nieuwe CI vereist.
+
+
+## W63.5 – technische afsluiting
+Broncommit 1db6603: Tests 46483931410 en PWA-Core validation 46483930855 groen. Zes breedtes, beide dichtheden, open/gesloten/volglijstpositie en bestaande acties gevalideerd. Fysieke acceptatie blijft open.
+
+## W63.6.1 – transacties
+Bestaande zoekfunctie en filters behouden; actieve transactietypeknoppen krijgen aria-pressed, alle filterbediening minimaal 44px en één zichtbare resetactie bij actieve zoekopdracht of filters. Reset wijzigt uitsluitend schermfilter en paginalimiet, niet de administratie. Bestaande export en berekeningen ongemoeid. CI en fysieke acceptatie open.
