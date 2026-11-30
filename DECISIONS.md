@@ -451,3 +451,5 @@ Praktijkbevinding na 5.0.1: neutrale totale-waardelijn en legenda-item overbodig
 
 ### D78 vervolg – W20 vaste benchmark
 - Sparen en inflatie als door gebruiker gekozen constante effectieve jaarrente, ACT/365 op UTC-dagen; dezelfde externe kasstromen als XIRR. Geen actuele CBS-inflatieclaim. Inflatiebenchmark is het nominale bedrag nodig voor koopkrachtbehoud, geen werkelijk beleggingsresultaat. Bij ongedekte opname geen fictieve lening. Pure module en referentiegevallen eerst, UI en validatie volgen in dezelfde fase.
+
+- W20 UI: Analyse > Vergelijken, percentages leeg totdat de gebruiker ze kiest (−99,99 t/m 100), apparaatinstellingen via bestaande opslag, geen nieuwe gedeelde financiële velden. Vergelijking deelt de gecontroleerde kasbasis met XIRR en vermijdt onnodige TWR-dagberekening. Privacy verbergt invoer en resultaten. Browservalidatie nog open.
