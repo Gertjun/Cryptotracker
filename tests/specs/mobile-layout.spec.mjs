@@ -357,3 +357,39 @@ test('W63.7 mobile settings categories are reachable without replacing unsaved f
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });
+
+test('W63.7 integral settings layout across six widths and both densities',async({page})=>{
+ test.setTimeout(120000);
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#instellingen'});
+ const nav=page.locator('#setNav');await expect(nav).toBeVisible();
+ const before=await page.evaluate(()=>JSON.stringify(data.txs));
+ await nav.locator('[data-setsec=sync]').click();
+ await page.locator('#s_repo').fill('example/w637-unsaved');
+ const groups=[['sync','st_sync'],['view','st_view'],['pf','st_pf'],['sec','st_sec'],['cg','st_cg'],['data','st_bak'],['about','st_about']];
+ for(const width of [320,393,768,1024,1920,3840]){
+  await page.setViewportSize({width,height:900});
+  for(const density of ['calm','full']){
+   await page.evaluate(density=>{settings.density=density;applyDensity();render()},density);
+   await expect(nav.locator('button')).toHaveCount(7);
+   for(const [key,heading] of groups){
+    const button=nav.locator('[data-setsec='+key+']');
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-current','true');
+    await expect(button).toHaveAttribute('aria-controls','set-pane-'+key);
+    await expect(page.locator('#'+heading)).toBeVisible();
+    await expect(page.locator('.set-pane:visible')).toHaveCount(1);
+    await expect(nav.locator('[aria-current=true]')).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+density+' '+key).toBe(true);
+   }
+   const ids=await page.locator('#setView [id]').evaluateAll(nodes=>nodes.map(n=>n.id));
+   expect(new Set(ids).size).toBe(ids.length);
+   await nav.locator('[data-setsec=sync]').click();
+   await expect(page.locator('#s_repo')).toHaveValue('example/w637-unsaved');
+  }
+ }
+ expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);
+ expect(errors).toEqual([]);
+});
