@@ -135,3 +135,9 @@ W63.7.1 herstel groen op 22fed95 (Tests 46490341425, PWA-Core validation 4649034
 W63.7.2 technisch groen op b7b4dfb (Tests 46491945423, PWA-Core validation 46491944790). W63.7.3: integrale browserregressie op zes CSS-breedtes en beide dichtheden. Alle zeven categorieën worden werkelijk geopend; 44px navigatiedoelen, gekoppelde aria-controls, precies één zichtbaar paneel, unieke IDs, pagina-overflow en behoud van onopgeslagen repositoryveld en transacties worden gecontroleerd. Geen applicatiecode gewijzigd; CI en fysieke acceptatie open.
 
 W63.7.3 herstel: Tests 46492826416: 241 geslaagd, 1 gefaald, 44 overgeslagen; Core validation groen. Laptopprofiel 320px/Rustig/Weergave overschrijdt viewport. Broncode toont intrinsieke minimumbreedtes in themagrid, tweekolomsvelden en segmentknoppen als waarschijnlijke oorzaak. Instellingen krijgen krimpbare gridkolommen en controls, op <=430px één kolom voor dubbele velden en twee themakolommen. Overflowcriterium ongewijzigd; diagnose vermeldt nu viewport, scrollbreedte en uitstekende elementen. Geen financiële of opslagwijziging. Nieuwe CI vereist.
+
+## W63.7 – technische afsluiting
+Broncommit 079704e: Tests 46493807516 en PWA-Core validation 46493807254 groen. Zes breedtes, beide dichtheden, alle zeven categorieën, formulierbehoud en zes thema’s technisch gevalideerd. Fysieke acceptatie blijft open.
+
+## W63.8.1 – Analyse
+Eerste stap: herkenbare sectiekop en korte beschrijving per bestaande bestemming, benoemde inhoudsregio en dezelfde uitleg bij lege administratie. Vier bestaande routes blijven intact; Risico blijft voorlopig binnen Vergelijken, zoals in de bestaande navigatie. Een eventuele afzonderlijke risicobestemming en details op aanvraag volgen na beoordeling van de bestaande functies. Geen wijziging in financiële methoden of kaartinhoud. CI en fysieke acceptatie open.

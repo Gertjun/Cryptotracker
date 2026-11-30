@@ -1,0 +1,98 @@
+/* W63.2 — application content layout. The shared navigation remains owned by PWA-Core. */
+#view{min-width:0;overflow-wrap:break-word}
+#view .home-grid,#view .coin-grid,#view .rep-grid{min-width:0}
+#view .home-grid>*,#view .coin-grid>*,#view .rep-grid>*{min-width:0}
+#view .pf-bar{gap:var(--cpt-space-sm);flex-wrap:wrap;margin-bottom:var(--cpt-space-md)}
+#view .pf-btn{max-width:100%;min-height:var(--cpt-tap);white-space:normal;overflow-wrap:anywhere;text-align:left}
+#view .rep-tabs{margin-bottom:var(--cpt-space-md);gap:var(--cpt-space-xs)}
+#view .rep-tabs a{min-width:0;min-height:var(--cpt-tap);line-height:1.2}
+@media (max-width:699px), (max-width:999px) and (max-height:699px){
+  #screen-app #view{padding-inline:calc(var(--cpt-space-md) + var(--safe-left)) calc(var(--cpt-space-md) + var(--safe-right))}
+  #screen-app #view .rep-grid{gap:var(--cpt-space-md)}
+}
+@media (max-width:430px){
+  #screen-app #view .rep-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #screen-app #view .rep-tabs a{font-size:14px;padding-inline:6px}
+}
+@media (min-width:1000px){
+  #screen-app #view{padding-right:calc(var(--cpt-space-lg) + var(--safe-right));padding-left:calc(var(--rail) + var(--cpt-space-lg) + var(--safe-left))}
+}
+
+/* Device density changes spacing, never removes financial data or actions. */
+:root{--cpt-density-gap:12px;--cpt-density-pad:12px}
+:root[data-cpt-density="calm"]{--cpt-density-gap:16px;--cpt-density-pad:16px}
+@media (max-width:699px), (max-width:999px) and (max-height:699px){
+  :root[data-cpt-density="auto"]{--cpt-density-gap:16px;--cpt-density-pad:16px}
+}
+#view .rep-grid,#view .rep-col{gap:var(--cpt-density-gap)}
+#view .card{padding:var(--cpt-density-pad);margin-bottom:var(--cpt-density-gap)}
+#view .rep-grid .card{margin-bottom:0}
+
+/* W63.3: secondary cards follow holdings in calm mode; no duplicate IDs or hidden actions. */
+#view .home-secondary{margin-top:var(--cpt-space-md)}
+#view .home-secondary>summary{cursor:pointer;min-height:var(--cpt-tap);display:flex;align-items:center;gap:8px;font-weight:650}
+#view .home-secondary>summary::before{content:'›';font-size:20px;color:var(--accent)}
+#view .home-secondary[open]>summary::before{transform:rotate(90deg)}
+#view .home-secondary[open]>.side-col{margin-top:var(--cpt-space-sm)}
+#view .home-secondary .side-col>.card:last-child{margin-bottom:0}
+#view .home-primary.no-side{grid-template-columns:minmax(0,1fr)}
+
+/* Holdings: financial result is primary; market periods and average price are on request. */
+#view .hold-market-control{text-align:right;margin:0 0 4px}
+#homeMarketToggle{min-height:44px;padding:4px 8px}
+#homeHoldList:not(.market-expanded) .mkt-chg,#homeHoldList:not(.market-expanded) .hold-avg{display:none}
+#homeHoldList:not(.market-expanded)>.row{min-height:64px;gap:10px}
+#homeHoldList .right{min-width:0;max-width:60%;white-space:normal;overflow-wrap:anywhere}
+#homeHoldList .chg{font-variant-numeric:tabular-nums}
+
+/* W63.5.1: explicit coin information groups, existing controls and routes retained. */
+#view .coin-section-title{margin:0 0 var(--cpt-space-sm);font-size:var(--cpt-text-heading);font-weight:650}
+#view .coin-market{min-width:0;grid-column:1/-1}
+#view .coin-market>.card:last-child{margin-bottom:0}
+#view .coin-tools>.coin-section-title{grid-column:1/-1;margin-bottom:0}
+#view .coin-tools>.card:last-child:nth-child(even){grid-column:1/-1}
+#view .coin-tools>.card:last-child:nth-child(odd){grid-column:auto}
+#view .coin-position{min-width:0}
+
+/* W63.5.2: native disclosure in calm mode; no duplicate cards or controls. */
+#view .coin-market-details,#view .coin-tools-details{grid-column:1/-1;min-width:0;background:var(--card);border-radius:var(--cpt-radius-card);padding-inline:var(--cpt-density-pad)}
+#view :is(.coin-market-details,.coin-tools-details)>summary{cursor:pointer;min-height:var(--cpt-tap);display:flex;align-items:center;gap:8px;font-size:var(--cpt-text-heading);font-weight:650}
+#view :is(.coin-market-details,.coin-tools-details)>summary::before{content:'›';font-size:20px;color:var(--accent)}
+#view :is(.coin-market-details,.coin-tools-details)[open]>summary::before{transform:rotate(90deg)}
+#view .coin-tools-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cpt-density-gap)}
+#view .coin-tools-content>.card{margin-bottom:var(--cpt-space-sm)}
+
+/* W63.6.1: predictable filter controls, search always available. */
+#view .tx-reset{min-height:var(--cpt-tap);padding-inline:8px;white-space:normal}
+#view .tx-reset[hidden]{display:none}
+#view .filters :is(input,select,.seg button){min-height:var(--cpt-tap)}
+#view .filters .seg{flex-wrap:wrap}
+#view .filters .seg button{min-width:0}
+
+/* W63.7.1: mobile category shortcuts; existing settings forms remain mounted. */
+#view .set-item .si-st{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#view .set-item .si-t{min-width:0;overflow-wrap:anywhere}
+@media (max-width:699px), (max-width:999px) and (max-height:699px){
+  #view .set-nav{display:block;margin-bottom:var(--cpt-space-md)}
+  #view .set-item{grid-template-columns:minmax(0,1fr) 18px;grid-template-areas:'t chev' 'st chev' 'd chev';background:var(--card);padding:10px 12px}
+  #view .set-item[aria-current]{background:var(--card2)}
+  #view .set-pane{scroll-margin-top:100px}
+}
+
+/* W63.7.2: one selected settings category on narrow screens, as on desktop. */
+@media (max-width:699px), (max-width:999px) and (max-height:699px){
+  #view .set-pane:not(.on){display:none}
+}
+
+/* W63.7.3: allow settings controls to shrink instead of widening the page. */
+#view .set-pane :is(.field,.seg,.two){min-width:0;max-width:100%}
+#view .set-pane .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#view .set-pane .field :is(input,select,textarea){min-width:0;max-width:100%}
+#view .set-pane .seg button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#view .set-pane .theme-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:430px){
+  #view .set-pane .two{grid-template-columns:minmax(0,1fr)}
+  #view .set-pane .theme-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view .set-pane .theme-seg button{padding-inline:6px;gap:4px}
+  #view .set-pane .seg:not(.theme-seg){flex-wrap:wrap}
+}

@@ -394,3 +394,20 @@ test('W63.7 integral settings layout across six widths and both densities',async
  expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);
  expect(errors).toEqual([]);
 });
+
+test('W63.8 analysis sections have a consistent heading and preserve four routes',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#analyse/rendement'});
+ const tabs=page.locator('.rep-tabs');await expect(tabs).toBeVisible();
+ for(const label of ['Rendement','Vergelijken','Plannen','Administratie']){
+  const link=tabs.getByRole('link',{name:label,exact:true});
+  await link.click();
+  await expect(link).toHaveAttribute('aria-current','page');
+  await expect(page.locator('#rep-section-title')).toHaveText(label);
+  await expect(page.getByRole('region',{name:label,exact:true})).toBeVisible();
+  await expect(page.locator('.rep-intro .hint')).not.toBeEmpty();
+  await expect(page.locator('.rep-grid .card').first()).toBeVisible();
+ }
+ await expect(tabs.getByRole('link')).toHaveCount(4);
+ expect(errors).toEqual([]);
+});

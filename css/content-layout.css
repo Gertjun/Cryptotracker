@@ -96,3 +96,8 @@
   #view .set-pane .theme-seg button{padding-inline:6px;gap:4px}
   #view .set-pane .seg:not(.theme-seg){flex-wrap:wrap}
 }
+
+/* W63.8.1: consistent analysis section hierarchy, all existing cards retained. */
+#view .rep-intro{margin:0 0 var(--cpt-space-md);min-width:0}
+#view .rep-intro h2{font-size:var(--cpt-text-heading);font-weight:650;margin:0 0 4px;line-height:1.3}
+#view .rep-intro .hint{margin:0;overflow-wrap:anywhere}
