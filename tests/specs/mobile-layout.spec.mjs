@@ -302,3 +302,33 @@ test('W63.6 transaction filters reset search and selections without modifying da
  const filter=page.locator('.filt-btn');if(await filter.isVisible())await filter.click();
  await page.locator('#tf_coin').selectOption('ethereum');await page.locator('[data-tf=buy]').click();await expect(page.locator('[data-tf=buy]')).toHaveAttribute('aria-pressed','true');await q.fill('no-match-w636');await expect(page.locator('#txOut')).toContainText('Geen transacties gevonden');await expect(reset).toBeVisible();await reset.click();await expect(q).toBeFocused();await expect(q).toHaveValue('');await expect(page.locator('#tf_coin')).toHaveValue('all');await expect(page.locator('[data-tf=all]')).toHaveAttribute('aria-pressed','true');await expect(reset).toBeHidden();expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);expect(errors).toEqual([]);
 });
+
+test('W63.6 transaction controls remain reachable across six widths and both densities',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#transacties'});
+ await expect(page.locator('#tf_q')).toBeVisible();
+ const before=await page.evaluate(()=>JSON.stringify(data.txs));
+ for(const width of [320,393,768,1024,1920,3840]){
+  await page.setViewportSize({width,height:900});
+  for(const density of ['calm','full']){
+   await page.evaluate(density=>{settings.density=density;applyDensity();render()},density);
+   const search=page.locator('#tf_q'),filter=page.locator('.filt-btn');
+   await expect(search).toBeVisible();
+   if(await filter.isVisible()&&await filter.getAttribute('aria-expanded')==='false')await filter.click();
+   for(const selector of ['#tf_q','#tf_coin','#tf_year','[data-tf=all]']){
+    const control=page.locator(selector);await expect(control).toBeVisible();
+    expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
+   }
+   await expect(page.locator('[data-act=csvfiltered]')).toBeVisible();
+   await search.fill('no-match-w636-layout');
+   await expect(page.locator('#txOut')).toContainText('Geen transacties gevonden');
+   await expect(page.locator('#txReset')).toBeVisible();
+   await page.locator('#txReset').click();
+   await expect(search).toHaveValue('');
+   await expect(page.locator('#txOut [data-tx]').first()).toBeAttached();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+density).toBe(true);
+  }
+ }
+ expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);
+ expect(errors).toEqual([]);
+});
