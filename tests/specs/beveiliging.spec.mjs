@@ -61,7 +61,7 @@ test('wijzigingen gaan samen naar GitHub, en direct bij het verlaten van de app'
 test('twee tabbladen overschrijven elkaars wijzigingen niet',async({context})=>{
   const A=await context.newPage();await openApp(A);
   const B=await context.newPage();await openApp(B);
-  const add=(p,id)=>p.evaluate(id=>{data.txs.push({id,type:'deposit',qty:100,price:1,fee:0,date:'2026-10-01',created:Date.now(),mod:Date.now()});saveData(false)},id);
+  const add=(p,id)=>p.evaluate(id=>{data.txs.push({id,type:'deposit',amount:100,fee:0,date:'2026-10-01',created:Date.now(),mod:Date.now()});if(backupTransactionError(data.txs.at(-1)))throw new Error('Ongeldige testtransactie');saveData(false)},id);
   await add(A,'tA');
   await B.waitForFunction(()=>data.txs.some(t=>t.id==='tA'));   // B neemt de wijziging van A over
   await add(B,'tB');
@@ -147,4 +147,98 @@ test('versleuteling accepteert alleen bekende PBKDF2-instellingen',async({page})
   });
   expect(r.valid).toEqual([250000,600000]);
   expect(r.invalid.every(Boolean)).toBe(true);
+});
+
+test('W59 ongeldige back-up wijzigt geen bestaande administratie',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>{data.txs.push({id:'keep',type:'deposit',amount:100,date:'2026-01-01',fee:0});saveData(false);openSettings()});
+  const before=await page.evaluate(()=>JSON.stringify({txs:data.txs,deleted:data.deleted,cfg:data.cfg}));
+  const good={id:'valid',type:'buy',coinId:'bitcoin',name:'Bitcoin',symbol:'BTC',qty:1,price:100,date:'2026-01-02'};
+  for(const [backup,message] of [
+    [{txs:[good,{...good,id:'bad',qty:-1}],deleted:['keep']},'transactie 2 · aantal'],
+    [{txs:[good],hist:{bitcoin:{20454:[20454*864e5,0]}},deleted:['keep']},'koershistorie'],
+    [{txs:[good],deleted:[42]},'verwijdermarkeringen'],
+    [{txs:[good],watch:{}},'watch'],
+    [{txs:[good],deleted:['keep'],cfg:{mod:100,_fieldMod:{hcols:-1}}},'configuratie · instellingstijdstempels'],
+    [{txs:[good],cfg:{mod:100,_fieldMod:[]}},'configuratie · instellingstijdstempels'],
+    [{txs:[good],cfg:{mod:100,_fieldMod:{cgKey:'100'}}},'configuratie · instellingstijdstempels']
+  ]){
+    await page.locator('#s_file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await expect(page.locator('#toast')).toHaveText('Ongeldig back-upbestand: '+message);
+    expect(await page.evaluate(()=>JSON.stringify({txs:data.txs,deleted:data.deleted,cfg:data.cfg}))).toBe(before);
+  }
+  await page.locator('#s_file').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({txs:[good]}))});
+  await expect(page.locator('#toast')).toHaveText('1 transacties geïmporteerd');
+  expect(await page.evaluate(()=>data.txs.map(t=>t.id).sort())).toEqual(['keep','valid']);
+});
+
+test('W59 JSON-export vereist bevestiging en annuleren verandert laatste back-up niet',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>openSettings());
+  await page.locator('[data-setsec=data]').click();
+  const before=await page.evaluate(()=>settings.lastExport??null);
+  const btn=page.locator('[data-act=export]');
+  await expect(btn).toBeVisible({timeout:5000});
+  let downloads=0;page.on('download',()=>downloads++);
+  page.once('dialog',async d=>{expect(d.message()).toContain('versleutelde PWA-Core-kluis');await d.dismiss()});
+  await btn.click();
+  expect(downloads).toBe(0);
+  expect(await page.evaluate(()=>settings.lastExport??null)).toBe(before);
+  page.once('dialog',async d=>{await d.accept()});
+  const dl=page.waitForEvent('download',{timeout:5000});await btn.click();
+  expect((await dl).suggestedFilename()).toMatch(/^crypto-portfolio-.*\.json$/);
+  expect(await page.evaluate(()=>settings.lastExport)).toBeGreaterThan(0);
+});
+
+test('W59 PDF en volledige CSV respecteren annuleren en bevestigen',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>{data.txs.push({id:'p',type:'deposit',amount:100,date:'2026-01-01',fee:0});window.__prints=0;window.print=()=>{window.__prints++;window.dispatchEvent(new Event('afterprint'))};location.hash='#analyse/administratie';render()});
+  const pdf=page.locator('[data-act=printyear]'),csv=page.locator('[data-act=csvall]');
+  await expect(pdf).toBeVisible();
+  page.once('dialog',async d=>{expect(d.message()).toContain('jaaroverzicht');await d.dismiss()});await pdf.click();
+  expect(await page.evaluate(()=>window.__prints)).toBe(0);
+  page.once('dialog',async d=>{await d.accept()});await pdf.click();
+  await expect.poll(()=>page.evaluate(()=>window.__prints)).toBe(1);
+  let downloads=0;page.on('download',()=>downloads++);
+  page.once('dialog',async d=>{await d.dismiss()});await csv.click();expect(downloads).toBe(0);
+  page.once('dialog',async d=>{await d.accept()});const dl=page.waitForEvent('download');await csv.click();expect((await dl).suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test('W61 gegevenscontrole meldt ongeldige records zonder gegevens te wijzigen',async({page})=>{
+  await openApp(page);
+  const r=await page.evaluate(()=>{
+    const tx={id:'bad-qty',type:'buy',coinId:'bitcoin',qty:-1,price:100,date:'2026-01-01'};
+    data.txs=[tx];data.updated=Date.now();
+    const before=JSON.stringify(data.txs),issues=dataIssues();
+    return{issues,before,after:JSON.stringify(data.txs)};
+  });
+  expect(r.before).toBe(r.after);
+  expect(r.issues).toEqual(expect.arrayContaining([expect.objectContaining({lvl:'warn',tx:'bad-qty',t:expect.stringContaining('aantal')})]));
+});
+
+test('EA-03 valideert instellingstijdstempels en behoudt legacy en resets',async({page})=>{
+  await openApp(page);
+  const r=await page.evaluate(()=>{
+    const configs=[{mod:100,hcols:{order:['a']}},{mod:200,_fieldMod:{hcols:200}},{mod:200,cgKey:'example',_fieldMod:{cgKey:100,hcols:200}},
+      {_fieldMod:null},{_fieldMod:[]},{_fieldMod:{cgKey:1.5}},{_fieldMod:{cgKey:Infinity}},{_fieldMod:{cgKey:Number.MAX_SAFE_INTEGER}},{_fieldMod:JSON.parse('{"__proto__":1}')},{_fieldMod:{mod:1}},{_fieldMod:{_fieldMod:1}}];
+    return configs.map(cfg=>backupValidationError({txs:[],cfg}));
+  });
+  expect(r.slice(0,3)).toEqual([null,null,null]);
+  expect(r.slice(3).every(x=>x==='configuratie · instellingstijdstempels')).toBe(true);
+});
+
+test('EA-05 beschadigde transactie blokkeert financiële schermen en blijft ongewijzigd',async({page})=>{
+  await openApp(page);
+  const before=await page.evaluate(()=>{
+    data.txs=[{id:'bad-ea',type:'buy',coinId:'bitcoin',qty:-1,price:100,date:'2026-01-01'}];data.updated=Date.now();
+    const before=JSON.stringify(data);render();return before;
+  });
+  await expect(page.locator('#integrity-recovery')).toBeVisible();
+  await expect(page.locator('#integrity-recovery')).toContainText('aantal');
+  await page.evaluate(()=>{location.hash='#analyse/rendement';render()});
+  await expect(page.locator('#integrity-recovery')).toBeVisible();
+  await expect(page.locator('.card.ctb')).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.stringify(data))).toBe(before);
+  await page.evaluate(()=>{data.txs=[];data.updated=Date.now();location.hash='';render()});
+  await expect(page.locator('#integrity-recovery')).toHaveCount(0);
 });

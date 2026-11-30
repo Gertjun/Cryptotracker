@@ -15,7 +15,7 @@ De app werkt in de browser en is te installeren op het beginscherm van je iPhone
 - **Transacties:** aankopen, verkopen, stortingen, opnames, ontvangsten en overboekingen. Exporteren naar CSV.
 - **Weergave in €, $ of ₿:** in bitcoin zie je of je beter had gedaan door alleen bitcoin te houden. De administratie blijft altijd in euro.
 - **Meerdere portefeuilles**, los te bekijken of samen.
-- **Analyse** in vier tabbladen: Rendement, Vergelijken, Plannen en Administratie.
+- **Analyse** in vijf tabbladen: Rendement, Vergelijken, Risico, Plannen en Administratie.
 - **Hulpmiddelen:** doelen, vaste inleg, doelverdeling, wat-als, risico, gemiddelde-prijs-calculator en verkoopsimulator.
 - **Licht en donker thema**, of automatisch volgens je apparaat.
 
@@ -54,10 +54,12 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 25 november 2026 · ontwikkelbranch **4.4.0** met PWA-Core v1.4.0 (cache `crypto-portfolio-4.4.0-core1.4.0`). `main` blijft 4.3.0 tot na afzonderlijk akkoord.
+Bijgewerkt: 30 november 2026 · releasekandidaat **5.0.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-5.0.0-core1.5.0`). PR #88; nog niet gemerged of gepubliceerd.
 
-- Nieuwe gedeelde QR-koppeling vanaf het startscherm, met behoud van handmatige GitHub-import, oude v2-koppelcodes en de bestaande kluis en passkeys.
-- Automatische CI en fysieke acceptatie zijn nog niet uitgevoerd op deze kandidaat.
+- Fasen 0–3 doorlopen met geregistreerde beperkingen; W63 en W37 technisch geaccepteerd op `8c2060643ec105e225dbfd3f182abdf86c662b1f`: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 groen. Releaseversie vereist nieuwe CI op actuele head.
+- Betrouwbaardere FIFO, koerskwaliteit, validatie van back-ups en Core-payload, modulaire rekenkern, vernieuwde mobile-first schermen en grafieken, instelbare dichtheid, uitleg op aanvraag. Core 1.5.0, bestaande kluis, opslagprefix, datapad, schema en passkeys behouden.
+- Gebruiker ziet expliciet af van fysieke praktijkacceptatie voor deze ontwikkelfase en accepteert de resterende risico's. Geen bewijs voor fysieke Safari/PWA, VoiceOver, Face ID/Windows Hello, echte data en alle fysieke schermcombinaties; W49/W55/EA-06 blijven als niet uitgevoerd geregistreerd. Historische openingskas, individuele grafiekkleuren en W51-monitoring blijven beperkingen.
+- Na afzonderlijk akkoord op merge/publicatie: fase 4 op nieuwe ontwikkelbranch. Geen XIRR/TWR in deze release.
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.
@@ -87,9 +89,10 @@ De app is gewoon HTML, CSS en JavaScript, zonder framework of bouwstap. GitHub P
 
 ## Versies en tests
 
-- Versienummers hebben de vorm `MAJOR.MINOR.PATCH`. **MAJOR** betekent dat je iets moet doen (bijvoorbeeld alle apparaten bijwerken), **MINOR** een nieuwe functie, **PATCH** een verbetering of foutoplossing. Zie de [changelog](CHANGELOG.md).
-- Bij elke wijziging draaien op GitHub automatisch tests op telefoon- en laptopformaat (tabblad **Actions**): schermen, berekeningen, synchronisatie, toegankelijkheid en updates.
+- Versienummers hebben de vorm `MAJOR.MINOR.PATCH`. **MAJOR** betekent een ingrijpende wijziging; eventuele benodigde gebruikersacties worden per release vermeld, **MINOR** een nieuwe functie, **PATCH** een verbetering of foutoplossing. Zie de [changelog](CHANGELOG.md).
+- Op concept-PR's draaien lichte syntax- en Node-controles; bij faseacceptatie draaien de volledige tests op telefoon- en laptopformaat (tabblad **Actions**), inclusief berekeningen, synchronisatie, toegankelijkheid en updates. Zie D75.
 
 ## Let op
 
 Dit is een persoonlijk hulpmiddel, geen financieel of belastingadvies. Controleer belangrijke bedragen altijd bij je broker of exchange.
+

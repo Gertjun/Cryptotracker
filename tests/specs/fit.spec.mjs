@@ -2,7 +2,7 @@
 // Past een tabel niet, dan verdwijnen eerst de minst belangrijke kolommen, met een melding onder de tabel.
 import {test,expect} from '@playwright/test';
 import {openApp,seedTransactions,isPhone,chartReady} from './helpers.mjs';
-const ROUTES=['','#transacties','#analyse/rendement','#analyse/vergelijken','#analyse/plannen','#analyse/administratie','#coin/bitcoin','#coin/fetch-ai'];
+const ROUTES=['','#transacties','#analyse/rendement','#analyse/vergelijken','#analyse/risico','#analyse/plannen','#analyse/administratie','#coin/bitcoin','#coin/fetch-ai'];
 // alles wat opzij scrolt (behalve de bewust brede dag/week-grafiek in het vergrote scherm op een telefoon)
 const overflow=page=>page.evaluate(()=>{const out=[],de=document.documentElement;if(de.scrollWidth>de.clientWidth+1)out.push('pagina');
   for(const el of document.querySelectorAll('body *')){const cs=getComputedStyle(el);if(!/auto|scroll/.test(cs.overflowX)||!el.getClientRects().length)continue;
@@ -36,8 +36,16 @@ test('te brede tabel: minst belangrijke kolommen verdwijnen, met melding; op 144
 test('telefoon: koersverandering 1u, 24u, 7d en 30d op één regel onder elke munt (heel smal: twee regels)',async({page},testInfo)=>{
   test.skip(!isPhone(testInfo),'de lijst staat alleen op de telefoon');
   await openApp(page);await seedTransactions(page);
+  // W63.3: open the optional market details before measuring actual layout.
+  const toggle=page.locator('#homeMarketToggle');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
   for(const w of [430,390,375,360,320]){await page.setViewportSize({width:w,height:844});await page.waitForTimeout(300);
-    const res=await page.evaluate(()=>[...document.querySelectorAll('.list .mkt-chg')].map(el=>{
+    const details=page.locator('#homeHoldList .mkt-chg');
+    await expect(details.first()).toBeVisible();
+    const res=await page.evaluate(()=>[...document.querySelectorAll('#homeHoldList .mkt-chg')].map(el=>{
+      if(!el.getClientRects().length)throw new Error('Market details must be visible before measuring');
       const sp=[...el.children].filter(s=>!s.classList.contains('sr-only'));
       return{labels:sp.map(s=>s.querySelector('abbr').textContent).join(' '),
         lines:new Set(sp.map(s=>Math.round(s.getBoundingClientRect().top))).size,
@@ -67,4 +75,26 @@ test('hoofdbalk toont appnaam, logo, versie en synchronisatiestatus',async({page
   await expect(brand).toContainText(ver);
   await expect(page.locator('#topbar .header-sync')).toBeVisible();
   await expect(page.locator('#topbar .app-screen-title')).toHaveText('Overzicht');
+});
+
+
+test('portefeuille tijdas past bij smalle en brede schermen, ook in zoom',async({page},testInfo)=>{
+  await openApp(page);await seedTransactions(page);await chartReady(page);
+  const check=async id=>{
+    const labels=page.locator(id+' :is(.pc-x,.pc-xr)>span:visible');
+    const rects=await labels.evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right}}));
+    expect(rects.length).toBeGreaterThanOrEqual(3);
+    for(let i=1;i<rects.length;i++)expect(rects[i].left).toBeGreaterThanOrEqual(rects[i-1].right-1);
+  };
+  for(const w of (isPhone(testInfo)?[320,393]:[768,1024,1920,3840])){
+    await page.setViewportSize({width:w,height:900});await check('#pchart');
+    await page.locator('[data-act=pzoom]').click();await expect(page.locator('#pzchart .pc-plot')).toBeVisible();await check('#pzchart');
+    await page.locator('#zoom [data-act=zoomclose]').click();
+  }
+  await page.locator('#topbar [data-act=privacy]').click();await chartReady(page);
+  await expect(page.locator('#pchart .pc-axis')).toBeHidden();
+  await page.locator('[data-act=pzoom]').click();await expect(page.locator('#pzchart .pc-plot')).toBeVisible();
+  await expect(page.locator('#pzchart .pc-axis')).toBeHidden();
+  await expect(page.locator('#pzInfo')).toContainText('Bedragen verborgen');
+  await expect(page.locator('#pzInfo')).not.toContainText(/€|₿|\\$/);
 });

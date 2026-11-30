@@ -270,3 +270,21 @@ test('legacy-adapter bewaart grafiekcache uitsluitend in versleutelde Core-devic
   expect(result.settings.app.settings).toEqual({theme:'dark'});
   expect(result.calls).toEqual(['write','flush']);
 });
+
+test('W60 onafhankelijke instellingenwijzigingen en reset blijven behouden',async({page})=>{
+  await page.goto('/');
+  const r=await page.evaluate(()=>{
+    const base={mod:100,cgKey:'old',hcols:{order:['a']}};
+    const a=updateConfigField(base,'hcols',{order:['b']},200);
+    const b=updateConfigField(base,'cgKey','new',300);
+    const ab=mergeConfig(a,b),ba=mergeConfig(b,a);
+    const reset=updateConfigField(ab,'hcols',undefined,400);
+    const x=mergeConfig(reset,a),y=mergeConfig(a,reset);
+    const old={mod:100,cgKey:'old',hcols:{order:['a']}};
+    return{ab,ba,x,y,legacy:mergeConfig(reset,old),repeat:mergeConfig(ab,ab),changed:sig({txs:[],cfg:ab})!==sig({txs:[],cfg:{...ab,cgKey:'different'}})};
+  });
+  expect(r.ab).toEqual(r.ba);expect(r.ab).toEqual(r.repeat);
+  expect(r.ab.cgKey).toBe('new');expect(r.ab.hcols.order).toEqual(['b']);
+  expect(r.x).toEqual(r.y);expect(r.x).not.toHaveProperty('hcols');expect(r.legacy).not.toHaveProperty('hcols');
+  expect(r.changed).toBe(true);
+});

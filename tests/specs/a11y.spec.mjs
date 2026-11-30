@@ -14,8 +14,8 @@ for(const theme of ['dark','light'])test(`geen toegankelijkheidsfouten (${theme=
   await check('Overzicht');
   await page.evaluate(()=>{location.hash='#coin/ethereum'});await check('Munt');
   await page.evaluate(()=>{location.hash='#transacties'});await check('Transacties');
-  for(const t of ['rendement','vergelijken','plannen','administratie']){await page.evaluate(t=>{location.hash='#analyse/'+t},t);await check('Analyse '+t)}
-  await page.evaluate(()=>{location.hash='';openSettings()});await check('Instellingen');
+  for(const t of ['rendement','vergelijken','risico','plannen','administratie']){await page.evaluate(t=>{location.hash='#analyse/'+t},t);await check('Analyse '+t);if(t==='risico'||t==='rendement'){for(const id of (t==='risico'?['risk-table','beta-table']:['return-periods','return-years'])){const detail=page.locator('[data-rep-detail='+id+']');await expect(detail).toBeVisible();if(!(await detail.evaluate(el=>el.open)))await detail.locator('summary').click();await expect(detail.locator('table')).toBeVisible()}await check('Analyse '+t+' details')}}
+  await page.evaluate(()=>{location.hash='';openSettings()});for(const key of ['sync','view','pf','sec','cg','data','about']){await page.locator('[data-setsec='+key+']').click();await check('Instellingen '+key)}
   await page.evaluate(()=>{closeSheet();openTx()});await check('Formulier');
   expect(found,found.join('\n')).toEqual([]);
 });
@@ -32,7 +32,7 @@ for(const [th,naam] of Object.entries(EXTRA))test(`geen toegankelijkheidsfouten 
   await page.evaluate(()=>{location.hash='#coin/ethereum'});await check('Munt');
   await page.evaluate(()=>{location.hash='#transacties'});await check('Transacties');
   await page.evaluate(()=>{location.hash='#analyse/rendement'});await check('Analyse');
-  await page.evaluate(()=>{location.hash='';openSettings()});await check('Instellingen');
+  await page.evaluate(()=>{location.hash='';openSettings()});for(const key of ['sync','view','pf','sec','cg','data','about']){await page.locator('[data-setsec='+key+']').click();await check('Instellingen '+key)}
   expect(found,found.join('\n')).toEqual([]);
 });
 
@@ -68,4 +68,36 @@ test('portfoliografiek is met het toetsenbord te bedienen',async({page})=>{
   expect(+await chart.getAttribute('aria-valuenow')).toBe(+last-1);
   await expect(chart).toHaveAttribute('aria-valuetext',/totaal €/);
   await page.keyboard.press('Home');await expect(chart).toHaveAttribute('aria-valuenow','0');
+});
+
+
+test('portefeuillemarkeringen optioneel, gedeeld met zoom en verborgen bij privacy',async({page})=>{
+  await openApp(page);await seedTransactions(page);await chartReady(page);
+  const toggle=page.locator('#view [data-act=pfmarkers]'),dots=page.locator('#pchart .pdot');
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(dots).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await expect(dots.first()).toBeVisible();
+  await page.locator('[data-act=pzoom]').click();
+  const z=page.locator('#zoom [data-act=pfmarkers]');
+  await expect(z).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#pzchart .pdot').first()).toBeVisible();
+  await z.click();
+  await expect(z).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#pzchart .pdot')).toHaveCount(0);
+  await expect(dots).toHaveCount(0);
+  await page.locator('#zoom [data-act=zoomclose]').click();
+  await toggle.click();await expect(dots.first()).toBeVisible();
+  await page.locator('#topbar [data-act=privacy]').click();
+  await chartReady(page);
+  await expect(dots).toHaveCount(0);
+  await expect(page.locator('#pchart .pc-plot')).toHaveAttribute('aria-valuetext',/bedragen verborgen/);
+  await expect(page.locator('#pchart .pc-plot')).toHaveAttribute('aria-label',/bedragen verborgen/);
+});
+
+for(const theme of ['dark','light','black','navy','soft','contrast'])test('W37 open financial explanations accessible ('+theme+')',async({page})=>{
+ await openApp(page);await seedTransactions(page);await page.evaluate(t=>{settings.theme=t;applyTheme();location.hash='#analyse/rendement'},theme);
+ const help=page.locator('.finance-help').filter({hasText:'Gerealiseerd en ongerealiseerd'});await expect(help).toBeVisible();await help.locator('summary').click();await expect(help.locator('p')).toBeVisible();
+ expect(await axe(page)).toEqual([]);
 });

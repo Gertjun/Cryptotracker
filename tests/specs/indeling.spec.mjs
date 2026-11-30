@@ -93,13 +93,20 @@ test('telefoon: Instellingen is een vierde tabblad onderin; velden blijven staan
   await expect(btn('txs')).not.toHaveAttribute('aria-current','page');
   const tb=await btn('settings').boundingBox();expect(tb.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('#sheet')).toBeHidden();
-  await expect(page.locator('.set-nav')).toBeHidden();   // op de telefoon alle blokken onder elkaar
-  for(const id of ['st_view','st_unit','st_pf','st_sec','st_sync','st_dev','st_cg','st_fng','st_bak','st_danger','st_about'])await expect(page.locator('#'+id)).toBeVisible();
+  await expect(page.locator('.set-nav')).toBeVisible(); // W63.7: categorieknoppen boven de bestaande formulieren
+  await expect(page.locator('#setNav [data-setsec]')).toHaveCount(7);
+  for(const [key,ids] of [['view',['st_view','st_unit']],['pf',['st_pf']],['sec',['st_sec']],['sync',['st_sync','st_dev']],['cg',['st_cg','st_fng']],['data',['st_bak','st_danger']],['about',['st_about']]]){
+    await page.locator('[data-setsec='+key+']').click();
+    for(const id of ids)await expect(page.locator('#'+id)).toBeVisible();
+    await expect(page.locator('.set-pane:visible')).toHaveCount(1);
+  }
+  await page.locator('[data-setsec=sync]').click();
   await expect(page.locator('#btnAdd')).toBeHidden();
   // een koersupdate tekent het scherm niet opnieuw: wat je typt blijft staan
   await page.fill('#s_repo','geert/test');await page.evaluate(()=>render());
   await expect(page.locator('#s_repo')).toHaveValue('geert/test');
   // een vervolgblad (portefeuille) sluit terug naar het scherm
+  await page.locator('[data-setsec=pf]').click();
   await page.locator('[data-act=pfedit][data-id=""]').click();await expect(page.locator('#pf_name')).toBeVisible();
   await page.locator('#sheet [data-act=settings]').click();await expect(page.locator('#sheet')).toBeHidden();
   await expect(page.locator('#st_pf')).toBeVisible();
@@ -111,7 +118,7 @@ test('telefoon: Instellingen is een vierde tabblad onderin; velden blijven staan
   await btn('home').click();await expect(page).toHaveURL(/#$|\/$|index\.html$/);
   // terugknop van de browser
   await page.evaluate(()=>{location.hash='#transacties'});await expect(page.locator('#txOut')).toBeVisible();
-  await page.evaluate(()=>openSettings());await expect(page.locator('#st_sync')).toBeVisible();
+  await page.evaluate(()=>openSettings());await page.locator('[data-setsec=sync]').click();await expect(page.locator('#st_sync')).toBeVisible();
   await page.goBack();await expect(page.locator('#txOut')).toBeVisible();
   await expect(btn('txs')).toHaveAttribute('aria-current','page');
 });

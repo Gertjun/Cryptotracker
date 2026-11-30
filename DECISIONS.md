@@ -391,3 +391,49 @@ Vorm: `D<n> – titel (datum, versie)` · **Besluit** · **Waarom** · **Niet ge
 - **Waarom:** één koppelflow voor alle apps volgens de Core-besluiten D24/D25. De eigen app-adapter en bestaande kluis, passkeys en gegevens blijven behouden.
 - **Risico:** de gebruiker accepteerde Core D25; v3 bevat de datasleutel en GitHub-token. De app toont de Core-waarschuwing en vraagt bevestiging. Een gekopieerde sleutel of token blijft ook na de geldigheid bruikbaar. Alleen gebruiken tussen eigen apparaten.
 - **Niet gekozen:** een aanwezige lokale kluis door een link vervangen of app-specifieke cryptografie toevoegen. Legacy-modus blijft voor herstel/compatibiliteit beschikbaar.
+
+### D70 – Betrouwbare waardering en koerskwaliteit (29 november 2026, W57)
+- Ontbrekende koersen leiden tot onbekend rendement; bekende deelwaarden blijven herkenbaar. Koersen vanaf 15 minuten ouderdom zijn verouderd.
+- Historische waarnemingen liggen op of vóór de peildatum, maximaal 36 uur terug; schattingen worden afzonderlijk aangemerkt. Ontbrekende BTC-referenties zijn onbekend, behalve waar de werkelijke BTC-transactiekoers zelf beschikbaar is.
+- Technische regressie: commit 9a708d23e9f66096bbef5a6a9e05395fd1d33061, runs 46255952879 en 46255952839, 10 Node-tests en 167 browsertests geslaagd, 35 overgeslagen. Praktijkacceptatie blijft open.
+
+### D71 – Financiële integriteit en FIFO per portefeuille (29 november 2026, W58; aanvulling D3/D6)
+- Door gebruiker bevestigd: FIFO per afzonderlijke portefeuille; Alles samen telt de uitkomsten op. Wallets binnen een portefeuille delen FIFO. Werkelijke tijdstippen, vervolgens aanmaaktijd en ID bepalen de volgorde.
+- Onvoldoende geregistreerd bezit of ongeldige verkoopkosten maken betrokken rendement onbekend; kasboekingen en brontransacties blijven ongewijzigd.
+- Toekomstige transacties blijven zichtbaar maar worden vóór hun tijdstip niet meegerekend. Nieuwe verkoopkosten mogen niet negatief of hoger dan bruto-opbrengst zijn; netto nul is geldig.
+- Historisch negatief walletbezit en ongeldige overboekingen worden gesignaleerd per portefeuille/wallet/munt; geen automatische reparatie.
+- Implementatiecommit 452185046ef704252f46fab8603b6ed57a7bc5f0: runs 46282117378 en 46282117380 geslaagd. Uitgebreide referentietests op 538517baab7d35979b17fdc5fe809ab18d2f44e2: 21/21 in geïsoleerde uitvoering; CI op actuele head en fysieke acceptatie blijven vereist.
+
+### D72 – Back-upvalidatie en privacy van exports (29 november 2026, W59)
+- Handmatige JSON-import valideert transacties, verwijdermarkeringen, koershistorie en aanvullende lijsten vóór samenvoegen. Ongeldige bestanden worden integraal geweigerd; oudere eenvoudige exports zonder optionele velden blijven ondersteund. Geen automatische reparatie.
+- JSON, CSV (alle en gefilterde transacties) en PDF blijven onversleutelde uitwisselingsformaten. De gebruikersactie vraagt expliciete bevestiging en annuleren voorkomt export. Geen wijziging van Core-kluis of bestandsformaat.
+- CI op 3056b8e9b869324def3dfeff80b4c1a498d7b9fd geslaagd (46293007461, 46293007451). Aanvullende browserregressie en praktijkacceptatie blijven vereist.
+
+### D73 – App-specifieke Core-payloadvalidatie (30 november 2026, EA-06)
+- EA-06: PWA-Core v1.5.0 vastgepind op 25706c975e82766f9e91d6627a750aca8a125cde; opt-in payloadvalidator en versleutelde herstelkopie in Cryptotracker. Technische CI op 2a6afbeb05f91730756175e2994cf64ae412d776 geslaagd (46366055396, 46366055455). Fysieke gecombineerde acceptatie op iPhone/iPad/Windows blijft open; geen merge of publicatie.
+- De validator deelt de bestaande financiële back-upregels via een pariteitstest; de regels zijn voorlopig op twee plaatsen aanwezig. Ongeldige lokale kluizen blijven gesloten; herstel exporteert uitsluitend de oorspronkelijke versleutelde envelope na wachtwoordcontrole. Geen automatische gegevensreparatie.
+
+### D74 – Historische kasbasis en gegevenscontrole (30 november 2026, W58/W61)
+- Implementatiekeuze ter beoordeling: bestaande kasmethodiek behouden; waarschuwen bij trades vóór eerste kasboeking. Geen automatische broncorrectie. Historische aansluiting bij wisseling van kasbasis is nog niet volledig bewezen.
+- Gemengde maandinleg volgt dezelfde kasstroomregels als het portefeuilleoverzicht. Dubbele ID's worden vóór backupmerge afgewezen. Controle vraagt bevestigde synchronisatie of recente export.
+- Broncommit 80f2368b1003b3a1a94b556d33949bd7dcac27ce; Tests 46401732371: 34/34 Node, 183 browsertests geslaagd, 43 overgeslagen; PWA-Core validation 46401732394 geslaagd. Browserprofielen zijn Chromium, geen fysieke Safari/Windows Hello-acceptatie.
+
+## Overgang fase 2 (30 november 2026)
+
+Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akkoord met voortzetting; historische kasbasis overgedragen aan W62, fysieke acceptatie open. PR #88 blijft open, geen merge of publicatie. Zie docs/W62-MODULAR-CORE.md.
+
+## W62 – Architectuurgrens fase 2 (30 november 2026)
+Vier pure financiële modules achter klassieke adapters; Core-envelopecontrole blijft apart. Historische kasbasis blijft retrospectief met waarschuwing voor ontbrekende openingskas. FIFO-historie gebruikt voortaan dezelfde afrondingsgrens als actuele FIFO. Differentiële vergelijking met bevroren fase-1-code toegevoegd; verificatie op nieuwe head vereist. W51 één groene run, stabiliteit blijven volgen.
+
+## Overgang fase 3 (30 november 2026)
+Gebruiker accepteert fase 2 technisch op 64d2e5c1853ed1395a9368bff7e6450c0249e346; Tests 46415266915 (39 Node, 183 browser, 43 skipped), Core validation 46415266931 groen. Historische openingskas, W51-monitoring en fysieke acceptatie blijven open. W63.1 centrale app-tokens; geen Core-wijziging of merge/release.
+
+### D75 – CI per ontwikkelbundel en fase (30 november 2026)
+- **Besluit:** gebruiker akkoord met bundelen van samenhangende werkpakketten. Concept-PR: syntax en Node-unitchecks; ready_for_review of workflow_dispatch: volledige bestaande testset en Core-validatie. Geen browserinstallatie bij lichte checks. Risicovolle wijzigingen kunnen eerder volledige validatie vereisen.
+- **Acceptatie:** de volledige jobs `tests` en `validate-core-pin` moeten daadwerkelijk uitgevoerd en geslaagd zijn op actuele head; skipped of alleen groene quick-job is onvoldoende. Geen merge/release zonder afzonderlijk akkoord. Na nieuwe commits volledige hervalidatie. Conceptstatus is geen veiligheidsbewijs.
+- **Beperking:** main-pushcontrole blijft voorlopig als vangnet; documentatie kan met de bundel mee zonder aparte volledige run, maar een conceptcommit kan nog een korte check starten. Branchprotectie niet gewijzigd. Handmatige dispatch op featurebranch hangt af van beschikbaarheid op default branch; ready_for_review is de primaire route. Connector kan PR-runs controleren maar geen dispatch uitvoeren.
+
+### D76 – Tussentijdse release 5.0.0 na fase 3 (30 november 2026)
+- Gebruiker accepteert fase 3 op 8c2060643ec105e225dbfd3f182abdf86c662b1f; Tests 46505902546: 39/39 Node, 270 browser geslaagd, 44 skipped, geen failures/flaky; Core validation 46505902561 geslaagd. Gebruiker verklaart fysieke praktijkacceptatie over te slaan en de risico's te accepteren. Geen fysieke test als geslaagd registreren; eerder open W49/W55/EA-06 blijven niet uitgevoerd. Resterend risico: Safari en geïnstalleerde PWA, VoiceOver, fysieke layouts/zoom, bestaande kluis/passkeys/Windows Hello, offline/QR/sync op echte apparaten; historische openingskas en W51-monitoring blijven open.
+- Gebruiker akkoord met voorbereiding tussentijdse v5.0.0 (fasen 0–3). MAJOR wegens omvang van vernieuwing, niet wegens een verplichte datamigratie. Opslagprefix, datapad, schema en bestaande passkeys blijven intact. Versie in app/config en cache aangepast volgens releaseprocedure; geen herinstallatie voorzien.
+- Volledige CI op releasehead vereist, daarna afzonderlijk expliciet merge- en publicatieakkoord. Volgende fase op nieuwe branch vanaf gevalideerde main. Fase 4–7 mogelijke volgende minor-releases; geen automatische publicatie.

@@ -70,3 +70,16 @@ test('wijziging van een bestaande historische koersdag wordt herkend',async({pag
   expect(r.different).toBe(true);
   expect(r.before).not.toBe(r.after);
 });
+
+test('W60 koershistorie convergeert bij gelijke tijdstippen en verschillende mergevolgorde',async({page})=>{
+  await openApp(page);
+  const r=await page.evaluate(()=>{
+    const d=20000,t=d*86400000;
+    const a={txs:[],deleted:[],hist:{bitcoin:{[d]:[t,110]}}},b={txs:[],deleted:[],hist:{bitcoin:{[d]:[t,100]}}},c={txs:[],deleted:[],hist:{bitcoin:{[d]:[t+60000,90],[d+1]:[t+86400000,120]}}};
+    const ab=merge(a,b),ba=merge(b,a),abc=merge(ab,c),cba=merge(c,ba);
+    data.hist={};addHist('bitcoin',[[t,110],[t,100]]);
+    return{ab:ab.hist,ba:ba.hist,abc:abc.hist,cba:cba.hist,repeat:merge(abc,abc).hist,local:data.hist.bitcoin[d]};
+  });
+  expect(r.ab).toEqual(r.ba);expect(r.abc).toEqual(r.cba);expect(r.abc).toEqual(r.repeat);
+  expect(r.abc.bitcoin[20000][1]).toBe(100);expect(r.abc.bitcoin[20001][1]).toBe(120);expect(r.local[1]).toBe(100);
+});

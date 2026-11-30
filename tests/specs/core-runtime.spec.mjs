@@ -49,7 +49,7 @@ test('migratie voegt legacy GitHub-data read-only samen en laat oud remote besta
       v:1,updated:1700000000000,deleted:[],
       txs:[{id:'legacy-tx-1',type:'buy',coinId:'bitcoin',qty:0.1,price:25000,fee:0,date:'2025-01-01',mod:1700000000000}],
       watch:[],alerts:[],goals:[],plans:[],portfolios:[],allocs:[],
-      hist:{bitcoin:{20000:[1700000000000,25000]}},
+      hist:{bitcoin:{19675:[1700000000000,25000]}},
     }));
     localStorage.setItem('cpt.settings',JSON.stringify({
       theme:'dark',
@@ -92,7 +92,7 @@ test('migratie voegt legacy GitHub-data read-only samen en laat oud remote besta
         {id:'legacy-remote-tx',type:'buy',coinId:'ethereum',qty:2,price:1500,fee:0,date:'2024-12-01',mod:1700000001000},
       ],
       watch:[],alerts:[],goals:[],plans:[],portfolios:[],allocs:[],
-      hist:{ethereum:{1500:[1700000001000,1500]}},
+      hist:{ethereum:{19675:[1700000001000,1500]}},
     };
     const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(remote)));
     const b64=bytes=>btoa(String.fromCharCode(...bytes));
