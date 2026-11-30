@@ -101,3 +101,8 @@
 #view .rep-intro{margin:0 0 var(--cpt-space-md);min-width:0}
 #view .rep-intro h2{font-size:var(--cpt-text-heading);font-weight:650;margin:0 0 4px;line-height:1.3}
 #view .rep-intro .hint{margin:0;overflow-wrap:anywhere}
+
+/* W63.8.2: five analysis destinations, with a full-width final link on narrow screens. */
+#view .rep-tabs{max-width:680px}
+#view .rep-tabs a{overflow-wrap:anywhere}
+@media (max-width:430px){#screen-app #view .rep-tabs a:last-child{grid-column:1/-1}}

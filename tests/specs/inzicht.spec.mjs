@@ -54,7 +54,7 @@ test('bijdrage per munt aan je rendement (W17)',async({page})=>{
 
 test('meebewegen met bitcoin (W44)',async({page})=>{
   const errors=await openApp(page);await seedTransactions(page);
-  await page.evaluate(()=>{location.hash='#analyse/vergelijken'});
+  await page.evaluate(()=>{location.hash='#analyse/risico'});
   const card=page.locator('.card.beta');
   await expect(card).toBeVisible();
   await expect(card.locator('.risk-lead')).toContainText('Als bitcoin 10% daalt, daalt je crypto gemiddeld',{timeout:15000});

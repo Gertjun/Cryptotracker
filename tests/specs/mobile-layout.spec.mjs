@@ -8,7 +8,7 @@ test('W63.2 navigation and analysis fit a narrow or wide viewport',async({page},
  const tabs=page.locator('.rep-tabs');
  await expect(tabs).toBeVisible();
  await expect(tabs.getByRole('link',{name:'Administratie'})).toHaveAttribute('aria-current','page');
- await expect(tabs.getByRole('link')).toHaveCount(4);
+ await expect(tabs.getByRole('link')).toHaveCount(5);
  const sizes=await tabs.getByRole('link').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
  await tabs.getByRole('link',{name:'Plannen'}).click();
@@ -395,11 +395,11 @@ test('W63.7 integral settings layout across six widths and both densities',async
  expect(errors).toEqual([]);
 });
 
-test('W63.8 analysis sections have a consistent heading and preserve four routes',async({page})=>{
+test('W63.8 analysis sections have a consistent heading and preserve existing routes and add risk',async({page})=>{
  const errors=await openApp(page);await seedTransactions(page);
  await page.evaluate(()=>{location.hash='#analyse/rendement'});
  const tabs=page.locator('.rep-tabs');await expect(tabs).toBeVisible();
- for(const label of ['Rendement','Vergelijken','Plannen','Administratie']){
+ for(const label of ['Rendement','Vergelijken','Risico','Plannen','Administratie']){
   const link=tabs.getByRole('link',{name:label,exact:true});
   await link.click();
   await expect(link).toHaveAttribute('aria-current','page');
@@ -408,6 +408,21 @@ test('W63.8 analysis sections have a consistent heading and preserve four routes
   await expect(page.locator('.rep-intro .hint')).not.toBeEmpty();
   await expect(page.locator('.rep-grid .card').first()).toBeVisible();
  }
- await expect(tabs.getByRole('link')).toHaveCount(4);
+ await expect(tabs.getByRole('link')).toHaveCount(5);
+ expect(errors).toEqual([]);
+});
+
+test('W63.8 risk and comparison keep separate existing tools',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#analyse/risico'});
+ await expect(page.locator('.card.beta')).toBeVisible();
+ await expect(page.locator('.card.risk:not(.beta)')).toBeVisible();
+ await expect(page.locator('.what-if')).toBeVisible();
+ await expect(page.locator('.card.cmp')).toHaveCount(0);
+ await page.locator('.rep-tabs a[href="#analyse/vergelijken"]').click();
+ await expect(page.locator('.card.cmp')).toBeVisible();
+ await expect(page.locator('.card.beta,.what-if')).toHaveCount(0);
+ await page.locator('.rep-tabs a[href="#analyse/risico"]').click();
+ await expect(page.locator('.card.beta')).toBeVisible();
  expect(errors).toEqual([]);
 });

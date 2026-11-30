@@ -967,7 +967,7 @@ calmHomeMedia.addEventListener?.('change',()=>{arrangeHomeSecondary();updateHome
 /* ---------- analyse (voorheen Rapporten) ---------- */
 // Analyse in vier tabbladen; '#analyse' zonder tabblad opent het laatst bekeken tabblad.
 // Oude adressen (#rapporten/…, en het tabblad 'analyse' dat nu 'vergelijken' heet) blijven werken via fixOldHash().
-const REP_TABS=[['rendement','Rendement'],['vergelijken','Vergelijken'],['plannen','Plannen'],['administratie','Administratie']];
+const REP_TABS=[['rendement','Rendement'],['vergelijken','Vergelijken'],['risico','Risico'],['plannen','Plannen'],['administratie','Administratie']];
 function fixOldHash(){const m=location.hash.match(/^#rapporten(?:\/(\w+))?$/);if(m)history.replaceState(null,'','#analyse'+(m[1]?'/'+(m[1]==='analyse'?'vergelijken':m[1]):''))}
 function repTab(){const m=location.hash.match(/^#analyse\/(\w+)/),t0=m?m[1]:settings.repTab,t=t0==='analyse'?'vergelijken':t0;return REP_TABS.some(([k])=>k===t)?t:'rendement'}
 function repTabsHTML(cur){return `<nav class="rep-tabs" aria-label="Onderdelen van Analyse">${REP_TABS.map(([k,l])=>`<a href="#analyse/${k}" class="${k===cur?'on':''}"${k===cur?' aria-current="page"':''}>${l}</a>`).join('')}</nav>`}
@@ -1195,7 +1195,7 @@ let riskFetch={},riskQ=null;
 function riskLoad(ids){
   const need=ids.filter(id=>!riskFetch[id]&&dailySeries(id).length<300);if(!need.length||riskQ)return !!riskQ;
   need.forEach(id=>riskFetch[id]=1);
-  riskQ=(async()=>{for(const id of need){try{await fetchChart(id,'365',true)}catch(e){}}riskQ=null;if(/^#analyse/.test(location.hash)&&repTab()==='vergelijken')render()})();return true}
+  riskQ=(async()=>{for(const id of need){try{await fetchChart(id,'365',true)}catch(e){}}riskQ=null;if(/^#analyse/.test(location.hash)&&repTab()==='risico')render()})();return true}
 function riskCard(){
   if(portfolio().missing||portfolio().incomplete)return '<div class="card"><h2 class="h3">Risico</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
   const cs=openCoins(),tot=cs.reduce((s,c)=>s+c.value,0);if(!cs.length||!(tot>0))return '';
@@ -1318,13 +1318,14 @@ function renderReports(){
   $('#topbar').innerHTML=topbarHTML(null,'Analyse');
   const tab=repTab();if(settings.repTab!==tab){settings.repTab=tab;saveSettings()}
   const note=settings.unit&&settings.unit!=='EUR'?'<p class="hint rep-note">Analyse staat altijd in euro, ook als je bedragen elders in '+(settings.unit==='USD'?'dollar':'bitcoin')+' bekijkt.</p>':'';
-  const intro={rendement:['Rendement','Bekijk je resultaat, inleg en bijdrage per munt.'],vergelijken:['Vergelijken','Vergelijk je portefeuille, koersbewegingen en risico.'],plannen:['Plannen','Beheer je doelen, geplande inleg en doelverdeling.'],administratie:['Administratie','Controleer je administratie en maak overzichten of exports.']}[tab];
+  const intro={rendement:['Rendement','Bekijk je resultaat, inleg en bijdrage per munt.'],vergelijken:['Vergelijken','Vergelijk je portefeuille met een benchmark, vaste inleg en andere munten.'],risico:['Risico','Bekijk concentratie, beweeglijkheid, samenhang met bitcoin en koersscenario’s.'],plannen:['Plannen','Beheer je doelen, geplande inleg en doelverdeling.'],administratie:['Administratie','Controleer je administratie en maak overzichten of exports.']}[tab];
   const heading=`<header class="rep-intro"><h2 id="rep-section-title">${intro[0]}</h2><p class="hint">${intro[1]}</p></header>`;
   const cols=(a,b)=>`${repTabsHTML(tab)}${heading}${note}<div class="rep-grid" role="region" aria-labelledby="rep-section-title"><div class="rep-col">${a}</div><div class="rep-col">${b}</div></div>`;
   const ord0=(h,n)=>h.replace('<div class="card','<div style="order:'+n+'" class="card');
   if(tab==='plannen'){$('#view').innerHTML=cols(ord0(goalsCard(false),1)+ord0(allocCard(),3),ord0(plansCard(),2));initAlloc();return}
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
-  if(tab==='vergelijken'){$('#view').innerHTML=cols(ord0(whatIfCard(),1)+ord0(benchCard(),4)+ord0(cmpCard(),6),ord0(riskCard(),2)+ord0(betaCard(),3)+ord0(dcaCard(),5));initWhatIf();fitBars();return}
+  if(tab==='vergelijken'){$('#view').innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),3),ord0(dcaCard(),2));fitBars();return}
+  if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard();$('#view').innerHTML=risk||beta||scenario?cols(ord0(risk,1)+ord0(beta,2),ord0(scenario,3)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
   if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);

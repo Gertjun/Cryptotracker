@@ -141,3 +141,5 @@ Broncommit 079704e: Tests 46493807516 en PWA-Core validation 46493807254 groen. 
 
 ## W63.8.1 – Analyse
 Eerste stap: herkenbare sectiekop en korte beschrijving per bestaande bestemming, benoemde inhoudsregio en dezelfde uitleg bij lege administratie. Vier bestaande routes blijven intact; Risico blijft voorlopig binnen Vergelijken, zoals in de bestaande navigatie. Een eventuele afzonderlijke risicobestemming en details op aanvraag volgen na beoordeling van de bestaande functies. Geen wijziging in financiële methoden of kaartinhoud. CI en fysieke acceptatie open.
+
+W63.8.1 technisch groen op 9d1eedb (Tests 46495710986, PWA-Core validation 46495710996). W63.8.2: afzonderlijke bestemming Risico met bestaande risico-, beta- en Wat als-kaarten. Vergelijken behoudt benchmark, vaste inleg en muntvergelijking. Risicokoersupdates hertekenen de nieuwe route; oude routes blijven bestaan. Vijf navigatielinks, laatste link op smalle schermen over twee kolommen. Lege open positie krijgt expliciete melding. Bestaande financiële methoden ongewijzigd. Route-, layout-, smoke-, toegankelijkheids- en beta-regressies aangepast/uitgebreid. CI en fysieke acceptatie open.
