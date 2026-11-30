@@ -18,7 +18,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | Fase | Werkpakketten | Status |
 | --- | --- | --- |
 | 0 – Uitgangssituatie | W56, W55, W49 | Statische audit vastgelegd; CI/release en fysieke acceptatie open |
-| 1 – Betrouwbaarheid | W57–W61 | Voorbereiding regressies |
+| 1 – Betrouwbaarheid | W57–W61 | Implementatie en regressies; EA-06 technisch groen, integrale acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Gepland |
 | 3 – Mobile-first | W63, W37 | Gepland; prototype en ontwerpstandaard beschikbaar |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
@@ -33,6 +33,8 @@ CT-15: actuele CI/release/deployment verifiëren; W55 en W49 fysiek accepteren. 
 
 ### W57 – Waardering en koerskwaliteit
 CT-01, CT-02, CT-03, CT-07, CT-10: bekende, geschatte, verouderde en ontbrekende koersen onderscheiden; consistent tussen overzicht, grafieken en rapporten, inclusief BTC.
+
+**EA-06 – Core-opslaggrens:** EA-06: PWA-Core v1.5.0 vastgepind op 25706c975e82766f9e91d6627a750aca8a125cde; opt-in payloadvalidator en versleutelde herstelkopie in Cryptotracker. Technische CI op 2a6afbeb05f91730756175e2994cf64ae412d776 geslaagd (46366055396, 46366055455). Fysieke gecombineerde acceptatie op iPhone/iPad/Windows blijft open; geen merge of publicatie.
 
 ### W58 – FIFO en aansluitcontrole
 CT-04, CT-05, CT-09, CT-11, CT-18, CT-19: onafhankelijke portefeuilles, chronologische volgorde, peildatum, ongeldige verkoop/transfer en aansluiting kasstromen. Geen automatische correctie van opgeslagen transacties.

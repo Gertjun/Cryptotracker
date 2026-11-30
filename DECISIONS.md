@@ -408,3 +408,7 @@ Vorm: `D<n> – titel (datum, versie)` · **Besluit** · **Waarom** · **Niet ge
 - Handmatige JSON-import valideert transacties, verwijdermarkeringen, koershistorie en aanvullende lijsten vóór samenvoegen. Ongeldige bestanden worden integraal geweigerd; oudere eenvoudige exports zonder optionele velden blijven ondersteund. Geen automatische reparatie.
 - JSON, CSV (alle en gefilterde transacties) en PDF blijven onversleutelde uitwisselingsformaten. De gebruikersactie vraagt expliciete bevestiging en annuleren voorkomt export. Geen wijziging van Core-kluis of bestandsformaat.
 - CI op 3056b8e9b869324def3dfeff80b4c1a498d7b9fd geslaagd (46293007461, 46293007451). Aanvullende browserregressie en praktijkacceptatie blijven vereist.
+
+### D73 – App-specifieke Core-payloadvalidatie (30 november 2026, EA-06)
+- EA-06: PWA-Core v1.5.0 vastgepind op 25706c975e82766f9e91d6627a750aca8a125cde; opt-in payloadvalidator en versleutelde herstelkopie in Cryptotracker. Technische CI op 2a6afbeb05f91730756175e2994cf64ae412d776 geslaagd (46366055396, 46366055455). Fysieke gecombineerde acceptatie op iPhone/iPad/Windows blijft open; geen merge of publicatie.
+- De validator deelt de bestaande financiële back-upregels via een pariteitstest; de regels zijn voorlopig op twee plaatsen aanwezig. Ongeldige lokale kluizen blijven gesloten; herstel exporteert uitsluitend de oorspronkelijke versleutelde envelope na wachtwoordcontrole. Geen automatische gegevensreparatie.

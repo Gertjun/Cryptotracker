@@ -26,3 +26,9 @@
 
 ## Werkwijze
 Geen productiegegevens benaderen. Back-ups van gewijzigde bestaande bestanden volgens projectafspraak. Eén PR per afgebakende fase waar passend; geen main-wijziging zonder akkoord. Bundel wijzigingen; lokale/Node-tests waar mogelijk, volledige regressie bij acceptatie, fysieke tests afzonderlijk. Geen automatische release. Behoud alle bestaande W-nummers en historische besluiten.
+
+## Technische tussenstand 30 november 2026
+
+EA-06: PWA-Core v1.5.0 vastgepind op 25706c975e82766f9e91d6627a750aca8a125cde; opt-in payloadvalidator en versleutelde herstelkopie in Cryptotracker. Technische CI op 2a6afbeb05f91730756175e2994cf64ae412d776 geslaagd (46366055396, 46366055455). Fysieke gecombineerde acceptatie op iPhone/iPad/Windows blijft open; geen merge of publicatie.
+
+W58 heeft reeds productie-implementatie en onafhankelijke referentiegevallen F03–F07, F12–F13 en F17 in tests/valuation.test.mjs. Eerst dekking en resterende afwijkingen beoordelen; geen tweede FIFO-implementatie toevoegen.
