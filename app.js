@@ -2143,8 +2143,7 @@ function pfAlt(res){const a=res.pts[0],z=res.pts[res.pts.length-1],ch=a[1]?(z[1]
 const PAL=['#4f8cff','#1fd17a','#f5b942','#b56cff','#ff7a59','#34c6d3','#8b93a5'];
 // '% Totaal': op elk moment je ongerealiseerde resultaat ten opzichte van wat je op dat moment had geïnvesteerd
 // (waarde crypto − geïnvesteerd) / geïnvesteerd; het laatste punt is gelijk aan het percentage bij 'Totaal ongerealiseerd'.
-function twrSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});const last=[...v].reverse().find(x=>x!=null)??0;
-  return[{id:'__tot',name:'Portfolio',col:last>=0?'#1fd17a':'#ff5a5f',v}]}
+function twrSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});return[{id:'__tot',name:'Portfolio',col:'var(--cpt-chart-primary)',v}]}
 function assetSeries(res,pct){
   const pts=res.pts,last=pts[pts.length-1][4]?.coins||{},ids=new Set();pts.forEach(p=>Object.keys(p[4]?.coins||{}).forEach(id=>ids.add(id)));
   const order=[...ids].filter(id=>pts.some(p=>(p[4].coins[id]||0)>0.005)).sort((a,b)=>(last[b]||0)-(last[a]||0)||(Math.max(...pts.map(p=>p[4].coins[b]||0))-Math.max(...pts.map(p=>p[4].coins[a]||0))));
@@ -2156,12 +2155,12 @@ function assetSeries(res,pct){
   if(rest.length)S.push({id:'__rest',name:'Overig',col:PAL[6],v:pts.map(p=>rest.reduce((s,id)=>s+(p[4].coins[id]||0),0))});
   if(hasCashTx()&&pts.some(p=>Math.abs(p[4].cash)>0.005))S.push({id:'__cash',name:'Cash',col:'var(--muted)',dash:true,v:pts.map(p=>p[4].cash)});
   return S}
-let ptClip=0;
 function paintAssets(wrap,res,o){
   const pts=res.pts,big=!!o.big;
   if(pts.length<2){wrap.innerHTML='<div class="chart-msg">Nog te weinig gegevens</div>';return null}
   const pc=!!o.pct,S=o.tot?twrSeries(res):assetSeries(res,pc);if(!S.length){wrap.innerHTML='<div class="chart-msg">Nog geen bezit in deze periode</div>';return null}
-  const W=360,H=170,pt=10,pb=10,t0=pts[0][0],t1=pts[pts.length-1][0],all=S.flatMap(s=>s.v).filter(v=>v!=null);
+  const W=360,H=170,pt=10,pb=10,t0=pts[0][0],t1=pts[pts.length-1][0],all=S.flatMap(s=>s.v).filter(Number.isFinite);
+  if(!all.length){wrap.innerHTML='<div class="chart-msg">Geen rendement beschikbaar in deze periode</div>';return null}
   // '% Totaal' bij 1U, 4U en 24U: schaal op de lijn zelf (zoals bij € Totaal), anders zie je de beweging niet naast de 0%-lijn
   const tight=o.tot&&['1h','4h','1'].includes(settings.pRange);
   let lo=tight?Math.min(...all):Math.min(0,...all),hi=tight?Math.max(...all):Math.max(0,...all);if(hi-lo<(tight?0.02:1e-9)){const m=(hi+lo)/2;lo=m-0.01;hi=m+0.01}const pd=(hi-lo)*.06;hi+=pd;if((pc&&lo<0)||tight)lo-=pd;
@@ -2170,14 +2169,9 @@ function paintAssets(wrap,res,o){
   const pLbl=v=>(v>0?'+':v<0?'−':'')+(d=>new Intl.NumberFormat('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d}))(A.step<1?Math.max(1,Math.ceil(-Math.log10(A.step)-1e-9)):0).format(Math.abs(v))+'%';
   const labs=ticks.map(v=>pc?pLbl(v):tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
   const grid=ticks.map(v=>`<line class="pc-grid${pc&&Math.abs(v)<1e-9?' z':''}" x1="0" x2="${W}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
-  const lines=S.map(s=>`<path d="${s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+X(pts[i][0]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" style="stroke:${s.col}" stroke-width="2" ${s.dash?'stroke-dasharray="4 4" ':''}vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
-  // '% Totaal': boven 0% groen, eronder rood (zelfde lijn twee keer, elk afgeknipt op de 0%-lijn)
-  let lines2=lines;if(o.tot){const y0=Math.max(-10,Math.min(H+10,Y(0))).toFixed(2),id='pt'+(++ptClip),d=lines.match(/ d="([^"]*)"/)[1];
-    lines2=`<defs><clipPath id="${id}a"><rect x="0" y="-10" width="${W}" height="${(+y0+10).toFixed(2)}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${y0}" width="${W}" height="${(H+10-y0).toFixed(2)}"/></clipPath></defs>
-    <path d="${d}" fill="none" style="stroke:#1fd17a" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" clip-path="url(#${id}a)"/>
-    <path d="${d}" fill="none" style="stroke:#ff5a5f" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" clip-path="url(#${id}b)"/>`}
+  const lines=S.map(s=>`<path${o.tot?' class="cpt-chart-primary"':''} d="${s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+X(pts[i][0]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" style="stroke:${s.col}" stroke-width="${o.tot?2.4:2}" ${s.dash?'stroke-dasharray="4 4" ':''}vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
   const xs=big?[0,.25,.5,.75,1].map(k=>t0+k*(t1-t0)):[];
-  wrap.innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${grid}${lines2}
+  wrap.innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${grid}${lines}
     <line class="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="#8b93a5" vector-effect="non-scaling-stroke" style="display:none"/></svg>${big?`<div class="pc-x" aria-hidden="true">${xs.map((t,i)=>`<span style="left:${(i*25)}%">${xFmt(t,t1-t0)}</span>`).join('')}</div>`:''}</div>
   <div class="pc-axis m" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${big?'':xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}`;
   const tr=p=>p[1]-p[2]+p[3];

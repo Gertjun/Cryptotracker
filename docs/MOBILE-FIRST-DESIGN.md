@@ -56,3 +56,6 @@ W63.4c vervolg: layout/perioden en verkoopmarkeringen CI groen op 9cdc344. Aanvu
 
 
 W63.4c: gecontroleerde koerskwaliteits- en eenheidstests groen op 7c5baf0. Afsluitende browserregressie gebruikt de echte historische BTC-lookup met vaste koershistorie en controleert afzonderlijk aan-/verkoopmarkeringen, uitschakeling en privacy. Fysieke acceptatie blijft open.
+
+
+W63.4c technisch gereed op 2d3fe88 (Tests en PWA-Core validation groen). W63.4d eerste stap: % Totaal gebruikt één neutrale primaire lijn en behoudt de bestaande rendementscijfers en nullijn waar deze binnen de schaal valt; geen lijn bij volledig ontbrekend rendement. Meerdere muntreeksen behouden hun onderscheidende kleuren. CI en fysieke acceptatie open.

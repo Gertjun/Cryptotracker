@@ -120,3 +120,10 @@ test('FIFO: aankopen op dezelfde dag, handelskosten en netwerkkosten',async({pag
   expect(r.transfer.cost).toBeCloseTo(2,10);
   expect(r.transfer.pl).toBeCloseTo(-2,10);
 });
+
+
+test('W63.4d total return uses one neutral line without changing the values',async({page})=>{
+ await openApp(page);await seedTransactions(page);
+ const result=await page.evaluate(()=>{const el=document.createElement('div'),now=Date.now();const res={pts:[[now-864e5,90,100,0,{inv:100,v:90}],[now,110,100,0,{inv:100,v:110}]]};const g=paintAssets(el,res,{pct:true,tot:true});const values=g.S[0].v;const count=el.querySelectorAll('path.cpt-chart-primary').length,clips=el.querySelectorAll('clipPath').length,stroke=el.querySelector('path.cpt-chart-primary').style.stroke;const absent=paintAssets(el,{pts:res.pts.map(p=>[p[0],0,0,0,{inv:0,v:0}])},{pct:true,tot:true});return {values,count,clips,stroke,absent:absent===null}});
+ expect(result.values).toEqual([-10,10]);expect(result.count).toBe(1);expect(result.clips).toBe(0);expect(result.stroke).toBe('var(--cpt-chart-primary)');expect(result.absent).toBe(true);
+});
