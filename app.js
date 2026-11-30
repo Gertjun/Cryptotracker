@@ -1561,7 +1561,7 @@ function dataIssues(){
   }
   if(accounts().length){const noA=TX().filter(t=>!t.acct);if(noA.length)out.push({lvl:'info',t:`${noA.length} transactie${noA.length>1?'s hebben':' heeft'} geen broker/wallet. Die tellen apart mee als "Niet ingevuld" in het overzicht per broker; vul de broker in voor een kloppende stand per plek.`,tx:noA.length===1?noA[0].id:undefined})}
   for(const id of coinIds()){const c=computeCoin(id);
-    for(const t of c.txs)if(c.sellInfo[t.id]?.oversold)out.push({lvl:'warn',t:`${t.type==='transfer'?'Netwerkkosten':'Verkoop'} ${S(t)} op ${d(txTime(t))}: onvoldoende geregistreerd bezit in deze portefeuille.`,tx:t.id});
+    for(const t of c.txs)if(c.sellInfo[t.id]?.oversold)out.push({lvl:'warn',t:`${t.type==='transfer'?'Overboeking':'Verkoop'} ${S(t)} op ${d(txTime(t))}: onvoldoende geregistreerd bezit in deze portefeuille.`,tx:t.id});
     if(c.qty>1e-12&&c.quote.status==='stale')out.push({lvl:'info',t:esc(c.meta.name||id)+': '+esc(quoteNotice(c.quote))});
     if(c.qty>1e-12&&c.price==null)out.push({lvl:'info',t:`Nog geen actuele koers voor ${esc(c.meta.name)}. Klopt de munt-koppeling?`});
   }
@@ -1585,7 +1585,7 @@ function openIssues(){openSheet(`<h2 class="h3">Controle</h2>${issuesList(dataIs
 // Doel: streefbedrag op een datum. Voortgang = je huidige waarde (crypto + cash als je cash bijhoudt).
 function monthlyInflow(){   // gemiddelde netto inleg per maand over de laatste 12 maanden
   const hc=hasCashTx(),now=Date.now(),a=pStart('month',now),from=new Date(a);from.setMonth(from.getMonth()-11);let v=0,firstT=Infinity;
-  for(const t of TX()){const tt=txTime(t);if(tt>now)continue;if(hc?isCash(t.type):(t.type==='buy'||t.type==='sell')){firstT=Math.min(firstT,tt);if(tt>=from.getTime())v+=hc?(t.type==='deposit'?t.amount:-t.amount):(t.type==='buy'?txTotal(t):-txTotal(t))}}
+  for(const t of TX()){const tt=txTime(t);if(tt>now)continue;if(hc?isCash(t.type)||((t.type==='buy'||t.type==='sell')&&noCashPf(t)):(t.type==='buy'||t.type==='sell')){firstT=Math.min(firstT,tt);if(tt>=from.getTime())v+=hc?cashEffect(t)[1]:(t.type==='buy'?txTotal(t):-txTotal(t))}}
   if(!isFinite(firstT))return 0;
   const months=Math.min(12,Math.max(1,(new Date(now).getFullYear()-new Date(Math.max(firstT,from.getTime())).getFullYear())*12+new Date(now).getMonth()-new Date(Math.max(firstT,from.getTime())).getMonth()+1));
   return v/months;
@@ -2740,9 +2740,12 @@ function backupValidationError(j){
   if(j.app!==undefined&&j.app!=='crypto-portfolio')return 'app';
   if(j.v!==undefined&&(!Number.isSafeInteger(j.v)||j.v<0))return 'gegevensversie';
   if(j.updated!==undefined&&!backupNonnegative(j.updated))return 'tijdstempel';
+  const txIds=new Set();
   for(let i=0;i<j.txs.length;i++){
     const err=backupTransactionError(j.txs[i]);
     if(err)return err==='record'?'bestand':'transactie '+(i+1)+' · '+err;
+    if(txIds.has(j.txs[i].id))return 'dubbel transactie-ID';
+    txIds.add(j.txs[i].id);
   }
   if(j.deleted!==undefined&&(!Array.isArray(j.deleted)||!j.deleted.every(backupKey)))return 'verwijdermarkeringen';
   if(j.cfg!==undefined&&(!backupObject(j.cfg)||Object.keys(j.cfg).some(k=>!backupKey(k))||(j.cfg.mod!==undefined&&!backupNonnegative(j.cfg.mod))))return 'configuratie';
@@ -2750,8 +2753,11 @@ function backupValidationError(j){
   for(const k of ['watch','alerts','goals','plans','portfolios','allocs']){
     if(j[k]===undefined)continue;
     if(!Array.isArray(j[k]))return k;
+    const ids=new Set();
     for(const v of j[k]){
       if(!backupObject(v)||!backupKey(v.id)||Object.keys(v).some(k=>!backupKey(k))||(v.mod!==undefined&&!backupNonnegative(v.mod))||(v.pf!==undefined&&!backupKey(v.pf)))return k;
+      if(ids.has(v.id))return k+' · dubbel ID';
+      ids.add(v.id);
       if(v.del)continue;
       if(k==='alerts'&&(!backupKey(v.coinId)||!backupPositive(v.price)))return k;
       if(k==='goals'&&!backupPositive(v.target))return k;

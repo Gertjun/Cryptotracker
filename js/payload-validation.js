@@ -55,9 +55,12 @@ function backupValidationError(j){
   if(j.app!==undefined&&j.app!=='crypto-portfolio')return 'app';
   if(j.v!==undefined&&(!Number.isSafeInteger(j.v)||j.v<0))return 'gegevensversie';
   if(j.updated!==undefined&&!backupNonnegative(j.updated))return 'tijdstempel';
+  const txIds=new Set();
   for(let i=0;i<j.txs.length;i++){
     const err=backupTransactionError(j.txs[i]);
     if(err)return err==='record'?'bestand':'transactie '+(i+1)+' · '+err;
+    if(txIds.has(j.txs[i].id))return 'dubbel transactie-ID';
+    txIds.add(j.txs[i].id);
   }
   if(j.deleted!==undefined&&(!Array.isArray(j.deleted)||!j.deleted.every(backupKey)))return 'verwijdermarkeringen';
   if(j.cfg!==undefined&&(!backupObject(j.cfg)||Object.keys(j.cfg).some(k=>!backupKey(k))||(j.cfg.mod!==undefined&&!backupNonnegative(j.cfg.mod))))return 'configuratie';
@@ -65,8 +68,11 @@ function backupValidationError(j){
   for(const k of ['watch','alerts','goals','plans','portfolios','allocs']){
     if(j[k]===undefined)continue;
     if(!Array.isArray(j[k]))return k;
+    const ids=new Set();
     for(const v of j[k]){
       if(!backupObject(v)||!backupKey(v.id)||Object.keys(v).some(k=>!backupKey(k))||(v.mod!==undefined&&!backupNonnegative(v.mod))||(v.pf!==undefined&&!backupKey(v.pf)))return k;
+      if(ids.has(v.id))return k+' · dubbel ID';
+      ids.add(v.id);
       if(v.del)continue;
       if(k==='alerts'&&(!backupKey(v.coinId)||!backupPositive(v.price)))return k;
       if(k==='goals'&&!backupPositive(v.target))return k;

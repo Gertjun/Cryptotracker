@@ -29,3 +29,10 @@ test('EA06 legacy migration fixture accepts consistent day keys and rejects mism
  assert.equal(valid({...payload,hist:{bitcoin:{20000:[1700000000000,25000]}}}),false);
  assert.equal(valid({...payload,hist:{ethereum:{1500:[1700000001000,1500]}}}),false);
 });
+
+test('W59 manual backup boundary rejects duplicate transaction and collection identifiers',()=>{
+ const tx={id:'a',type:'buy',coinId:'bitcoin',qty:1,price:100,date:'2026-01-01'};
+ assert.equal(backup({...base,txs:[tx,tx]}),'dubbel transactie-ID');
+ assert.equal(backup({...base,watch:[{id:'a'},{id:'a',del:true}]}),'watch · dubbel ID');
+ assert.equal(backup({...base,txs:[tx],watch:[{id:'a'}]}),null);
+});

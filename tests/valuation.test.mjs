@@ -86,3 +86,10 @@ test('W58 future cash record cannot change current mixed portfolio classificatio
  assert.deepEqual(mixedCash([buy,future],'__all',Date.parse('2026-02-01')).cashEffect(buy),[0,102]);
  assert.deepEqual(mixedCash([buy,future],'__all',Date.parse('2026-04-01')).cashEffect(buy),[-102,0]);
 });
+
+test('W58 mixed monthly goal inflow includes direct trades in cashless portfolios',()=>{
+ const txs=[{pf:'A',type:'deposit',amount:1000,date:'2026-01-01'},trade('a','buy',2,100,'2026-01-02','A',4),trade('b','buy',1,200,'2026-01-02','B',2),trade('c','sell',.5,300,'2026-01-03','B',1)];
+ const clock=Date.parse('2026-01-31T12:00:00Z'),cash=mixedCash(txs,'__all',clock),D=class extends Date{static now(){return clock}};
+ const fn=Function('TX','hasCashTx','Date','pStart','txTime','isCash','noCashPf','cashEffect','txTotal',part('function monthlyInflow(','function goalsHTML(')+';return monthlyInflow')(()=>txs,()=>true,D,()=>Date.parse('2026-01-01'),t=>Date.parse(t.date),t=>['deposit','withdraw'].includes(t),cash.noCashPf,cash.cashEffect,t=>t.qty*t.price);
+ close(fn(),1053);
+});
