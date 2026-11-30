@@ -29,6 +29,9 @@ function applyTheme(){
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',th[2]);
 }
 applyTheme();mqLight?.addEventListener?.('change',applyTheme);
+// Density is a device preference, not part of the shared financial payload.
+function applyDensity(){document.documentElement.dataset.cptDensity=['calm','full'].includes(settings.density)?settings.density:'auto'}
+applyDensity();
 let syncState={s:'off',msg:''},cgState={s:'off',msg:''};
 let syncTimer=null;
 let lockCfg=(()=>{try{return JSON.parse(localStorage.getItem(LS_LOCK))}catch(e){return null}})();
@@ -573,6 +576,7 @@ function exportIntegrityCopy(){
   download('crypto-portfolio-herstel-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify({app:'crypto-portfolio',...data},null,2)],{type:'application/json'}),'application/json');
 }
 function renderInner(){
+  applyDensity();
   if(locked)return renderLock();
   const integrityError=transactionIntegrityError();if(integrityError)return renderIntegrityRecovery(integrityError);
   document.body.classList.toggle('private',!!settings.privacy);
@@ -2568,6 +2572,10 @@ function renderSettings(){
   <fieldset class="seg"><legend class="sr-only">Bedragen tonen in</legend>${[['EUR','Euro €'],['USD','Dollar $'],['BTC','Bitcoin ₿']].map(([v,l])=>`<button type="button" data-unit="${v}" class="${(settings.unit||'EUR')===v?'on all':'all'}">${l}</button>`).join('')}</fieldset>
   <p class="mt-0 hint">Geldt voor Overzicht, munten en Transacties. Dollar: omgerekend tegen de koers van nu. Bitcoin: aankopen, verkopen en stortingen tegen de bitcoinkoers van dat moment, dus je winst in bitcoin laat zien of je beter deed dan bitcoin aanhouden. Formulieren, Analyse en het jaaroverzicht blijven in euro.${settings.unit&&settings.unit!=='EUR'&&fx.ts?` Koers bijgewerkt ${fmtTs(fx.ts)}.`:''}</p>
   </section>
+  <section class="card" aria-labelledby="st_density"><h2 class="h3" id="st_density">Weergavedichtheid</h2>
+  <div class="field"><label for="s_density">Hoeveel informatie tegelijk tonen</label><select id="s_density">${[['auto','Automatisch'],['calm','Rustig'],['full','Uitgebreid']].map(([v,l])=>`<option value="${v}"${(settings.density||'auto')===v?' selected':''}>${l}</option>`).join('')}</select></div>
+  <p class="hint">Automatisch: rustig op een smal scherm, uitgebreid op een breed scherm. Rustig geeft meer ruimte aan de belangrijkste informatie. Geldt alleen voor dit apparaat.</p>
+  </section>
   <section class="card" aria-labelledby="st_home"><h2 class="h3" id="st_home">Overzicht</h2>
   <p class="mt-0 hint">Zet blokken op het Overzicht aan of uit en kies de volgorde. Geldt alleen voor dit apparaat.</p>
   <button type="button" class="btn sec" data-act="homeblocks">Overzicht indelen</button>
@@ -2617,6 +2625,7 @@ function renderSettings(){
   </section>`)}
   </div></div>`;
   $('#s_file').onchange=importFile;
+  $('#s_density').onchange=()=>{settings.density=$('#s_density').value;applyDensity();saveSettings()};
   for(const k of ['themeD','themeL']){const el=$('#s_'+k);if(el)el.onchange=()=>{settings[k]=el.value;saveSettings();applyTheme()}}
   const sf=$('#s_fng');if(sf)sf.onchange=()=>{settings.fng=sf.checked;saveSettings();if(sf.checked)refreshFng()};
   const sa=$('#s_auto');if(sa)sa.onchange=()=>{lockCfg.autoLock=+sa.value;saveLock()};

@@ -17,3 +17,13 @@
 @media (min-width:1000px){
   #screen-app #view{padding-right:calc(var(--cpt-space-lg) + var(--safe-right));padding-left:calc(var(--rail) + var(--cpt-space-lg) + var(--safe-left))}
 }
+
+/* Device density changes spacing, never removes financial data or actions. */
+:root{--cpt-density-gap:12px;--cpt-density-pad:12px}
+:root[data-cpt-density="calm"]{--cpt-density-gap:16px;--cpt-density-pad:16px}
+@media (max-width:699px), (max-width:999px) and (max-height:699px){
+  :root[data-cpt-density="auto"]{--cpt-density-gap:16px;--cpt-density-pad:16px}
+}
+#view .rep-grid,#view .rep-col{gap:var(--cpt-density-gap)}
+#view .card{padding:var(--cpt-density-pad);margin-bottom:var(--cpt-density-gap)}
+#view .rep-grid .card{margin-bottom:0}

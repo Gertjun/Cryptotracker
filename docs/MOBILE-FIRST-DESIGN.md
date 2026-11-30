@@ -32,3 +32,5 @@ De lichte positieve tekstkleur is aangepast van #227A52 naar #17633F nadat axe o
 
 ## W63.2 implementatie – eerste stap
 App-inhoud: afzonderlijke layoutregels, minimale breedten van hoofdblokken, veilige zijmarges, portefeuillekeuze die kan omlopen, analyse-subnavigatie met 44px doelen en twee kolommen op smalle schermen. Core-navigatie en routes ongewijzigd. Dichtheidskeuze volgt bij de inhoudsschermen; nog geen visuele praktijkacceptatie.
+
+W63.2 vervolg: apparaatinstelling Weergavedichtheid (Automatisch/Rustig/Uitgebreid), met centrale afstanden. Voorlopig wijzigt dit alleen witruimte; inhoudsselectie volgt W63.3 en verdere schermen. Core-device-settings bestaande opslag, geen payloadschemawijziging. Browserregressie toegevoegd voor selectie en herladen.
