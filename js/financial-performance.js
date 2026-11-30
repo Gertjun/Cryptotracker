@@ -64,5 +64,28 @@
     }
     return {current,max,peakAt};
   }
-  root.CptFinancialPerformance=Object.freeze({externalFlows,xirr,linkedReturn,drawdown});
+  // Constant annual effective rate, with the same external flows as the portfolio.
+  // A withdrawal exceeding the simulated balance cannot be financed without borrowing.
+  function benchmark(flows,annualRate,now){
+    const fail=reason=>({value:null,reason});
+    if(!Array.isArray(flows)||!Number.isFinite(annualRate)||annualRate<=-1||!Number.isFinite(now))return fail('invalid');
+    const days=new Map();
+    for(const f of flows){
+      if(!Number.isFinite(f.ts)||f.ts>now||!Number.isFinite(f.amount))return fail('invalid');
+      const day=Math.floor(f.ts/DAY);days.set(day,(days.get(day)||0)+f.amount);
+    }
+    const ordered=[...days].sort((a,b)=>a[0]-b[0]).filter(p=>Math.abs(p[1])>EPS);
+    if(!ordered.length||ordered[0][1]<=0)return fail('insufficient');
+    let value=0,last=ordered[0][0];
+    const log=Math.log1p(annualRate);
+    for(const [day,amount] of ordered){
+      value=value*Math.exp(log*(day-last)/365)+amount;
+      if(!Number.isFinite(value))return fail('invalid');
+      if(value<-EPS)return fail('unfunded-withdrawal');
+      value=Math.max(0,value);last=day;
+    }
+    value*=Math.exp(log*(Math.floor(now/DAY)-last)/365);
+    return Number.isFinite(value)?{value,reason:null}:fail('invalid');
+  }
+  root.CptFinancialPerformance=Object.freeze({externalFlows,xirr,linkedReturn,drawdown,benchmark});
 })(globalThis);

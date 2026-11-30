@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../js/financial-performance.js';
-const {externalFlows,xirr,linkedReturn,drawdown}=globalThis.CptFinancialPerformance;
+const {externalFlows,xirr,linkedReturn,drawdown,benchmark}=globalThis.CptFinancialPerformance;
 const D=864e5,t=Date.UTC(2024,0,1),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,String(a)+' != '+b);
 test('W39 annual XIRR: independently known 10 percent',()=>near(xirr([{ts:t,amount:1000}],1100,t+365*D).rate,.1));
 test('W39 unequal investment dates: terminal value compounds both flows',()=>near(xirr([{ts:t,amount:1000},{ts:t+365*D,amount:500}],1760,t+730*D).rate,.1));
@@ -19,3 +19,10 @@ test('W64 full withdrawal then reinvestment, no fictitious return',()=>near(link
 test('W64 missing values and capital errors block the full chain',()=>{assert.equal(linkedReturn([pt(0,100,100),pt(1,110,0,{unknown:true})]).rate,null);assert.equal(linkedReturn([pt(0,100,0),pt(1,120)]).reason,'no-opening-capital');assert.equal(linkedReturn([pt(0,100,100),pt(1,-1)]).rate,null)});
 test('W64 estimated input retained',()=>assert.equal(linkedReturn([pt(0,100,100),pt(1,110,0,{estimated:true})]).estimated,true));
 test('W21 peak date, current and maximum drawdown',()=>{const d=drawdown([[t,1],[t+D,1.25],[t+2*D,1],[t+3*D,1.125]]);near(d.max,-.2);near(d.current,-.1);assert.equal(d.peakAt,t+D)});
+
+test('W20 benchmark compounds unequal funding dates',()=>near(benchmark([{ts:t,amount:1000},{ts:t+365*D,amount:500}],.1,t+730*D).value,1760));
+test('W20 benchmark withdrawal after interest',()=>near(benchmark([{ts:t,amount:1000},{ts:t+365*D,amount:-100}],.1,t+730*D).value,1100));
+test('W20 zero and negative rate',()=>{near(benchmark([{ts:t,amount:100}],0,t+365*D).value,100);near(benchmark([{ts:t,amount:100}],-.1,t+365*D).value,90)});
+test('W20 cannot fund withdrawals beyond benchmark balance',()=>assert.equal(benchmark([{ts:t,amount:100},{ts:t+D,amount:-150}],0,t+2*D).reason,'unfunded-withdrawal'));
+test('W20 invalid rates and future flows rejected',()=>{assert.equal(benchmark([{ts:t,amount:100}],-1,t+D).value,null);assert.equal(benchmark([{ts:t+D,amount:100}],.1,t).value,null)});
+test('W20 same UTC day flows are netted',()=>near(benchmark([{ts:t,amount:100},{ts:t+1000,amount:-50}],.1,t+365*D).value,55));
