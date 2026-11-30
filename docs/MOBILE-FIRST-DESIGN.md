@@ -127,3 +127,5 @@ Broncommit 5000a36: Tests 46486871347 en PWA-Core validation 46486871364 geslaag
 
 ## W63.7.1 – Instellingen
 Op smalle schermen zijn de bestaande zeven categorieknoppen zichtbaar en springen ze naar de bijbehorende instellingen. Alle formulieren blijven gemonteerd; bestaande desktopselectie en opslag blijven intact. Statuslabels mogen omlopen. Dit is een eerste navigatiestap, nog geen uitklapbare categorieën. CI en fysieke acceptatie open.
+
+W63.7.1 herstel: Tests 46489063510 (237 geslaagd, 3 gefaald, 44 overgeslagen), Core validation groen. Oude telefoonregressie verwachtte verborgen categorieknoppen; aangepast aan de nieuwe zichtbare navigatie met zeven categorieën, overige controles behouden. Nieuwe regressie controleert de categorie-ingang (Thema) direct in viewport en Weergavedichtheid na scrollen binnen de categorie; behoud van onopgeslagen velden en overflowcontrole blijven intact. Geen applicatiecode gewijzigd. Nieuwe CI vereist.

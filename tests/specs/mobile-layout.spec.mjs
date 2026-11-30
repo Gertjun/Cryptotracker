@@ -343,6 +343,8 @@ test('W63.7 mobile settings categories are reachable without replacing unsaved f
  await repo.fill('example/unsaved');
  await nav.locator('[data-setsec=view]').click();
  await expect(nav.locator('[data-setsec=view]')).toHaveAttribute('aria-current','true');
+ await expect(page.locator('#st_view')).toBeInViewport();
+ await page.locator('#s_density').scrollIntoViewIfNeeded();
  await expect(page.locator('#s_density')).toBeInViewport();
  await nav.locator('[data-setsec=sync]').click();
  await expect(repo).toHaveValue('example/unsaved');

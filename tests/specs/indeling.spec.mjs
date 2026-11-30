@@ -93,7 +93,8 @@ test('telefoon: Instellingen is een vierde tabblad onderin; velden blijven staan
   await expect(btn('txs')).not.toHaveAttribute('aria-current','page');
   const tb=await btn('settings').boundingBox();expect(tb.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('#sheet')).toBeHidden();
-  await expect(page.locator('.set-nav')).toBeHidden();   // op de telefoon alle blokken onder elkaar
+  await expect(page.locator('.set-nav')).toBeVisible(); // W63.7: categorieknoppen boven de bestaande formulieren
+  await expect(page.locator('#setNav [data-setsec]')).toHaveCount(7);
   for(const id of ['st_view','st_unit','st_pf','st_sec','st_sync','st_dev','st_cg','st_fng','st_bak','st_danger','st_about'])await expect(page.locator('#'+id)).toBeVisible();
   await expect(page.locator('#btnAdd')).toBeHidden();
   // een koersupdate tekent het scherm niet opnieuw: wat je typt blijft staan
