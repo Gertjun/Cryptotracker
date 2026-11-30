@@ -382,7 +382,8 @@ test('W63.7 integral settings layout across six widths and both densities',async
     await expect(page.locator('#'+heading)).toBeVisible();
     await expect(page.locator('.set-pane:visible')).toHaveCount(1);
     await expect(nav.locator('[aria-current=true]')).toHaveCount(1);
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+density+' '+key).toBe(true);
+    const layout=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('#setView *')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}));
+    expect(layout.scrollWidth,width+' '+density+' '+key+' '+JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport+1);
    }
    const ids=await page.locator('#setView [id]').evaluateAll(nodes=>nodes.map(n=>n.id));
    expect(new Set(ids).size).toBe(ids.length);
