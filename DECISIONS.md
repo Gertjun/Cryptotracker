@@ -443,3 +443,22 @@ Gebruiker meldt verlies/winst minder duidelijk in Totale waarde. W68: kleur per 
 
 ### D77 vervolg – Eén waardelijn (30 november 2026)
 Praktijkbevinding na 5.0.1: neutrale totale-waardelijn en legenda-item overbodig naast rood/groen. In normale modus uitsluitend niet-overlappende resultaatsegmenten, neutraal bij gelijkstand; in privacy uitsluitend de neutrale waardelijn. Referentie behouden, geen financiële wijziging. Patch 5.0.2, volledige CI en afzonderlijk akkoord vereist.
+
+### D78 – Fase 4 rendementsbasis en gebundelde CI
+- Gebruiker wil zo veel mogelijk uitwerken vóór een gerichte test. Werk op feature/phase-4-returns vanaf main 755451e; commits zonder PR totdat een samenhangende bundel klaar is, dan concept-PR voor syntax/Node, volledige CI bij faseacceptatie. Geen merge/release zonder afzonderlijk akkoord.
+- XIRR: externe bruto storting/opname, zonder kasregistratie netto betaalde aankoop/verkoop inclusief kosten; per portefeuille bepaald. UTC-dagen ACT/365, één tekenwisseling vereist (conservatief bij meerdere mogelijke wortels), terminale waarde incl. cash waar geregistreerd. Geen correctie van transacties of fictieve openingskas.
+- TWR: gekoppelde deelperioden met kasstroom aan einde interval, dagpunten en transactietijdstippen; expliciet benadering vanwege beschikbare koerswaarnemingen. Drawdown op die index, niet op ruwe portfoliowaarde; onbekende waarderingen blokkeren hele keten. Negatieve historische kas per portefeuille en ontbrekende openingskas blokkeren de nieuwe methoden. Historie >5000 dagen: TWR niet berekend. Bestaande % Totaal blijft ongerealiseerd resultaat, intern hernoemd.
+
+### D78 vervolg – W20 vaste benchmark
+- Sparen en inflatie als door gebruiker gekozen constante effectieve jaarrente, ACT/365 op UTC-dagen; dezelfde externe kasstromen als XIRR. Geen actuele CBS-inflatieclaim. Inflatiebenchmark is het nominale bedrag nodig voor koopkrachtbehoud, geen werkelijk beleggingsresultaat. Bij ongedekte opname geen fictieve lening. Pure module en referentiegevallen eerst, UI en validatie volgen in dezelfde fase.
+
+- W20 UI: Analyse > Vergelijken, percentages leeg totdat de gebruiker ze kiest (−99,99 t/m 100), apparaatinstellingen via bestaande opslag, geen nieuwe gedeelde financiële velden. Vergelijking deelt de gecontroleerde kasbasis met XIRR en vermijdt onnodige TWR-dagberekening. Privacy verbergt invoer en resultaten. Browservalidatie nog open.
+
+- W21/W5/W40: koersdrawdown per munt over beschikbare archiefwaarnemingen (geen claim op volledige all-time historie), eurokosten per broker/jaar en aankoopkostenpercentage, muntnetwerkkosten apart als aantal overboekingen; verkoopstatistiek op bestaande FIFO-resultaten, onbekende verkopen uitgesloten. Nieuwe kaarten in Analyse > Rendement, privacy behouden. Referentiegevallen toegevoegd; integratievalidatie open.
+
+- Gebruikerswens 30 november: € Per munt en % Per munt op Overzicht gebruiken uitsluitend volle, verschillend gekleurde lijnen, inclusief Cash/Overig en legenda, ook in zoom. Referentielijnen, totaalresultaat en afzonderlijke muntvergelijking ongewijzigd. Opgenomen in fase 4 zonder aparte release.
+
+- CI 46520227244: 272 browser geslaagd, drie gefaald, 44 overgeslagen en drie niet uitgevoerd; Core 46520227622 groen. W20 behoudt bestaande benchmarkkaart/invoervelden bij hertekenen van Vergelijken; privacy bouwt kaart opnieuw zonder persoonlijke velden. Browsertest gebruikt echte route en controleert invoerbehoud. Legacy-synctest wacht expliciet op lopende sync, voert nieuwe sync uit en controleert remote inhoud; oorzaak van eerdere afwijking nog niet bewezen, geen productie-sync gewijzigd.
+
+### D79 – Releasekandidaat 5.1.0 na fase 4 (30 november 2026)
+Technische bronvalidatie op 9dfff26aaf5674e8f30b68962f2f203b01b949de: Tests 46521794342 (63/63 Node, 278 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46521794223 groen. Releasehead vereist opnieuw volledige CI; fysieke acceptatie en expliciet merge-/publicatieakkoord open. MINOR wegens nieuwe analysefuncties, geen schema- of Core-wijziging. Gebruiker geeft opdracht releasekandidaat voor te bereiden; geen toestemming tot merge/publicatie of overslaan fysieke acceptatie aangenomen. Gebouwde wensen uit de open wensenlijst naar changelog; fasestatus blijft kandidaat. Geen productiegegevens gebruikt.

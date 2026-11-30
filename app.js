@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.0.2 (30 nov 2026)';
+const APP_VERSION='5.1.0 (30 nov 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -1329,6 +1329,102 @@ function repDetails(id,label,html){
   const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
   return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
 }
+// Performance uses the existing FIFO and cash basis; never rewrites source records.
+function performanceBasis(p,now){
+  const api=globalThis.CptFinancialPerformance,txs=TX().filter(t=>txTime(t)<=now);
+  const flows=api.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
+  const bad=reason=>({reason,flows});
+  if(!flows||!flows.length)return bad('insufficient');
+  if(p.incomplete||p.missing||p.stale.length)return bad('unknown');
+  if(cashOpeningIssues(txs,now).length)return bad('opening-cash');
+  const hc=p.hasCash,effect=fixedCashEffect(now);
+  // Check cash separately per portfolio: aggregate cash can conceal an unfunded account.
+  const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map();
+  for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
+    const pf=pfOf(t);if(!cashPf.has(pf))continue;
+    const c=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,c);
+    if(c<-.005)return bad('opening-cash');
+  }
+  const terminal=hc?p.total:p.value;
+  return {flows,txs,hc,effect,terminal,reason:null};
+}
+function performanceReport(S,p,now){
+  const api=globalThis.CptFinancialPerformance,b=performanceBasis(p,now),{flows,txs,hc,effect,terminal}=b;
+  if(b.reason)return {xirr:{rate:null,reason:b.reason},twr:{rate:null,index:[],reason:b.reason},draw:null,flows};
+  const xirr=api.xirr(flows,terminal,now);
+  const first=Math.min(...txs.map(txTime)),flowMap=new Map();
+  for(const f of flows)flowMap.set(f.ts,(flowMap.get(f.ts)||0)+f.amount);
+  // Daily observations plus all transaction timestamps; no invented intraday market prices.
+  // Bound the synchronous work; XIRR remains available even if the historical chain is too long.
+  if(now-first>5000*DAY)return {xirr,twr:{rate:null,index:[],reason:'history-limit'},draw:null,flows};
+  const grid=new Set([first,now,...txs.map(txTime)]);
+  for(let t=(Math.floor(first/DAY)+1)*DAY;t<now;t+=DAY)grid.add(t);
+  const cash=hc?globalThis.CptFinancialCash.cashTimeline(txs,{at:now,txTime,effect}):null;
+  const points=[...grid].sort((a,b)=>a-b).map(ts=>{
+    let value=cash?cash(ts).cash:0,unknown=false,estimated=false;
+    for(const id in S){const st=S[id],i=lastAtOrBefore(st,ts);if(i<0)continue;const [,qty,,,incomplete]=st[i];if(incomplete){unknown=true;continue}if(qty<=1e-12)continue;
+      const q=chartValuation(id,ts,now);if(q.status==='unknown'){unknown=true;continue}
+      value+=qty*q.price;estimated=estimated||q.status!=='observed';
+    }
+    return {ts,value,flow:flowMap.get(ts)||0,unknown,estimated};
+  });
+  const twr=api.linkedReturn(points);
+  return {xirr,twr,draw:api.drawdown(twr.index),flows,first};
+}
+function performanceCard(S,p,now){
+  const heading='<div class="card rep-performance"><h2 class="h3">Rendementsmethoden</h2>';
+  if(settings.privacy)return heading+'<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
+  const r=performanceReport(S,p,now),reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Openingskas of eerdere stortingen ontbreken.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
+  const row=(label,v,why,approx=false)=>`<div><span class="label">${label}</span><b class="${cls(v)}">${v==null?'–':(approx?'≈ ':'')+pct(v*100)}</b></div>${v==null?`<p class="hint">${reason(why)}</p>`:''}`;
+  return heading+`<p class="hint">Sinds de eerste geregistreerde transactie, in euro.</p><div class="kv">
+  ${row('XIRR · per jaar',r.xirr.rate,r.xirr.reason)}
+  ${row('TWR · cumulatief',r.twr.rate,r.twr.reason,true)}
+  ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
+  ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
+  </div>${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
+  <p class="hint">TWR en drawdown zijn benaderingen; geen intradaywaardering. ${r.twr.estimated?'De reeks bevat geschatte of verouderde koersen.':''}</p></div>`;
+}
+function rateBenchmarkCard(){
+  const heading='<div class="card rate-benchmark"><h2 class="h3">Sparen en inflatie</h2>';
+  if(settings.privacy)return heading+'<p class="hint">Persoonlijke vergelijking verborgen in privacymodus.</p></div>';
+  const field=(id,label,v)=>`<div class="field"><label for="${id}">${label} (% per jaar)</label><input id="${id}" type="number" inputmode="decimal" min="-99.99" max="100" step="0.01" value="${Number.isFinite(v)&&v>-100&&v<=100?v:''}" placeholder="Vul zelf in"></div>`;
+  return heading+`<p class="hint">Simulatie sinds de eerste externe kasstroom, met dezelfde inleg en opnames. Vul zelf een constante effectieve jaarrente en inflatie in.</p>${field('rb_savings','Spaarrente',settings.benchSavings)}${field('rb_inflation','Inflatie',settings.benchInflation)}<button type="button" class="btn" id="rb_apply">Berekenen en bewaren</button><div id="rb_result" class="mt-10" aria-live="polite"></div>${financeHelp('Sparen en koopkracht','Het inflatiebedrag is de nominale waarde die nodig zou zijn voor koopkrachtbehoud bij het gekozen constante percentage. Geen historische inflatiecijfers, belastingen of spaarkosten. Een ongedekte opname maakt de simulatie onmogelijk.')}</div>`;
+}
+function initRateBenchmark(){
+  const out=$('#rb_result'),button=$('#rb_apply');if(!out||!button)return;
+  const calc=()=>inEUR(()=>{
+    if(settings.privacy){out.textContent='Persoonlijke vergelijking verborgen in privacymodus.';return}
+    const now=Date.now(),b=performanceBasis(portfolio(),now);
+    if(b.reason){out.innerHTML='<p class="hint">Vergelijking niet beschikbaar: onvolledige kasbasis, waardering of kasstromen.</p>';return}
+    const api=globalThis.CptFinancialPerformance;
+    const row=(label,rate)=>{if(!Number.isFinite(rate)||rate<=-100||rate>100)return `<div><span class="label">${label}</span><b>Niet ingesteld</b></div>`;const r=api.benchmark(b.flows,rate/100,now);return `<div><span class="label">${label} (${pct(rate)})</span><b class="m">${r.value==null?'–':money(r.value,2)}</b></div>${r.value==null?'<p class="hint">Simulatie niet mogelijk; controleer of alle opnames gedekt zijn.</p>':`<div><span class="label">Verschil portefeuille</span><b class="m ${cls(b.terminal-r.value)}">${signed(b.terminal-r.value)}</b></div>`}`};
+    out.innerHTML=`<div class="kv"><div><span class="label">Portefeuille nu</span><b class="m">${money(b.terminal,2)}</b></div>${row('Sparen',settings.benchSavings)}${row('Koopkrachtbehoud',settings.benchInflation)}</div>`;
+  });
+  button.onclick=()=>{const vals=[];for(const id of ['rb_savings','rb_inflation']){const el=$('#'+id);if(el.validity.badInput||!el.checkValidity())return fieldErr(id,'Vul een percentage van −99,99 tot 100 in.');vals.push(el.value===''?null:el.valueAsNumber)}[settings.benchSavings,settings.benchInflation]=vals;saveSettings();calc()};
+  calc();
+}
+function coinDrawdownCard(now){
+  const heading='<div class="card coin-drawdown"><h2 class="h3">Daling vanaf de top per munt</h2>';
+  if(settings.privacy)return heading+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const api=globalThis.CptFinancialPerformance,rows=coinIds().map(id=>{const c=computeCoin(id),q=quoteQuality(prices[id],now),map=new Map();for(const p of Object.values(data.hist?.[id]||{})){if(Number.isFinite(p[0])&&p[0]<now&&Number.isFinite(p[1])&&p[1]>0)map.set(p[0],p[1])}if(q.status==='observed'&&q.price>0)map.set(now,q.price);const pts=[...map].sort((a,b)=>a[0]-b[0]);return {c,from:pts[0]?.[0],r:q.status==='observed'?api.priceDrawdown(pts):null}});
+  const date=ts=>ts==null?'–':new Date(ts).toLocaleDateString('nl-NL');
+  return heading+'<p class="hint">Op basis van alle beschikbare archiefkoersen en een actuele koers; niet noodzakelijk de hoogste koers ooit. Ontbrekende dagen kunnen toppen en dalen missen.</p>'+repDetails('coin-drawdown','Daling per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Koersdaling per munt</caption><tr><th scope="col">Munt</th><th scope="col">Nu onder top</th><th scope="col">Grootste daling</th><th scope="col">Topdatum</th></tr>${rows.map(x=>`<tr><th scope="row">${esc(symOf(x.c))}<div class="hint">Vanaf ${date(x.from)}</div></th><td>${x.r?pct(x.r.current*100):'–'}</td><td>${x.r?pct(x.r.max*100):'–'}</td><td>${date(x.r?.peakAt)}</td></tr>`).join('')}</table></div>` )+'</div>';
+}
+function costsCard(now){
+  const heading='<div class="card rep-costs"><h2 class="h3">Kostenoverzicht</h2>';if(settings.privacy)return heading+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const rows=TX().filter(t=>txTime(t)<=now).map(t=>({year:new Date(txTime(t)).getFullYear(),account:t.acct||'Niet ingevuld',type:t.type,fee:t.fee??0,feeQty:t.feeQty,gross:t.type==='buy'?t.qty*t.price:0}));
+  const r=globalThis.CptFinancialPerformance.feeSummary(rows);if(!r)return heading+'<p class="hint">Kosten niet betrouwbaar door ongeldige invoer.</p></div>';
+  return heading+`<div class="kv"><div><span class="label">Geregistreerde eurokosten</span><b class="m">${money(r.total,2)}</b></div><div><span class="label">Aankoopkosten / bruto aankopen</span><b>${r.bought>0?pct(r.buyFees/r.bought*100):'–'}</b></div></div><p class="hint">Netwerkkosten in munten niet omgerekend of meegeteld (${r.networkCount} overboekingen). Geen schatting van spread.</p>`+repDetails('fee-groups','Per jaar en broker',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Kosten per jaar en broker</caption><tr><th scope="col">Jaar</th><th scope="col">Broker / wallet</th><th scope="col">Kosten</th><th scope="col">Koopkosten %</th></tr>${r.groups.sort((a,b)=>b.year-a.year||a.account.localeCompare(b.account)).map(g=>`<tr><td>${g.year}</td><th scope="row">${esc(g.account)}</th><td class="m">${money(g.total,2)}</td><td>${g.bought>0?pct(g.buyFees/g.bought*100):'–'}</td></tr>`).join('')}</table></div>` )+'</div>';
+}
+function salesCard(now){
+  const heading='<div class="card rep-sales"><h2 class="h3">Verkoopanalyse</h2>';if(settings.privacy)return heading+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const rows=[];for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs)if(t.type==='sell'&&txTime(t)<=now)rows.push({name:t.name||id,ts:txTime(t),pl:c.sellInfo[t.id]?.pl})}
+  const r=globalThis.CptFinancialPerformance.saleSummary(rows),known=r.wins+r.losses+r.flat;
+  if(!rows.length)return heading+'<p class="hint">Nog geen verkopen.</p></div>';
+  const extreme=(label,x)=>`<div><span class="label">${label}</span><b>${x?esc(x.name)+' · '+signed(x.pl):'–'}</b></div>`;
+  return heading+`<p class="hint">Gerealiseerd FIFO-resultaat per verkoop na kosten; overboekingen tellen niet mee. Resultaten binnen een halve cent gelden als neutraal.</p><div class="kv"><div><span class="label">Winstgevende verkopen</span><b>${r.wins} van ${known}${known?' ('+pct0(100*r.wins/known)+')':''}</b></div><div><span class="label">Verlies / neutraal</span><b>${r.losses} / ${r.flat}</b></div><div><span class="label">Gemiddelde winst</span><b class="m">${signed(r.avgWin)}</b></div><div><span class="label">Gemiddeld verlies</span><b class="m">${signed(r.avgLoss)}</b></div>${extreme('Beste verkoop',r.best)}${extreme('Slechtste verkoop',r.worst)}</div>${r.unknown?'<p class="hint">'+r.unknown+' verkopen zonder betrouwbaar FIFO-resultaat uitgesloten.</p>':''}</div>`;
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1341,7 +1437,7 @@ function renderReports(){
   const ord0=(h,n)=>h.replace('<div class="card','<div style="order:'+n+'" class="card');
   if(tab==='plannen'){$('#view').innerHTML=cols(ord0(goalsCard(false),1)+ord0(allocCard(),3),ord0(plansCard(),2));initAlloc();return}
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
-  if(tab==='vergelijken'){$('#view').innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),3),ord0(dcaCard(),2));fitBars();return}
+  if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
   if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard();$('#view').innerHTML=risk||beta||scenario?cols(ord0(risk,1)+ord0(beta,2),ord0(scenario,3)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
   if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
@@ -1385,7 +1481,7 @@ function renderReports(){
 
     // Rendement: laptop links rendement en beste/slechtste munt, rechts inleg en kalender
   const ord=ord0;
-  $('#view').innerHTML=cols(ord(retCard,1)+ord(perfCard,4),ord(inCard,2)+ord(calCard(),3)+ord(ctbCard(),5));
+  $('#view').innerHTML=cols(ord(performanceCard(S,p,now),1)+ord(retCard,2)+ord(perfCard,5)+ord(salesCard(now),8),ord(inCard,3)+ord(calCard(),4)+ord(ctbCard(),6)+ord(coinDrawdownCard(now),7)+ord(costsCard(now),9));
   fitBars();
 }
 /* ---------- sinds je vorige bezoek ---------- */
@@ -2190,10 +2286,9 @@ function pfAlt(res){const a=res.pts[0],z=res.pts[res.pts.length-1],ch=a[1]?(z[1]
   return `Grafiek portfoliowaarde, ${RANGE_L[settings.pRange]||''}: van ${money(a[1],2)} naar ${money(z[1],2)}${ch!=null?' ('+pct(ch)+')':''}. Geïnvesteerd aan het eind: ${money(z[2],2)}.`}
 // Grafiekweergave "Per munt": een lijn per munt (de 6 grootste, de rest samen als Overig) en voor cash
 const PAL=['#4f8cff','#1fd17a','#f5b942','#b56cff','#ff7a59','#34c6d3','#8b93a5'];
-const ASSET_DASH=['','7 3','2 3','8 3 2 3','12 4','5 2 1 2','3 5'];
 // '% Totaal': op elk moment je ongerealiseerde resultaat ten opzichte van wat je op dat moment had geïnvesteerd
 // (waarde crypto − geïnvesteerd) / geïnvesteerd; het laatste punt is gelijk aan het percentage bij 'Totaal ongerealiseerd'.
-function twrSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});return[{id:'__tot',name:'Portfolio',col:'var(--cpt-chart-primary)',v}]}
+function unrealizedReturnSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});return[{id:'__tot',name:'Portfolio',col:'var(--cpt-chart-primary)',v}]}
 function assetSeries(res,pct){
   const pts=res.pts,last=pts[pts.length-1][4]?.coins||{},ids=new Set();pts.forEach(p=>Object.keys(p[4]?.coins||{}).forEach(id=>ids.add(id)));
   const order=[...ids].filter(id=>pts.some(p=>(p[4].coins[id]||0)>0.005)).sort((a,b)=>(last[b]||0)-(last[a]||0)||(Math.max(...pts.map(p=>p[4].coins[b]||0))-Math.max(...pts.map(p=>p[4].coins[a]||0))));
@@ -2203,12 +2298,12 @@ function assetSeries(res,pct){
   if(pct)return top.map((id,i)=>{const v=pts.map(p=>{const c=p[4].costs?.[id],w=p[4].coins?.[id];return c>0.005&&w>0?(w/c-1)*100:null});return v.some(x=>x!=null)?{id,name:allocKeyInfo(id).sym,col:PAL[i],v}:null}).filter(Boolean);
   const S=top.map((id,i)=>({id,name:allocKeyInfo(id).sym,col:PAL[i],v:pts.map(p=>p[4].coins[id]||0)}));
   if(rest.length)S.push({id:'__rest',name:'Overig',col:PAL[6],v:pts.map(p=>rest.reduce((s,id)=>s+(p[4].coins[id]||0),0))});
-  if(hasCashTx()&&pts.some(p=>Math.abs(p[4].cash)>0.005))S.push({id:'__cash',name:'Cash',col:'var(--muted)',dash:true,v:pts.map(p=>p[4].cash)});
+  if(hasCashTx()&&pts.some(p=>Math.abs(p[4].cash)>0.005))S.push({id:'__cash',name:'Cash',col:'var(--muted)',v:pts.map(p=>p[4].cash)});
   return S}
 function paintAssets(wrap,res,o){
   const pts=res.pts,big=!!o.big;
   if(pts.length<2){wrap.innerHTML='<div class="chart-msg">Nog te weinig gegevens</div>';return null}
-  const pc=!!o.pct,S=o.tot?twrSeries(res):assetSeries(res,pc);if(!S.length){wrap.innerHTML='<div class="chart-msg">Nog geen bezit in deze periode</div>';return null}
+  const pc=!!o.pct,S=o.tot?unrealizedReturnSeries(res):assetSeries(res,pc);if(!S.length){wrap.innerHTML='<div class="chart-msg">Nog geen bezit in deze periode</div>';return null}
   const W=360,H=170,pt=10,pb=10,t0=pts[0][0],t1=pts[pts.length-1][0],all=S.flatMap(s=>s.v).filter(Number.isFinite);
   if(!all.length){wrap.innerHTML='<div class="chart-msg">Geen rendement beschikbaar in deze periode</div>';return null}
   // '% Totaal' bij 1U, 4U en 24U: schaal op de lijn zelf (zoals bij € Totaal), anders zie je de beweging niet naast de 0%-lijn
@@ -2219,8 +2314,7 @@ function paintAssets(wrap,res,o){
   const pLbl=v=>(v>0?'+':v<0?'−':'')+(d=>new Intl.NumberFormat('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d}))(A.step<1?Math.max(1,Math.ceil(-Math.log10(A.step)-1e-9)):0).format(Math.abs(v))+'%';
   const labs=ticks.map(v=>pc?pLbl(v):tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
   const grid=ticks.map(v=>`<line class="pc-grid${pc&&Math.abs(v)<1e-9?' z':''}" x1="0" x2="${W}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
-  S.forEach((s,i)=>s.pattern=o.tot?'':s.dash?'4 4':ASSET_DASH[i%ASSET_DASH.length]);
-  const lines=S.map(s=>`<path${o.tot?' class="cpt-chart-primary"':''} d="${s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+X(pts[i][0]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" style="stroke:${s.col}" stroke-width="${o.tot?2.4:2}" ${s.pattern?`stroke-dasharray="${s.pattern}" `:''}vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
+  const lines=S.map(s=>`<path${o.tot?' class="cpt-chart-primary"':''} d="${s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+X(pts[i][0]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" style="stroke:${s.col}" stroke-width="${o.tot?2.4:2}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
   const xs=big?[0,.25,.5,.75,1].map(k=>t0+k*(t1-t0)):[];
   wrap.innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${grid}${lines}
     <line class="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="#8b93a5" vector-effect="non-scaling-stroke" style="display:none"/></svg>${big?`<div class="pc-x" aria-hidden="true">${xs.map((t,i)=>`<span style="left:${(i*25)}%">${xFmt(t,t1-t0)}</span>`).join('')}</div>`:''}</div>
@@ -2230,7 +2324,7 @@ function paintAssets(wrap,res,o){
 }
 function pfLegend(){return `<ul class="pa-legend cpt-pf-legend">${settings.privacy?`<li><i class="cpt-key-primary" aria-hidden="true"></i>${hasCashTx()?'Totale waarde':'Portefeuillewaarde'}</li>`:'<li><i class="cpt-key-positive" aria-hidden="true"></i>Boven inleg</li><li><i class="cpt-key-negative" aria-hidden="true"></i>Onder inleg</li>'}<li><i class="cpt-key-reference" aria-hidden="true"></i>${hasCashTx()?'Netto-inleg':'Geïnvesteerd'}</li></ul>`}
 // Legenda met de waarde per munt op het gekozen moment (standaard: nu)
-function assetLegend(g,i){return `<ul class="pa-legend">${g.S.map(s=>`<li><svg class="cmp-key" aria-hidden="true" focusable="false" viewBox="0 0 24 6"><path d="M0 3H24" stroke="${s.col}" stroke-width="2.5" stroke-dasharray="${s.pattern||''}"/></svg>${esc(s.name)} ${settings.privacy?'':`<b class="${g.pct?cls(s.v[i]):'m'}">${g.pct?pct1(s.v[i]):money(s.v[i],2)}</b>`}</li>`).join('')}</ul>`}
+function assetLegend(g,i){return `<ul class="pa-legend">${g.S.map(s=>`<li><svg class="cmp-key" aria-hidden="true" focusable="false" viewBox="0 0 24 6"><path d="M0 3H24" stroke="${s.col}" stroke-width="2.5"/></svg>${esc(s.name)} ${settings.privacy?'':`<b class="${g.pct?cls(s.v[i]):'m'}">${g.pct?pct1(s.v[i]):money(s.v[i],2)}</b>`}</li>`).join('')}</ul>`}
 function assetAlt(g){const n=g.pts.length-1;if(g.tot)return `Grafiek resultaat ten opzichte van geïnvesteerd, ${RANGE_L[settings.pRange]||''}: van ${pct1(g.S[0].v.find(x=>x!=null))} naar ${pct1(g.S[0].v[n])}.`;return g.pct?`Grafiek resultaat per munt in procenten, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} ${pct1(s.v[n])}`).join('; ')}.`
   :`Grafiek waarde per munt, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} van ${money(s.v[0],2)} naar ${money(s.v[n],2)}`).join('; ')}.`}
 const pviewSeg=()=>`<span class="seg mini pview" role="group" aria-label="Grafiekweergave">${[['total','€ Totaal'],['ptotal','% Totaal'],['assets','€ per munt'],['pct','% per munt']].map(([v,l])=>`<button type="button" data-act="pview" data-v="${v}" class="${(settings.pView||'total')===v?'on':''}" aria-pressed="${(settings.pView||'total')===v}">${l}</button>`).join('')}</span>`;

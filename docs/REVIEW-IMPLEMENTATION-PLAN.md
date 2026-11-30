@@ -57,3 +57,12 @@ Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akko
 
 ## Overgang naar release 5.0.0
 Fase 3 geaccepteerd op 8c2060643ec105e225dbfd3f182abdf86c662b1f (Tests 46505902546: 39 Node, 270 browser geslaagd, 44 overgeslagen; Core validation 46505902561 groen). Fysieke praktijkacceptatie overgeslagen met expliciete risicoacceptatie gebruiker, geen fysieke tests als geslaagd geregistreerd. W49/W55/EA-06 niet uitgevoerd, historische openingskas en W51-monitoring blijven open. D76: tussentijdse releasekandidaat 5.0.0 voor fasen 0–3; volledige release-CI op actuele head, afzonderlijk merge- en publicatieakkoord vereist. Fase 4 op nieuwe branch na publicatie.
+
+## Fase 4 – bundel A
+W64/W39/W21: pure financial-performance module, XIRR met conservatieve wortelselectie, gekoppelde kasstroomgecorrigeerde dagindex en drawdown; bestaande FIFO en cashbasis hergebruikt. Privacy, ontbrekende koersen, openingskas, negatieve kapitaalbasis en meerdere tekenwisselingen expliciet. Referentiegevallen Node toegevoegd, nog niet uitgevoerd. Resterend: adapter- en browsertests, W20 en benchmarks, W5/W40, integrale faseacceptatie. Geen workflow per kleine commit.
+
+## Fase 4 – gebundelde integratievalidatie
+Bundels A–D: W64/W39/W20/W21/W5/W40 eerste implementatie, plus volle muntlijnen op Overzicht. Onafhankelijke Node-referentiegevallen en browserintegratie met synthetische gegevens. Geen werkpakket afgesloten vóór actuele CI. Beperkingen: conservatieve XIRR bij meerdere tekenwisselingen, benaderde TWR, beschikbare archiefkoersen in plaats van all-time historie, vaste zelf gekozen inflatie/rente, netwerkkosten in munten niet gewaardeerd in euro. Fysieke acceptatie en release afzonderlijk.
+
+## Fase 4 – technische eindbeoordeling en releasekandidaat
+Technische bronvalidatie op 9dfff26aaf5674e8f30b68962f2f203b01b949de: Tests 46521794342 (63/63 Node, 278 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46521794223 groen. Releasehead vereist opnieuw volledige CI; fysieke acceptatie en expliciet merge-/publicatieakkoord open. Volle muntlijnen, W20 invoerbehoud, FIFO-adapter en legacy-sync expliciet geslaagd op actuele bronhead. Geen fysieke acceptatie geregistreerd; alle eerder gedocumenteerde financiële beperkingen blijven van kracht. Releasekandidaat 5.1.0 op PR #92, geen merge of publicatie zonder akkoord.

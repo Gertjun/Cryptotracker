@@ -174,3 +174,6 @@ Zoek op de functienaam; de volgorde in het bestand is ongeveer zoals hieronder.
 - **Bedragen:** altijd via `money()` / `signed()` / `pct()`. Bedragen die met het oogje verborgen moeten kunnen worden, krijgen de klasse `.m`.
 - **Iconen:** inline SVG (`ICONS`), met `aria-hidden` en een `aria-label` op de knop.
 - **Teksttoon:** kort, Nederlands, je-vorm, geen vakjargon. Uitleg staat in een `.hint` onder het onderdeel.
+
+## Financiële rendementsmodule (fase 4)
+`js/financial-performance.js` is een pure rekenmodule voor externe kasstromen, XIRR, gekoppelde TWR, drawdown, vaste rente/inflatie, kosten- en verkoopstatistiek. `performanceBasis` deelt kasbasiscontrole tussen rapport en benchmarks; `performanceReport` gebruikt FIFO-states en historische waarderingsmodule. `rateBenchmarkCard` en `initRateBenchmark` bewaren apparaatinstellingen via bestaande opslag; de kaart blijft behouden bij render van Vergelijken, behalve in privacy. Geen nieuw gedeeld payloadveld. `paintAssets` en `assetLegend` gebruiken dezelfde volle muntlijnen, referenties behouden afzonderlijke stijl. Node-referenties in `tests/performance.test.mjs`, browserintegratie in `tests/specs/performance.spec.mjs`.

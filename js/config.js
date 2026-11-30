@@ -1,8 +1,8 @@
 import { validateCryptotrackerPayload } from './payload-validation.js';
-// App-configuratie voor Cryptotracker 5.0.2 en de vastgepinde PWA-Core v1.5.0.
+// App-configuratie voor Cryptotracker 5.1.0 en de vastgepinde PWA-Core v1.5.0.
 export const APP = {
   name: 'Crypto Portfolio',
-  version: '5.0.2',
+  version: '5.1.0',
   coreVersion: '1.5.0',
   coreCommit: '25706c975e82766f9e91d6627a750aca8a125cde',
   validatePayload: validateCryptotrackerPayload,

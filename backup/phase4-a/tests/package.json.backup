@@ -1,0 +1,18 @@
+{
+  "name": "crypto-portfolio-tests",
+  "private": true,
+  "type": "module",
+  "description": "Automatische tests voor Crypto Portfolio (Playwright, axe, html-validate)",
+  "scripts": {
+    "test": "playwright test",
+    "test:html": "html-validate ../index.html",
+    "test:all": "npm run test:syntax && npm run test:unit && npm run test:html && npm test",
+    "test:unit": "node --test valuation.test.mjs payload-validation.test.mjs",
+    "test:syntax": "node --check ../app.js && node --check ../sw.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "axe-core": "4.14.1",
+    "html-validate": "11.21.1"
+  }
+}

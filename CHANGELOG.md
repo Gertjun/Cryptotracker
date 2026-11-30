@@ -2,8 +2,17 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.0.2 – 30 november 2026 (releasekandidaat)
-- W68 vervolg: één waardelijn, opgebouwd uit niet-overlappende resultaatsegmenten, zonder neutrale onderlaag of dubbel legenda-item. Neutraal bij gelijkstand en privacy. Referentie en financiële formules ongewijzigd. CI open.
+## 5.1.0 – 30 november 2026 (releasekandidaat)
+- Rendementsmethoden (wens W64, wens W39): XIRR per jaar, benaderde gekoppelde TWR en drawdown op de rendementsindex. Externe kasstromen per portefeuille; conservatieve afhandeling van onvolledige kasbasis, koersen en meerdere tekenwisselingen.
+- Sparen en inflatie (wens W20): zelf instelbare constante percentages, dezelfde externe kasstromen, apparaatinstellingen, invoer behouden bij koersverversing. Geen historische inflatieclaim.
+- Drawdown per munt (wens W21): hoogste beschikbare archiefkoers, huidige en grootste daling; geen volledige all-time historie gegarandeerd.
+- Kostenoverzicht (wens W5): eurokosten per broker en jaar en aankoopkostenpercentage; muntnetwerkkosten apart als aantal, niet naar euro omgerekend.
+- Verkoopanalyse (wens W40): aantallen, gemiddelde winst/verlies en extremen op bestaande FIFO-resultaten, onbekende uitkomsten uitgesloten.
+- Overzicht: uitsluitend volle, verschillend gekleurde lijnen per munt en legenda, ook in zoom. € Totaal en gestippelde inlegreferentie ongewijzigd.
+- Technische bronvalidatie op 9dfff26aaf5674e8f30b68962f2f203b01b949de: Tests 46521794342 (63/63 Node, 278 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46521794223 groen. Releasehead vereist opnieuw volledige CI; fysieke acceptatie en expliciet merge-/publicatieakkoord open. Geen wijziging in Core-pin, opslagprefix, datapad, schema of passkeys. Geen herinstallatie voorzien.
+
+## 5.0.2 – 30 november 2026
+- W68 vervolg: één waardelijn, opgebouwd uit niet-overlappende resultaatsegmenten, zonder neutrale onderlaag of dubbel legenda-item. Neutraal bij gelijkstand en privacy. Referentie en financiële formules ongewijzigd. Tests 46513979005 en Core 46513979039 groen; gemerged op 755451e.
 
 ## 5.0.1 – 30 november 2026
 - W68: herstelt groen/rood in € Totaal boven/onder de bestaande gestippelde inlegreferentie, ook in zoom; neutraal bij gelijkstand en privacy. Geen wijziging in rendementberekeningen. Tests 46510820601 (39 Node, 272 browser geslaagd, 44 skipped) en Core 46510820736 groen; gemerged op 167ce3f.
