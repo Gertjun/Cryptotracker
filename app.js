@@ -939,7 +939,7 @@ function renderHome(){
     <div class="sub${p.missing?'':' rest'}" id="heroSub">${heroSub(p.hasCash,p.value,p.cash,p.cost,p.realized)}${p.incomplete?' · transactieadministratie onvolledig; rendement onbekend':''}${p.missing?' · koers ontbreekt; totaalrendement onbekend':''}${p.stale.length?' · '+p.stale.length+' verouderde koers(en)':''}</div>
   </section>
   <div class="pc-tools">${pviewSeg()}<button type="button" class="link zoom-hint pz-open" data-act="pzoom">Vergroten <span aria-hidden="true">⤢</span></button></div>
-  <div class="chart-wrap" id="pchart"><div class="chart-msg">Grafiek laden…</div></div><div id="plegend"></div>
+  <div class="chart-wrap" id="pchart"><div class="chart-msg">Grafiek laden…</div></div><div id="plegend"></div><div class="cpt-chart-options">${pfMarkersButton()}</div>
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${PRANGES.map(([d,l])=>`<button type="button" data-prange="${d}" class="${settings.pRange===d?'on':''}">${l}</button>`).join('')}</fieldset>
   <div class="period" id="pperiod"></div></div>
   <div class="side-col home-secondary-wide">${BL.side}</div></div>
@@ -2122,10 +2122,10 @@ function pfHover(g,onPoint,onReset){
     const t=g.t0+Math.max(0,Math.min(1,x))*(g.t1-g.t0);let i=Math.max(0,lastAtOrBefore(g.pts,t));if(i<n-1&&t-g.pts[i][0]>g.pts[i+1][0]-t)i++;showAt(i)};
   const reset=()=>{g.line.style.display='none';inUnit(onReset)};
   el.onmousemove=move;el.ontouchmove=move;el.ontouchstart=move;el.onmouseleave=()=>{if(ki==null)reset()};el.ontouchend=reset;
-  const vtext=i=>inUnit(()=>{const p=g.pts[i],d0=new Date(p[0]);let t=d0.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})+' '+d0.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})+': totaal '+money(p[1],2);
+  const vtext=i=>inUnit(()=>{const p=g.pts[i],d0=new Date(p[0]);let t=d0.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})+' '+d0.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});if(settings.privacy)return t+': bedragen verborgen';t+=': totaal '+money(p[1],2);
     if(g.S)t+='. '+g.S.map(s=>s.name+' '+(s.v[i]==null?'geen':g.pct?pct1(s.v[i]):money(s.v[i],2))).join(', ');
     const d=el.querySelector(`.pdot[data-i="${i}"]`);if(d)t+='. '+(d.classList.contains('sell')?'Verkoop':'Aankoop')+' op dit moment';return t});
-  el.tabIndex=0;el.setAttribute('role','slider');el.setAttribute('aria-label',(g.alt||'Grafiek')+' Gebruik de pijltjestoetsen om door de tijd te gaan.');
+  el.tabIndex=0;el.setAttribute('role','slider');el.setAttribute('aria-label',(settings.privacy?'Grafiek, bedragen verborgen':g.alt||'Grafiek')+' Gebruik de pijltjestoetsen om door de tijd te gaan.');
   el.setAttribute('aria-valuemin','0');el.setAttribute('aria-valuemax',String(n-1));el.setAttribute('aria-valuenow',String(n-1));el.setAttribute('aria-valuetext',vtext(n-1));
   const setI=i=>{ki=Math.max(0,Math.min(n-1,i));showAt(ki);el.setAttribute('aria-valuenow',String(ki));el.setAttribute('aria-valuetext',vtext(ki));
     const d=el.querySelector(`.pdot[data-i="${ki}"]`);if(d)el._showTip?.(d);else el._hideTip?.()};
@@ -2189,8 +2189,11 @@ function assetLegend(g,i){return `<ul class="pa-legend">${g.S.map(s=>`<li><i sty
 function assetAlt(g){const n=g.pts.length-1;if(g.tot)return `Grafiek resultaat ten opzichte van geïnvesteerd, ${RANGE_L[settings.pRange]||''}: van ${pct1(g.S[0].v.find(x=>x!=null))} naar ${pct1(g.S[0].v[n])}.`;return g.pct?`Grafiek resultaat per munt in procenten, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} ${pct1(s.v[n])}`).join('; ')}.`
   :`Grafiek waarde per munt, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} van ${money(s.v[0],2)} naar ${money(s.v[n],2)}`).join('; ')}.`}
 const pviewSeg=()=>`<span class="seg mini pview" role="group" aria-label="Grafiekweergave">${[['total','€ Totaal'],['ptotal','% Totaal'],['assets','€ per munt'],['pct','% per munt']].map(([v,l])=>`<button type="button" data-act="pview" data-v="${v}" class="${(settings.pView||'total')===v?'on':''}" aria-pressed="${(settings.pView||'total')===v}">${l}</button>`).join('')}</span>`;
+// Apparaatvoorkeur; standaard rustige grafiek zonder transactiemarkeringen.
+function pfMarkersButton(){return `<button type="button" class="link cpt-marker-toggle" data-act="pfmarkers" aria-pressed="${!!settings.pMarkers}">Transactiemarkeringen</button>`}
 // Aan- en verkoopmomenten als stip op de lijn (aankoop: open stip, verkoop: dichte stip), met een venstertje met de gegevens
 function txDots(g,mode){
+  if(!settings.pMarkers||settings.privacy)return;
   const plot=g?.plot;if(!plot)return;const pts=g.pts;
   const buys=TX().filter(t=>(t.type==='buy'||t.type==='sell')&&t.coinId&&txTime(t)>=g.t0&&txTime(t)<=g.t1);if(!buys.length)return;
   const at=t=>{let i=Math.max(0,lastAtOrBefore(pts,t));if(pts[i][0]<t&&i<pts.length-1)i++;return i};   // eerste punt ná de aankoop
@@ -2247,7 +2250,7 @@ function renderPfZoom(){
   const hc=hasCashTx();
   z.innerHTML=`<div class="zoom-in pz-wide"><div class="zoom-top"><h2>${hc?'Totale waarde':'Portfoliowaarde'}</h2><button type="button" class="icon-btn" data-act="zoomclose" aria-label="Sluiten"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${PRANGES.map(([d,l])=>`<button type="button" data-prange="${d}" class="${settings.pRange===d?'on':''}">${l}</button>`).join('')}</fieldset>
-  <div class="pz-view">${pviewSeg()}</div>
+  <div class="pz-view">${pviewSeg()}</div><div class="cpt-chart-options">${pfMarkersButton()}</div>
   <div class="card"><div class="pz-info" id="pzInfo"></div><div class="chart-wrap pz" id="pzchart"><div class="chart-msg">Grafiek laden…</div></div>
   <p class="mt-8 hint mb-0" id="pzHint"></p></div></div>`;
   titleDialog(z,'zoomTitle');if(fresh&&!z.open){try{z.showModal()}catch(e){z.setAttribute('open','')}}
@@ -2263,7 +2266,7 @@ async function drawPfZoom(){
     const info=$('#pzInfo'),line=p=>{const pl=p[1]-p[2];return `<span class="label">${p===g.pts[g.pts.length-1]?'Nu':pfWhen(p)}</span><b class="m">${p[4]?.estimated?.length?'≈ ':''}${money(p[1],2)}</b><span class="m ${cls(pl)}">${signed(pl)} (${pct(p[2]>0?pl/p[2]*100:null)})</span>`};
     const def=()=>`${line(g.pts[g.pts.length-1])}<span class="label">Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>${res.estimated?'<span class="warn-mark">bevat geschatte of verouderde koersen</span>':''}`;
     const L=p=>as?assetLegend(g,g.pts.indexOf(p)):pfLegend(),hc=hasCashTx();
-    $('#pzHint').textContent='Beweeg de muis of je vinger over de grafiek voor de waarde op elk moment. Een open stip is een aankoop, een dichte stip een verkoop: ga erover of tik erop voor de details. '+(as
+    $('#pzHint').textContent='Beweeg de muis of je vinger over de grafiek voor de waarde op elk moment. Gebruik Transactiemarkeringen om aankopen en verkopen te tonen. Een open stip is een aankoop, een dichte stip een verkoop. '+(as
       ?(g.tot?'De lijn is op elk moment hoeveel je crypto waard was ten opzichte van wat je er op dat moment in had geïnvesteerd, in procenten. Boven 0% sta je in de plus. Het laatste punt is gelijk aan het percentage bij Totaal ongerealiseerd.':g.pct?'Elke lijn is op elk moment je resultaat op die munt: de waarde ten opzichte van wat je ervoor betaalde (gemiddelde aankoopprijs, met kosten). Bijkopen en verkopen tellen mee, en het laatste punt is gelijk aan het percentage in de tabel Bezittingen. Zolang je een munt niet had, staat er geen lijn. Alleen je zes grootste munten staan erin.'
         :`Elke lijn is de waarde van wat je op dat moment van die munt had; aan- en verkopen zie je als sprong.${hc?' Cash is de stippellijn.':''} De zes grootste munten krijgen een eigen lijn, de rest staat samen onder Overig.`)
       :`De stippellijn is wat je ${hc?'netto hebt gestort':'hebt geïnvesteerd'}; de doorgetrokken lijn is de waarde; boven de stippellijn is de waarde hoger dan de inleg, eronder lager. Bij 1U, 4U en 24U loopt de schaal alleen over de waarde zelf, zodat je kleine bewegingen ziet; de stippellijn valt dan meestal buiten beeld.`);
@@ -3162,6 +3165,7 @@ document.addEventListener('click',e=>{
     case 'hblkreset':delete settings.home;if(!fngOn()){settings.fng=true;refreshFng()}saveSettings();render();openHomeBlocks('[data-act="hblkreset"]');toast('Standaardindeling hersteld');break;
     case 'hcolreset':setHoldCols(HCOLS.map(x=>({k:x.k,off:x.off,hide:!!x.off})));render();openHoldCols('[data-act="hcolreset"]');toast('Standaardkolommen hersteld');break;
     case 'unitmenu':if(!hasPopover){const i=UNITS.findIndex(x=>x[0]===(settings.unit||'EUR'));setUnit(UNITS[(i+1)%3][0],a)}break;
+    case 'pfmarkers':settings.pMarkers=!settings.pMarkers;saveSettings();document.querySelectorAll('[data-act=pfmarkers]').forEach(b=>b.setAttribute('aria-pressed',String(!!settings.pMarkers)));drawPortfolioChart();if($('#pzchart'))drawPfZoom();break;
     case 'pview':settings.pView=a.dataset.v;saveSettings();document.querySelectorAll('[data-act=pview]').forEach(b=>{const on=b.dataset.v===a.dataset.v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});drawPortfolioChart();if($('#pzchart'))drawPfZoom();break;
     case 'addwatch':openWatchAdd();break;
     case 'watch':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');const c=computeCoin(id);const on=!isWatched(id);setWatch({id,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image},on);if(!on&&!c.txs.length)location.hash='';render();toast(on?'Toegevoegd aan volglijst':'Van volglijst verwijderd');break}

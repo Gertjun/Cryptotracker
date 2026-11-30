@@ -69,3 +69,29 @@ test('portfoliografiek is met het toetsenbord te bedienen',async({page})=>{
   await expect(chart).toHaveAttribute('aria-valuetext',/totaal €/);
   await page.keyboard.press('Home');await expect(chart).toHaveAttribute('aria-valuenow','0');
 });
+
+
+test('portefeuillemarkeringen optioneel, gedeeld met zoom en verborgen bij privacy',async({page})=>{
+  await openApp(page);await seedTransactions(page);await chartReady(page);
+  const toggle=page.locator('#view [data-act=pfmarkers]'),dots=page.locator('#pchart .pdot');
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(dots).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await expect(dots.first()).toBeVisible();
+  await page.locator('[data-act=pzoom]').click();
+  const z=page.locator('#zoom [data-act=pfmarkers]');
+  await expect(z).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#pzchart .pdot').first()).toBeVisible();
+  await z.click();
+  await expect(z).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#pzchart .pdot')).toHaveCount(0);
+  await expect(dots).toHaveCount(0);
+  await page.locator('#zoom [data-act=zoomclose]').click();
+  await toggle.click();await expect(dots.first()).toBeVisible();
+  await page.locator('#topbar [data-act=privacy]').click();
+  await chartReady(page);
+  await expect(dots).toHaveCount(0);
+  await expect(page.locator('#pchart .pc-plot')).toHaveAttribute('aria-valuetext',/bedragen verborgen/);
+  await expect(page.locator('#pchart .pc-plot')).toHaveAttribute('aria-label',/bedragen verborgen/);
+});
