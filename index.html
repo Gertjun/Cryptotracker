@@ -691,7 +691,7 @@ fieldset.ranges{padding:0}
 .pc-axis{flex:none;font-size:11px;color:var(--muted);padding-left:6px}
 .pc-axis-in{position:relative;height:100%}
 .pc-axis span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap;line-height:1}
-.pc-grid{stroke:var(--line);stroke-width:1}
+.pc-grid{stroke:var(--cpt-chart-grid);stroke-width:var(--cpt-chart-grid-width)}
 .pc-grid.z{stroke:var(--muted)}
 .pz .pc-plot,.pz .pc-axis{padding-bottom:22px}
 .pc-x{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:11px;color:var(--muted)}
@@ -752,6 +752,8 @@ fieldset.ranges{padding:0}
 .pa-legend b{color:var(--text);font-weight:600}
 .pa-legend b.up{color:var(--green)}.pa-legend b.down{color:var(--red)}
 .pa-legend i{width:12px;height:3px;border-radius:2px;display:inline-block}
+.cpt-pf-legend i.cpt-key-primary{width:24px;background:var(--cpt-chart-primary)}
+.cpt-pf-legend i.cpt-key-reference{width:24px;height:0;border-top:2px dashed var(--cpt-chart-reference);border-radius:0}
 .pa-legend i.dash{background:repeating-linear-gradient(90deg,var(--muted) 0 4px,transparent 4px 7px)!important}
 .pz-info .pa-legend{flex-basis:100%;justify-content:flex-start;margin:4px 0 0}
 .pz-info .pa-legend b{font-size:14px}

@@ -6,3 +6,6 @@
 :root.th-soft{--sheet:#fffaf2;--side:#faf4ea;--tab:rgba(255,250,242,.94);--toast:#2b2620;--bg:#f3ede3;--card:#fffaf2;--card2:#ece3d4;--line:#e2d7c5;--text:#2a2420;--muted:#5c5248;--green:#046b4b;--red:#b02e2b;--accent:#1d58c4;--yellow:#7a4f0a}
 :root.th-contrast{--sheet:#ffffff;--side:#ffffff;--tab:rgba(255,255,255,.97);--toast:#000000;--bg:#ffffff;--card:#ffffff;--card2:#e6e6e6;--line:#6b6b6b;--text:#000000;--muted:#2e2e2e;--green:#00592c;--red:#9e0f17;--accent:#0035a0;--yellow:#5c3a00}
 :root{--cpt-space-xs:4px;--cpt-space-sm:8px;--cpt-space-md:16px;--cpt-space-lg:24px;--cpt-radius-card:16px;--cpt-tap:44px;--cpt-text-body:15px;--cpt-text-caption:13px;--cpt-text-heading:17px;--cpt-text-amount:36px;--cpt-chart-primary:var(--accent);--cpt-chart-reference:var(--muted);--cpt-chart-grid:var(--line);--surface:var(--card);--surface-2:var(--card2);--border:var(--line);--ok:var(--green);--danger:var(--red);--warn:var(--yellow)}
+
+/* W63.4 — shared chart presentation; semantic colors follow each theme. */
+:root{--cpt-chart-axis:var(--muted);--cpt-chart-grid-width:.75px;--cpt-chart-positive:var(--green);--cpt-chart-negative:var(--red)}

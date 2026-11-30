@@ -2,6 +2,9 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 4.4.0 – ontwikkelbranch (30 november 2026)
+- W63.4 eerste stap: rustige primaire portfoliolijn, gestippelde referentie, legenda in beide weergaven en centrale grafiektokens. CI en fysieke acceptatie open.
+
 ## 4.4.0 – 25 november 2026 (releasekandidaat)
 - PWA-Core v1.4.0: gedeelde QR-koppeling zonder pincode of wachtwoord via de ontgrendelde kluis, inclusief tekstfallback en ontvangst vanaf het startscherm.
 - Bestaande kluizen worden niet vervangen door een QR-link. Handmatige import en v2-koppelcodes blijven mogelijk; opslagprefix, datapad, gegevensschema en bestaande passkeys blijven ongewijzigd.
