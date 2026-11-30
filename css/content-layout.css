@@ -36,3 +36,11 @@
 #view .home-secondary[open]>.side-col{margin-top:var(--cpt-space-sm)}
 #view .home-secondary .side-col>.card:last-child{margin-bottom:0}
 #view .home-primary.no-side{grid-template-columns:minmax(0,1fr)}
+
+/* Holdings: financial result is primary; market periods and average price are on request. */
+#view .hold-market-control{text-align:right;margin:0 0 4px}
+#homeMarketToggle{min-height:44px;padding:4px 8px}
+#homeHoldList:not(.market-expanded) .mkt-chg,#homeHoldList:not(.market-expanded) .hold-avg{display:none}
+#homeHoldList:not(.market-expanded)>.row{min-height:64px;gap:10px}
+#homeHoldList .right{min-width:0;max-width:60%;white-space:normal;overflow-wrap:anywhere}
+#homeHoldList .chg{font-variant-numeric:tabular-nums}

@@ -37,3 +37,5 @@ W63.2 vervolg: apparaatinstelling Weergavedichtheid (Automatisch/Rustig/Uitgebre
 
 ## W63.3 eerste stap
 Rustige modus plaatst bestaande secundaire kaarten na de configureerbare bezittingen/volglijst, in één native uitklapbaar blok. Standaard open om de bestaande toegang en testdekking te behouden; open/dicht blijft tijdens hertekenen behouden. Uitgebreid behoudt de oorspronkelijke kolomindeling. Geen duplicatie van HTML-ID's, geen gewijzigde berekening. Visuele en CI-acceptatie volgen.
+
+W63.3 vervolg: mobiele bezittingen tonen in rustige modus naam, hoeveelheid, waarde en gekozen resultaat; gemiddelde aankoopprijs en vier koersperioden achter één bediening Koersdetails tonen/verbergen. De tijdelijke keuze blijft bij koersrenders behouden; uitgebreide modus toont details standaard. Desktopkolommen blijven configureerbaar zoals voorheen; rustige desktopkolomselectie is niet gewijzigd. Geen financiële formule gewijzigd. CI en fysieke acceptatie open.

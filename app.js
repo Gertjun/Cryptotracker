@@ -886,6 +886,9 @@ function openHomeBlocks(focus){
 function moveHomeBlock(k,d){const bl=homeBlocks(),x=bl.find(b=>b.k===k);if(!x)return;const grp=bl.filter(b=>b.g===x.g),y=grp[grp.indexOf(x)+d];if(!y)return;
   const a=bl.indexOf(x),b=bl.indexOf(y);[bl[a],bl[b]]=[bl[b],bl[a]];setHomeBlocks(bl);render();openHomeBlocks(`[data-act="hblkmv"][data-k="${k}"][data-d="${d}"]`)}
 let homeDetailsOpen=true;
+let homeMarketOverride=null;
+function homeMarketExpanded(){return homeMarketOverride??(settings.density==='full'||(settings.density!=='calm'&&!calmHomeMedia.matches))}
+function updateHomeMarket(){const b=$('#homeMarketToggle'),list=$('#homeHoldList');if(!b||!list)return;const expanded=homeMarketExpanded();b.setAttribute('aria-expanded',String(expanded));b.textContent=expanded?'Koersdetails verbergen':'Koersdetails tonen';list.classList.toggle('market-expanded',expanded)}
 function renderHome(){
   const previous=$('#homeSecondary');if(previous)homeDetailsOpen=previous.open;
   $('#topbar').innerHTML=topbarHTML(null);
@@ -920,11 +923,11 @@ function renderHome(){
     hold:()=>`<div class="list-head"><h2>Bezittingen</h2>
     ${sorted.length?'<button type="button" class="link only-d" data-act="hcols">Kolommen aanpassen</button>':''}
     <label class="sr-only" for="sortSel">Sorteer bezittingen op</label><select id="sortSel" data-act="sort" class="only-m"><option value="value"${settings.sort==='value'?' selected':''}>Waarde</option><option value="pl"${settings.sort==='pl'?' selected':''}>Winst/verlies %</option><option value="plabs"${settings.sort==='plabs'?' selected':''}>Winst/verlies €</option><option value="name"${settings.sort==='name'?' selected':''}>Naam</option></select></div>
-  ${sorted.length?`<ul class="list only-m">${sorted.map(c=>{
+  ${sorted.length?`<div class="hold-market-control only-m"><button type="button" class="link" id="homeMarketToggle" data-act="homemarket" aria-controls="homeHoldList" aria-expanded="false">Koersdetails tonen</button></div><ul id="homeHoldList" class="list only-m">${sorted.map(c=>{
     const v=mode==='24h'?c.ch24:c.unrealPct;
     return `<li class="row" data-coin="${esc(c.coinId)}">${coinIcon(c.meta)}
-      <div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta"><span class="m">${qtyf(c.qty)}</span> ${esc((c.meta.symbol||'').toUpperCase())} · gem. <span class="m">${money(c.avg)}</span></div></div>
-      <div class="right"><div class="v m">${money(c.value,2)}${c.quote.status==='stale'?'<span class="note-xs label"> · oud</span>':''}</div><div class="chg ${cls(mode==='24h'?c.ch24:c.unreal)}"><span class="m">${mode==='24h'?'':signed(c.unreal)+' '}</span>${pct(v)}</div></div>
+      <div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta"><span class="m">${qtyf(c.qty)}</span> ${esc((c.meta.symbol||'').toUpperCase())}<span class="hold-avg"> · gem. <span class="m">${money(c.avg)}</span></span></div></div>
+      <div class="right"><div class="v m">${money(c.value,2)}${c.quote.status==='stale'?'<span class="note-xs label"> · oud</span>':''}</div><div class="chg ${cls(mode==='24h'?c.ch24:c.unreal)}"><span class="sr-only">${mode==='24h'?'Koersverandering 24 uur: ':'Ongerealiseerd resultaat: '}</span><span class="m">${mode==='24h'?'':signed(c.unreal)+' '}</span>${pct(v)}</div></div>
       <div class="mkt-chg"><span class="sr-only">Koersverandering: </span>${[['1u','1 uur',c.ch1h],['24u','24 uur',c.ch24],['7d','7 dagen',c.ch7],['30d','30 dagen',c.ch30]].map(([l,L,v])=>`<span><abbr class="label" title="${L}">${l}</abbr> <span class="${cls(v)}">${pct1(v)}</span></span>`).join('')}</div></li>`}).join('')}</ul>${holdingsTable(sorted)}`:'<div class="empty-card card">Geen open posities</div>'}`,
     closed:()=>`${p.closed.length?`<details class="closed"><summary>Gesloten posities (${p.closed.length})</summary><ul class="list">${p.closed.map(c=>`<li class="row" data-coin="${esc(c.coinId)}">${coinIcon(c.meta)}<div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta">${c.txs.length} transacties</div></div><div class="right"><div class="label">Gerealiseerd</div><div class="semibold ${cls(c.realized)} m">${signed(c.realized)}</div></div></li>`).join('')}</ul></details>`:''}`,
     watch:watchSection});
@@ -941,7 +944,7 @@ function renderHome(){
   <div class="period" id="pperiod"></div></div>
   <div class="side-col home-secondary-wide">${BL.side}</div></div>
   ${BL.main}<p class="home-edit"><button type="button" class="link" data-act="homeblocks">Overzicht indelen</button></p>`;
-  arrangeHomeSecondary();drawPortfolioChart();placeUnitMenu();need4h();
+  arrangeHomeSecondary();updateHomeMarket();drawPortfolioChart();placeUnitMenu();need4h();
 }
 // Secondary cards remain a single DOM instance; moving them preserves their IDs and actions.
 const calmHomeMedia=matchMedia('(max-width:699px), (max-width:999px) and (max-height:699px)');
@@ -960,7 +963,7 @@ function arrangeHomeSecondary(){
     homeDetailsOpen=old.open;grid.append(side);old.remove();grid.classList.toggle('no-side',!side.childElementCount);
   }
 }
-calmHomeMedia.addEventListener?.('change',()=>{arrangeHomeSecondary();fitTables()});
+calmHomeMedia.addEventListener?.('change',()=>{arrangeHomeSecondary();updateHomeMarket();fitTables()});
 /* ---------- analyse (voorheen Rapporten) ---------- */
 // Analyse in vier tabbladen; '#analyse' zonder tabblad opent het laatst bekeken tabblad.
 // Oude adressen (#rapporten/…, en het tabblad 'analyse' dat nu 'vergelijken' heet) blijven werken via fixOldHash().
@@ -2645,7 +2648,7 @@ function renderSettings(){
   </section>`)}
   </div></div>`;
   $('#s_file').onchange=importFile;
-  $('#s_density').onchange=()=>{settings.density=$('#s_density').value;applyDensity();saveSettings()};
+  $('#s_density').onchange=()=>{settings.density=$('#s_density').value;homeMarketOverride=null;applyDensity();saveSettings()};
   for(const k of ['themeD','themeL']){const el=$('#s_'+k);if(el)el.onchange=()=>{settings[k]=el.value;saveSettings();applyTheme()}}
   const sf=$('#s_fng');if(sf)sf.onchange=()=>{settings.fng=sf.checked;saveSettings();if(sf.checked)refreshFng()};
   const sa=$('#s_auto');if(sa)sa.onchange=()=>{lockCfg.autoLock=+sa.value;saveLock()};
@@ -3193,6 +3196,7 @@ document.addEventListener('click',e=>{
     case 'txs':location.hash='#transacties';break;
     case 'txfilt':{txOpen=!txOpen;a.setAttribute('aria-expanded',txOpen);a.closest('.txp')?.classList.toggle('open',txOpen);break}
     case 'reps':location.hash='#analyse';break;
+    case 'homemarket':homeMarketOverride=!homeMarketExpanded();updateHomeMarket();break;
     case 'plmode':settings.plMode=settings.plMode==='24h'?'total':'24h';saveSettings();render();break;
     case 'changecoin':readForm();form.coin=null;renderTxSheet();break;
     case 'savetx':saveTx();break;

@@ -46,3 +46,21 @@ test('W63.3 calm overview puts holdings before secondary cards and keeps actions
  await expect(secondary).toHaveCount(0);await expect(page.locator('.home-primary>.side-col')).toHaveCount(1);
  expect(errors).toEqual([]);
 });
+
+test('W63.3 calm mobile holdings keep financial values visible and market details on request',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='telefoon','Mobile list only');
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='calm';render()});
+ const b=page.locator('#homeMarketToggle'),list=page.locator('#homeHoldList'),row=list.locator('.row').first();
+ await expect(b).toHaveAttribute('aria-expanded','false');
+ await expect(row.locator('.v')).toBeVisible();
+ await expect(row.locator('.chg')).toBeVisible();
+ await expect(row.locator('.mkt-chg')).toBeHidden();
+ await expect(row.locator('.hold-avg')).toBeHidden();
+ await b.click();await expect(b).toHaveAttribute('aria-expanded','true');
+ await expect(row.locator('.mkt-chg')).toBeVisible();
+ await expect(row.locator('.hold-avg')).toBeVisible();
+ await page.evaluate(()=>render());await expect(b).toHaveAttribute('aria-expanded','true');
+ await b.click();await expect(row.locator('.mkt-chg')).toBeHidden();
+ expect(errors).toEqual([]);
+});

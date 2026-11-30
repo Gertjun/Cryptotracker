@@ -1,0 +1,48 @@
+import {test,expect} from '@playwright/test';
+import {openApp,seedTransactions} from './helpers.mjs';
+test('W63.2 navigation and analysis fit a narrow or wide viewport',async({page},testInfo)=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ const phone=testInfo.project.name==='telefoon';
+ if(phone)await page.setViewportSize({width:320,height:568});
+ await page.evaluate(()=>{location.hash='#analyse/administratie'});
+ const tabs=page.locator('.rep-tabs');
+ await expect(tabs).toBeVisible();
+ await expect(tabs.getByRole('link',{name:'Administratie'})).toHaveAttribute('aria-current','page');
+ await expect(tabs.getByRole('link')).toHaveCount(4);
+ const sizes=await tabs.getByRole('link').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+ expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+ await tabs.getByRole('link',{name:'Plannen'}).click();
+ await expect(tabs.getByRole('link',{name:'Plannen'})).toHaveAttribute('aria-current','page');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+test('W63.2 device density selection is retained after reload',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#instellingen'});
+ const sec=page.locator('[data-setsec=view]');if(await sec.isVisible())await sec.click();
+ const select=page.locator('#s_density');
+ await expect(select).toBeVisible();
+ await select.selectOption('calm');
+ await expect(page.locator('html')).toHaveAttribute('data-cpt-density','calm');
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('data-cpt-density','calm');
+ await page.evaluate(()=>{location.hash=''});
+ await expect(page.locator('#heroVal')).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test('W63.3 calm overview puts holdings before secondary cards and keeps actions reachable',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='calm';render()});
+ const secondary=page.locator('#homeSecondary');await expect(secondary).toBeVisible();
+ const order=await page.evaluate(()=>{const h=[...document.querySelectorAll('#view .list-head h2')].find(x=>x.textContent==='Bezittingen'),s=document.querySelector('#homeSecondary');return Boolean(h&&s&&(h.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING))});
+ expect(order).toBe(true);
+ await expect(secondary).toHaveAttribute('open','');
+ await secondary.locator('summary').click();await expect(secondary).not.toHaveAttribute('open','');
+ await page.evaluate(()=>render());await expect(secondary).not.toHaveAttribute('open','');
+ await secondary.locator('summary').click();await expect(secondary).toHaveAttribute('open','');
+ await page.evaluate(()=>{settings.density='full';render()});
+ await expect(secondary).toHaveCount(0);await expect(page.locator('.home-primary>.side-col')).toHaveCount(1);
+ expect(errors).toEqual([]);
+});
