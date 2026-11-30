@@ -1744,19 +1744,23 @@ function benchCard(){
   if(!B)body='<p class="hint">Nog geen stortingen of aankopen om te vergelijken.</p>';
   else if(B.incomplete)body='<p class="hint">Vergelijking niet beschikbaar: koersinformatie onvolledig.</p>';
   else if(B.pending||!B.pts.length)body='<p class="hint">Koersgeschiedenis wordt opgehaald…</p>';
+  else if(settings.privacy)body='<p class="hint">Persoonlijke vergelijking verborgen in privacymodus.</p>';
   else{
     const d=B.you-B.bench,dp=B.bench>0?d/B.bench*100:null,pts=B.pts,t0=pts[0][0],t1=pts[pts.length-1][0];
     let lo=Infinity,hi=-Infinity;pts.forEach(p=>{lo=Math.min(lo,p[1],p[2]);hi=Math.max(hi,p[1],p[2])});if(hi-lo<1e-9){hi+=1;lo-=1}
     const X=t=>(t-t0)/(t1-t0||1)*1000,Y=v=>6+(1-(v-lo)/(hi-lo))*88,L=i=>pts.map((p,j)=>(j?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[i]).toFixed(2)).join('');
+    const ticks=axisTicks(lo,hi,4).t.filter(v=>Y(v)>=0&&Y(v)<=100);
+    const labs=ticks.map(v=>money(v,0)),aw=Math.max(4,...labs.map(l=>l.length))*0.65+0.8;
+    const grid=ticks.map(v=>`<line class="pc-grid" x1="0" x2="1000" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
     body=`<div class="mt-6 kv">
-      <div><span class="label"><span class="accent">●</span> Jouw portfolio</span><b class="m">${money(B.you,2)}</b></div>
-      <div><span class="label"><span class="warn-mark">●</span> Alles in ${esc(nm)}</span><b class="m">${money(B.bench,2)}</b></div>
+      <div><span class="label">Jouw portfolio</span><b class="m">${money(B.you,2)}</b></div>
+      <div><span class="label">Alles in ${esc(nm)}</span><b class="m">${money(B.bench,2)}</b></div>
       <div><span class="label">Verschil</span><b class="${cls(d)}"><span class="m">${signed(d)}</span> <small>${pct(dp)}</small></b></div></div>
-      <div class="bchart"><svg aria-hidden="true" focusable="false" viewBox="0 0 1000 100" preserveAspectRatio="none"><path d="${L(2)}" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/><path d="${L(1)}" fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>
-      ${xAxisRow(t0,t1)}
+      <div class="pc bench-chart" role="img" aria-label="${esc('Portefeuillevergelijking: eigen portefeuille '+money(B.you,2)+', alles in '+nm+' '+money(B.bench,2)+', verschil '+signed(d))}"><div class="pc-plot"><svg aria-hidden="true" focusable="false" viewBox="0 0 1000 100" preserveAspectRatio="none">${grid}<path class="cpt-chart-reference" d="${L(2)}" fill="none" stroke="var(--cpt-chart-reference)" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/><path class="cpt-chart-primary" d="${L(1)}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div><div class="pc-axis" aria-hidden="true" style="width:${aw.toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${Y(v).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>
+      ${xAxisRow(t0,t1,aw.toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Jouw portfolio</li><li><i class="cpt-key-reference" aria-hidden="true"></i>Alles in ${esc(nm)}</li></ul>
       <p class="note-after hint">${d>=0?`Je doet het <b class="up">beter</b> dan alles in ${esc(nm)}.`:`Met alles in ${esc(nm)} had je <b class="down">meer</b> gehad.`} De vergelijking rekent zonder transactiekosten voor ${esc(nm)}.${B.early?` Voor stortingen vóór ${new Date(B.firstKnown).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})} is de oudst bekende koers gebruikt.`:''}</p>`;
   }
-  return `<div class="card"><h2 class="h3">Vergelijking</h2><p class="hint">Wat als je elke ${hasCashTx()?'storting':'aankoop'} direct in één munt had gestoken?</p>
+  return `<div class="card bench-card"><h2 class="h3">Vergelijking</h2><p class="hint">Wat als je elke ${hasCashTx()?'storting':'aankoop'} direct in één munt had gestoken?</p>
   <label class="bench-label label">Vergelijk met ${sel}</label>${body}</div>`;
 }
 /* ---------- munten vergelijken in één grafiek (wens W27) ---------- */

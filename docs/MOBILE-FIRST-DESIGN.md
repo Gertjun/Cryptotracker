@@ -62,3 +62,6 @@ W63.4c technisch gereed op 2d3fe88 (Tests en PWA-Core validation groen). W63.4d 
 
 
 W63.4d.2: muntvergelijking behoudt kleur én lijnpatroon per munt, krijgt uniforme procentuele rasterlijnen en responsieve hoogte/tijdas, een toegankelijke samenvatting en een melding bij onvoldoende overlappende waarnemingen. Bestaande normalisering en eindpercentages behouden voor geldige koersreeksen. CI en fysieke acceptatie open.
+
+
+W63.4d.3: benchmarkgrafiek met neutrale primaire lijn en gestippelde referentie, centrale hoogte, euro-as, legenda en toegankelijkheidsnaam. In privacymodus wordt de persoonlijke benchmark volledig verborgen. Bestaande benchmarkberekening, inclusief toelichting over kosten en oude koersgegevens, behouden. CI en fysieke acceptatie open.
