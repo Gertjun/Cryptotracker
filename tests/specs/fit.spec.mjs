@@ -76,3 +76,25 @@ test('hoofdbalk toont appnaam, logo, versie en synchronisatiestatus',async({page
   await expect(page.locator('#topbar .header-sync')).toBeVisible();
   await expect(page.locator('#topbar .app-screen-title')).toHaveText('Overzicht');
 });
+
+
+test('portefeuille tijdas past bij smalle en brede schermen, ook in zoom',async({page},testInfo)=>{
+  await openApp(page);await seedTransactions(page);await chartReady(page);
+  const check=async id=>{
+    const labels=page.locator(id+' :is(.pc-x,.pc-xr)>span:visible');
+    const rects=await labels.evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right}}));
+    expect(rects.length).toBeGreaterThanOrEqual(3);
+    for(let i=1;i<rects.length;i++)expect(rects[i].left).toBeGreaterThanOrEqual(rects[i-1].right-1);
+  };
+  for(const w of (isPhone(testInfo)?[320,393]:[768,1024,1920,3840])){
+    await page.setViewportSize({width:w,height:900});await check('#pchart');
+    await page.locator('[data-act=pzoom]').click();await expect(page.locator('#pzchart .pc-plot')).toBeVisible();await check('#pzchart');
+    await page.locator('#zoom [data-act=zoomclose]').click();
+  }
+  await page.locator('#topbar [data-act=privacy]').click();await chartReady(page);
+  await expect(page.locator('#pchart .pc-axis')).toBeHidden();
+  await page.locator('[data-act=pzoom]').click();await expect(page.locator('#pzchart .pc-plot')).toBeVisible();
+  await expect(page.locator('#pzchart .pc-axis')).toBeHidden();
+  await expect(page.locator('#pzInfo')).toContainText('Bedragen verborgen');
+  await expect(page.locator('#pzInfo')).not.toContainText(/€|₿|\\$/);
+});

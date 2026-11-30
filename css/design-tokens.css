@@ -9,3 +9,7 @@
 
 /* W63.4 — shared chart presentation; semantic colors follow each theme. */
 :root{--cpt-chart-axis:var(--muted);--cpt-chart-grid-width:.75px;--cpt-chart-positive:var(--green);--cpt-chart-negative:var(--red)}
+
+:root{--cpt-chart-height:clamp(180px,48vw,220px);--cpt-chart-axis-size:12px;--cpt-chart-zoom-min:180px}
+@media (min-width:700px){:root{--cpt-chart-height:clamp(220px,32vw,320px)}}
+@media (min-width:1000px){:root{--cpt-chart-height:clamp(260px,28vh,360px)}}
