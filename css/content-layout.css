@@ -112,3 +112,7 @@
 #view .rep-details>summary{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
 #view .rep-details>summary::before{content:'›';font-size:20px;color:var(--accent)}
 #view .rep-details[open]>summary::before{transform:rotate(90deg)}
+
+/* W63.8.3: visible period total and independent return disclosures. */
+#view .rep-return .rep-total{margin:12px 0 4px;overflow-wrap:anywhere}
+#view .rep-return .rep-total b{font-variant-numeric:tabular-nums}

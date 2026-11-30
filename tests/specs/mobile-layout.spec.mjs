@@ -439,3 +439,18 @@ test('W63.8 risk details are optional in calm and expanded in full without chang
  await page.evaluate(()=>{settings.density='full';render()});await expect(risk.locator('table')).toBeVisible();await expect(beta.locator('table')).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test('W63.8 return tables disclose independently of zoom and keep the total visible',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='calm';settings.repRet='month';location.hash='#analyse/rendement';render()});
+ const periods=page.locator('[data-rep-detail=return-periods]'),years=page.locator('[data-rep-detail=return-years]');
+ await expect(periods.locator('table')).toBeHidden();await expect(years.locator('table')).toBeHidden();
+ await expect(page.locator('.rep-return .rep-total')).toBeVisible();
+ await expect(page.locator('.rep-return .cc')).toBeVisible();
+ await periods.locator('summary').click();await expect(periods.locator('table')).toBeVisible();
+ await expect(page.locator('#zoom')).toHaveCount(0);
+ await page.evaluate(()=>render());await expect(periods.locator('table')).toBeVisible();await expect(years.locator('table')).toBeHidden();
+ await page.locator('.rep-return [data-act=zoomret]').click();await expect(page.locator('#zoom')).toBeVisible();await page.locator('#zoom [data-act=zoomclose]').click();
+ await page.evaluate(()=>{settings.density='full';render()});await expect(periods.locator('table')).toBeVisible();await expect(years.locator('table')).toBeVisible();
+ expect(errors).toEqual([]);
+});

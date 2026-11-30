@@ -14,7 +14,7 @@ for(const theme of ['dark','light'])test(`geen toegankelijkheidsfouten (${theme=
   await check('Overzicht');
   await page.evaluate(()=>{location.hash='#coin/ethereum'});await check('Munt');
   await page.evaluate(()=>{location.hash='#transacties'});await check('Transacties');
-  for(const t of ['rendement','vergelijken','risico','plannen','administratie']){await page.evaluate(t=>{location.hash='#analyse/'+t},t);await check('Analyse '+t);if(t==='risico'){for(const id of ['risk-table','beta-table']){const detail=page.locator('[data-rep-detail='+id+']');await expect(detail).toBeVisible();if(!(await detail.evaluate(el=>el.open)))await detail.locator('summary').click();await expect(detail.locator('table')).toBeVisible()}await check('Analyse risico details')}}
+  for(const t of ['rendement','vergelijken','risico','plannen','administratie']){await page.evaluate(t=>{location.hash='#analyse/'+t},t);await check('Analyse '+t);if(t==='risico'||t==='rendement'){for(const id of (t==='risico'?['risk-table','beta-table']:['return-periods','return-years'])){const detail=page.locator('[data-rep-detail='+id+']');await expect(detail).toBeVisible();if(!(await detail.evaluate(el=>el.open)))await detail.locator('summary').click();await expect(detail.locator('table')).toBeVisible()}await check('Analyse '+t+' details')}}
   await page.evaluate(()=>{location.hash='';openSettings()});for(const key of ['sync','view','pf','sec','cg','data','about']){await page.locator('[data-setsec='+key+']').click();await check('Instellingen '+key)}
   await page.evaluate(()=>{closeSheet();openTx()});await check('Formulier');
   expect(found,found.join('\n')).toEqual([]);
