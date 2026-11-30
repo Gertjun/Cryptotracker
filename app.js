@@ -288,9 +288,10 @@ function computeCoin(coinId){
     if(isIn(t)){const pr=t.price||0,k=K(txTime(t),t),unit=pr===0&&fee===0?0:(t.qty*pr+fee)/t.qty*k;lots.push({tx:t,remaining:t.qty,unit});totalBought+=pr===0&&fee===0?0:(t.qty*pr+fee)*k}
     else if(t.type==='transfer'){   // overboeking: alleen de netwerkkosten (in munten) verdwijnen uit je bezit
       let left=t.feeQty||0,cost=0;
+      const available=lots.reduce((sum,l)=>sum+(pfOf(l.tx)===pfOf(t)?l.remaining:0),0),invalidTransfer=t.qty>available+1e-12;
       for(const l of lots){if(left<=1e-12)break;if(pfOf(l.tx)!==pfOf(t)||l.remaining<=0)continue;const take=Math.min(l.remaining,left);l.remaining-=take;left-=take;cost+=take*l.unit;if(l.remaining<1e-12)l.remaining=0}
-      if(left>1e-12)incomplete=true;
-      realized-=cost;sellInfo[t.id]={pl:left>1e-12?NaN:cost?-cost:null,cost,pct:null,transfer:true,oversold:left>1e-12};
+      if(left>1e-12||invalidTransfer)incomplete=true;
+      realized-=cost;sellInfo[t.id]={pl:left>1e-12||invalidTransfer?NaN:cost?-cost:null,cost,pct:null,transfer:true,oversold:left>1e-12||invalidTransfer};
     }
     else{
       let left=t.qty,cost=0;
@@ -2000,7 +2001,7 @@ function coinStates(id){
     if(txTime(t)>Date.now())continue;
     const fee=t.fee||0;
     if(isIn(t)){lots.push({pf:pfOf(t),rem:t.qty,unit:(t.price||0)===0&&fee===0?0:(t.qty*(t.price||0)+fee)/t.qty*K(txTime(t),t)});q+=t.qty}
-    else if(t.type==='transfer'){let left=t.feeQty||0,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}if(left>1e-12)incomplete=true;real-=c;q-=(t.feeQty||0)-left}
+    else if(t.type==='transfer'){let left=t.feeQty||0,c=0;const available=lots.reduce((sum,l)=>sum+(l.pf===pfOf(t)?l.rem:0),0);if(t.qty>available+1e-12)incomplete=true;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}if(left>1e-12)incomplete=true;real-=c;q-=(t.feeQty||0)-left}
     else{let left=t.qty,c=0;for(const l of lots){if(left<=1e-12)break;if(l.pf!==pfOf(t)||l.rem<=0)continue;const k=Math.min(l.rem,left);l.rem-=k;left-=k;c+=k*l.unit}const m=t.qty-left;if(left>1e-12||!validSaleFee(t))incomplete=true;real+=(m*t.price-fee*(t.qty?m/t.qty:1))*K(txTime(t),t)-c;q-=m}
     st.push([txTime(t),Math.max(0,q),lots.reduce((s,l)=>s+(l.rem>0?l.rem*l.unit:0),0),incomplete?NaN:real,incomplete]);
   }

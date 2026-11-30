@@ -53,3 +53,13 @@ test('EA-02 BTC history warning covers received coins with basis or fees, not ze
  assert.equal(setup({unit:'BTC',txs:[{...base,price:100}],hist:{bitcoin:{[Math.floor(t/DAY)]:[t,40000]}}}).btcHistoryMissing(),false);
  assert.equal(setup({unit:'EUR',txs:[{...base,price:100}]}).btcHistoryMissing(),false);
 });
+
+// W58: a transfer cannot move more than its own portfolio holds, even without network fees.
+test('W58 transfer above portfolio holdings suppresses current and historical returns',()=>{
+ for(const fee of [0,.1]){
+  const txs=[trade('a','buy',1,100,'2026-01-01'),trade('b','buy',5,200,'2026-01-01','B'),trade('c','transfer',2,0,'2026-01-02','A',0,'X','Y',fee)];
+  const before=JSON.stringify(txs),api=ledger(txs),c=api.computeCoin('x');
+  assert.equal(c.incomplete,true);assert.ok(Number.isNaN(c.realized));assert.ok(Number.isNaN(c.sellInfo.c.pl));assert.equal(api.portfolio().unreal,null);assert.equal(api.coinStates('x').at(-1)[4],true);assert.equal(JSON.stringify(txs),before);
+ }
+});
+test('W58 full-balance transfer without fee remains valid',()=>fifoCheck(ledger([trade('a','buy',1,100,'2026-01-01'),trade('b','transfer',1,0,'2026-01-02','A',0,'X','Y',0)]),1,100,0));
