@@ -15,7 +15,7 @@ for(const theme of ['dark','light'])test(`geen toegankelijkheidsfouten (${theme=
   await page.evaluate(()=>{location.hash='#coin/ethereum'});await check('Munt');
   await page.evaluate(()=>{location.hash='#transacties'});await check('Transacties');
   for(const t of ['rendement','vergelijken','plannen','administratie']){await page.evaluate(t=>{location.hash='#analyse/'+t},t);await check('Analyse '+t)}
-  await page.evaluate(()=>{location.hash='';openSettings()});await check('Instellingen');
+  await page.evaluate(()=>{location.hash='';openSettings()});for(const key of ['sync','view','pf','sec','cg','data','about']){await page.locator('[data-setsec='+key+']').click();await check('Instellingen '+key)}
   await page.evaluate(()=>{closeSheet();openTx()});await check('Formulier');
   expect(found,found.join('\n')).toEqual([]);
 });
@@ -32,7 +32,7 @@ for(const [th,naam] of Object.entries(EXTRA))test(`geen toegankelijkheidsfouten 
   await page.evaluate(()=>{location.hash='#coin/ethereum'});await check('Munt');
   await page.evaluate(()=>{location.hash='#transacties'});await check('Transacties');
   await page.evaluate(()=>{location.hash='#analyse/rendement'});await check('Analyse');
-  await page.evaluate(()=>{location.hash='';openSettings()});await check('Instellingen');
+  await page.evaluate(()=>{location.hash='';openSettings()});for(const key of ['sync','view','pf','sec','cg','data','about']){await page.locator('[data-setsec='+key+']').click();await check('Instellingen '+key)}
   expect(found,found.join('\n')).toEqual([]);
 });
 

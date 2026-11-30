@@ -2558,7 +2558,7 @@ function deleteTx(){
 }
 
 // Instellingen in onderdelen (D46): op de laptop en iPad links de lijst, rechts de blokken van het gekozen onderdeel.
-// Op de telefoon staat alles onder elkaar (de lijst is daar verborgen). Het gekozen onderdeel staat in settings.setSec (per apparaat).
+// Op alle schermen is één categorie zichtbaar; formulieren blijven gemonteerd. Het gekozen onderdeel staat in settings.setSec (per apparaat).
 const SETSECS=[['sync','Synchronisatie','Koppeling met GitHub, andere apparaten en eerdere versies'],['view','Weergave','Thema en valuta'],['pf','Portefeuilles','Aparte portefeuilles toevoegen en wijzigen'],['sec','Beveiliging','App-vergrendeling met Face ID of passkey'],['cg','Koersdata en markt','CoinGecko-sleutel, koersarchief en marktsentiment'],['data','Gegevens','Back-up en wissen'],['about','Over de app','Versie, wijzigingen en installeren']];
 const curSetSec=()=>SETSECS.some(x=>x[0]===settings.setSec)?settings.setSec:'sync';
 function coreSyncStatus(){
@@ -2585,7 +2585,7 @@ function setSecStatus(k){
   return dot('off','v'+APP_VERSION.split(' ')[0]);
 }
 function setNavHTML(){const cur=curSetSec();
-  return SETSECS.map(([k,t,d])=>`<li><button type="button" class="set-item" data-setsec="${k}"${k===cur?' aria-current="true"':''}><span class="si-t">${t}</span>${setSecStatus(k)}<span class="si-d">${d}</span>${ICONS.back}</button></li>`).join('')}
+  return SETSECS.map(([k,t,d])=>`<li><button type="button" class="set-item" data-setsec="${k}" aria-controls="set-pane-${k}"${k===cur?' aria-current="true"':''}><span class="si-t">${t}</span>${setSecStatus(k)}<span class="si-d">${d}</span>${ICONS.back}</button></li>`).join('')}
 function updSetNav(){const n=$('#setNav');if(n)keepFocus(()=>{n.innerHTML=setNavHTML()})}
 function showSetSec(k){settings.setSec=k;saveSettings();
   document.querySelectorAll('.set-pane').forEach(el=>el.classList.toggle('on',el.dataset.pane===k));
@@ -2598,7 +2598,7 @@ function showSetSec(k){settings.setSec=k;saveSettings();
 function renderSettings(){
   const g=settings.gh;
   const pks=lockCfg?.pks||[];
-  const cur=curSetSec(),pane=(k,html)=>`<div class="set-pane${k===cur?' on':''}" data-pane="${k}">${html}</div>`;
+  const cur=curSetSec(),pane=(k,html)=>`<div class="set-pane${k===cur?' on':''}" data-pane="${k}" id="set-pane-${k}">${html}</div>`;
   $('#topbar').innerHTML=setTopbarHTML();
   $('#view').innerHTML=`<div class="set-wrap" id="setView"><nav class="set-nav" aria-label="Onderdelen van Instellingen"><ul id="setNav">${setNavHTML()}</ul></nav><div class="set-panes">
   ${pane('sync',`<section class="card" aria-labelledby="st_sync"><h2 class="h3" id="st_sync">Synchronisatie via GitHub</h2>
@@ -3219,7 +3219,7 @@ document.addEventListener('click',e=>{
     case 'setback':location.hash=setFrom&&setFrom!=='#instellingen'?setFrom:'';break;
     case 'pfpick':openPfPick();break;
     case 'pfset':closeSheet();setPf(a.dataset.id);break;
-    case 'pfmanage':openSettings();setTimeout(()=>$('[data-act="pfedit"]')?.scrollIntoView({block:'center'}),50);break;
+    case 'pfmanage':openSettings();showSetSec('pf');setTimeout(()=>$('[data-act="pfedit"]')?.scrollIntoView({block:'center'}),50);break;
     case 'pfedit':openPfEdit(a.dataset.id);break;
     case 'pfsave':savePf(a.dataset.id);break;
     case 'pfdel':delPf(a.dataset.id);break;

@@ -343,11 +343,17 @@ test('W63.7 mobile settings categories are reachable without replacing unsaved f
  await repo.fill('example/unsaved');
  await nav.locator('[data-setsec=view]').click();
  await expect(nav.locator('[data-setsec=view]')).toHaveAttribute('aria-current','true');
+ await expect(nav.locator('[data-setsec=view]')).toHaveAttribute('aria-controls','set-pane-view');
+ await expect(repo).toBeHidden();
+ await expect(page.locator('.set-pane:visible')).toHaveCount(1);
  await expect(page.locator('#st_view')).toBeInViewport();
  await page.locator('#s_density').scrollIntoViewIfNeeded();
  await expect(page.locator('#s_density')).toBeInViewport();
  await nav.locator('[data-setsec=sync]').click();
+ await expect(repo).toBeVisible();
  await expect(repo).toHaveValue('example/unsaved');
+ await expect(page.locator('#st_view')).toBeHidden();
+ await expect(page.locator('.set-pane:visible')).toHaveCount(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });

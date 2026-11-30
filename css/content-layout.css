@@ -78,3 +78,8 @@
   #view .set-item[aria-current]{background:var(--card2)}
   #view .set-pane{scroll-margin-top:100px}
 }
+
+/* W63.7.2: one selected settings category on narrow screens, as on desktop. */
+@media (max-width:699px), (max-width:999px) and (max-height:699px){
+  #view .set-pane:not(.on){display:none}
+}
