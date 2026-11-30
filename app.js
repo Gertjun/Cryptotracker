@@ -1537,6 +1537,19 @@ function exportCard(){
 }
 
 /* ---------- controle van je gegevens ---------- */
+// Een latere eerste kasboeking kan eerdere trades retrospectief herclassificeren.
+// Behoud de bestaande uniforme rekenbasis, maar maak ontbrekende openingskas zichtbaar.
+function cashOpeningIssues(txs,now=Date.now()){
+  const firstCash=new Map(),firstTrade=new Map();
+  for(const t of txs){
+    const ts=txTime(t);if(!Number.isFinite(ts)||ts>now)continue;
+    const map=isCash(t.type)?firstCash:(t.type==='buy'||t.type==='sell')?firstTrade:null;
+    if(!map)continue;
+    const pf=pfOf(t),prev=map.get(pf);
+    if(!prev||ts<txTime(prev))map.set(pf,t);
+  }
+  return [...firstTrade].filter(([pf,t])=>firstCash.has(pf)&&txTime(t)<txTime(firstCash.get(pf))).map(([pf,t])=>({pf,trade:t,cash:firstCash.get(pf)}));
+}
 function dataIssues(){
   const out=[],txs=TX(),invalid=txs.map(t=>({t,err:backupTransactionError(t)})).filter(x=>x.err),d=ts=>new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}),S=t=>esc((t.symbol||'').toUpperCase());
   for(const {t,err} of invalid)out.push({lvl:'warn',t:'Ongeldige transactie ('+esc(err)+'). Controleer de invoer; financiële uitkomsten kunnen onbetrouwbaar zijn.',tx:typeof t?.id==='string'?t.id:undefined});
@@ -1547,6 +1560,7 @@ function dataIssues(){
   if(p.incomplete)out.push({lvl:'warn',t:'Financiële stand onvolledig: onvoldoende geregistreerd bezit of ongeldige kosten. Rendement is niet betrouwbaar.'});
   if(p.missing)out.push({lvl:'warn',t:'Actuele waardering onvolledig: een of meer koersen ontbreken. Rendement kan niet volledig worden berekend.'});
   if(btcHistoryMissing())out.push({lvl:'warn',t:'Historische Bitcoin-koersen ontbreken. Afhankelijke bedragen in BTC zijn onbekend.'});
+  for(const issue of cashOpeningIssues(txs))out.push({lvl:'warn',t:esc(pfName(issue.pf))+': transacties vóór de eerste kasboeking. Historische cash en netto-inleg gebruiken de huidige kasadministratie; controleer of de openingskas of eerdere stortingen ontbreken.',tx:issue.trade.id});
   const knownPf=new Set(pfList().map(p=>p.id));
   for(const t of txs)if(!knownPf.has(pfOf(t)))out.push({lvl:'warn',t:'Transactie verwijst naar een onbekende portefeuille.',tx:t.id});
   if(p.hasCash&&p.cash<-0.005)out.push({lvl:'warn',t:`Je cash staat negatief (${money(p.cash,2)}). Er ontbreekt een storting, of een aankoop of de kosten zijn te hoog ingevoerd.`,act:'cashtx'});
@@ -1573,7 +1587,9 @@ function dataIssues(){
   const seen={};for(const t of TX()){const k=JSON.stringify([pfOf(t),t.type,t.coinId,t.qty??t.amount,t.price??null,t.fee??0,t.feeQty??0,t.acct||'',t.to||'',Math.floor(txTime(t)/60000)]);if(seen[k])out.push({lvl:'info',t:`Mogelijk dubbel ingevoerd: ${TYPE_L[t.type]} ${isCash(t.type)?money(t.amount,2):qtyf(t.qty)+' '+S(t)} op ${d(txTime(t))}.`,tx:t.id});seen[k]=1}
   TX().filter(t=>t.type==='receive'&&/externe wallet/i.test(t.note||'')).slice(0,3).forEach(t=>out.push({lvl:'info',t:`${qtyf(t.qty)} ${S(t)} van een externe wallet (${d(txTime(t))}) staat op aankoopprijs € 0. Was dit een aankoop elders, voer die dan in als Koop.`,tx:t.id}));
   if(syncState.s==='err')out.push({lvl:'info',t:`GitHub-synchronisatie mislukt: ${esc(syncState.msg)}.`,act:'settings'});
-  if(data.txs.length&&!(settings.gh.token&&settings.gh.repo)&&Date.now()-(settings.lastExport||0)>60*864e5)out.push({lvl:'info',t:'Je gegevens staan alleen op dit apparaat. Maak een back-up of zet GitHub-synchronisatie aan.',act:'export'});
+  const coreSync=coreMode?coreRuntime?.getSyncInfo?.():null;
+  const syncConfirmed=coreMode?Boolean(coreSync?.enabled&&coreSync?.configured&&Number.isFinite(coreSync.lastSyncAt)&&coreSync.lastSyncAt>0):Boolean(settings.gh.token&&settings.gh.repo&&settings.gh.pass&&settings.lastGh>0);
+  if(data.txs.length&&!syncConfirmed&&Date.now()-(settings.lastExport||0)>60*864e5)out.push({lvl:'info',t:'Geen bevestigde synchronisatie of recente back-up. Maak een back-up of controleer GitHub-synchronisatie.',act:'export'});
   return out.sort((a,b)=>(a.lvl==='warn'?0:1)-(b.lvl==='warn'?0:1));
 }
 function issuesList(list){return list.map(i=>{const el=i.tx||i.act?'button':'div';return `<${el}${el==='button'?' type="button"':''} class="iss ${i.lvl}"${i.tx?` data-tx="${esc(i.tx)}"`:i.act?` data-act="${i.act}"`:''}><b aria-hidden="true">${i.lvl==='warn'?'⚠':'ℹ'}</b><span>${i.lvl==='warn'?'<span class="sr-only">Waarschuwing: </span>':''}${i.t}</span>${i.tx||i.act?'<span class="go" aria-hidden="true">›</span>':''}</${el}>`}).join('')}

@@ -93,3 +93,10 @@ test('W58 mixed monthly goal inflow includes direct trades in cashless portfolio
  const fn=Function('TX','hasCashTx','Date','pStart','txTime','isCash','noCashPf','cashEffect','txTotal',part('function monthlyInflow(','function goalsHTML(')+';return monthlyInflow')(()=>txs,()=>true,D,()=>Date.parse('2026-01-01'),t=>Date.parse(t.date),t=>['deposit','withdraw'].includes(t),cash.noCashPf,cash.cashEffect,t=>t.qty*t.price);
  close(fn(),1053);
 });
+
+test('W61 cash opening diagnostic is portfolio-specific and ignores future cash',()=>{
+ const txs=[trade('a','buy',1,100,'2026-01-01','A'),{id:'d',type:'deposit',pf:'A',amount:500,date:'2026-02-01'},trade('b','buy',1,200,'2026-01-01','B'),{id:'e',type:'deposit',pf:'B',amount:500,date:'2026-04-01'},{id:'f',type:'deposit',pf:'C',amount:500,date:'2026-01-01'},trade('c','buy',1,200,'2026-01-02','C')];
+ const before=JSON.stringify(txs),fn=Function('txTime','isCash','pfOf',part('function cashOpeningIssues(','function dataIssues(')+';return cashOpeningIssues')(t=>Date.parse(t.date),t=>['deposit','withdraw'].includes(t),t=>t.pf||'main');
+ assert.deepEqual(fn(txs,Date.parse('2026-03-01')).map(x=>[x.pf,x.trade.id,x.cash.id]),[['A','a','d']]);
+ assert.equal(JSON.stringify(txs),before);
+});
