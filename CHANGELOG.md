@@ -3,7 +3,8 @@
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
 ## 4.4.0 – ontwikkelbranch (30 november 2026)
-- W63.4 eerste stap: rustige primaire portfoliolijn, gestippelde referentie, legenda in beide weergaven en centrale grafiektokens. CI en fysieke acceptatie open.
+- W63.4: uniforme grafiektokens, rustige primaire lijn, gestippelde referentie, responsieve assen en legenda's in normale en vergrote weergaven; optionele aankoop- en verkoopmarkeringen, onderscheidende muntlijnpatronen, grafiekprivacy en toegankelijke bediening. Ook benchmark, periodiek rendement, verdeling, historische inleg, kalender, doelen en marktsentiment geharmoniseerd.
+- Technische grafiekvalidatie geslaagd op `bc47ed0` (Tests 46460904461, PWA-Core validation 46460904455). Zes breedtes en contrast van primaire lijn/referentie/assen in zes thema's getest binnen de vastgelegde scope. Fysieke acceptatie en individuele categoriekleuren nog open; geen release.
 
 ## 4.4.0 – 25 november 2026 (releasekandidaat)
 - PWA-Core v1.4.0: gedeelde QR-koppeling zonder pincode of wachtwoord via de ontgrendelde kluis, inclusief tekstfallback en ontvangst vanaf het startscherm.

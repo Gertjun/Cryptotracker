@@ -20,7 +20,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 0 – Uitgangssituatie | W56, W55, W49 | Statische audit vastgelegd; CI/release en fysieke acceptatie open |
 | 1 – Betrouwbaarheid | W57–W61 | Technisch geaccepteerd met beperking; historische kasbasis naar W62; fysieke acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
-| 3 – Mobile-first | W63, W37 | W63.1–W63.3 technisch gereed; W63.4 grafieken in uitvoering; fysieke acceptatie open |
+| 3 – Mobile-first | W63, W37 | W63.1–W63.4 technisch gereed (grafieken op bc47ed0); overige mobile-first werkzaamheden en fysieke acceptatie open |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
 | 5 – Risico en plannen | W65, W46, W43, W23 | Gepland |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
