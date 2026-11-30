@@ -26,3 +26,6 @@ Basis: main b4266226f68777a96eeb3c4dd4384ecdc5a96813, app 4.4.0, Core 1.4.0.
 
 ## W63.1 implementatie
 Centrale app-eigen tokens in css/design-tokens.css, standaard donker/licht volgens overeengekomen palet; overige vier thema's behouden. Scriptvoorbeeld en browserkleur aangepast; CSS offline precache. Integrale contrast- en fysieke beoordeling volgt. Geen Core-pinwijziging.
+
+### Contrastcorrectie W63.1
+De lichte positieve tekstkleur is aangepast van #227A52 naar #17633F nadat axe onvoldoende contrast meldde op munt- en transactieschermen. Bestaande toegankelijkheidstests blijven ongewijzigd; CI-verificatie vereist.
