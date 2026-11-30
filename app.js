@@ -2286,7 +2286,6 @@ function pfAlt(res){const a=res.pts[0],z=res.pts[res.pts.length-1],ch=a[1]?(z[1]
   return `Grafiek portfoliowaarde, ${RANGE_L[settings.pRange]||''}: van ${money(a[1],2)} naar ${money(z[1],2)}${ch!=null?' ('+pct(ch)+')':''}. Geïnvesteerd aan het eind: ${money(z[2],2)}.`}
 // Grafiekweergave "Per munt": een lijn per munt (de 6 grootste, de rest samen als Overig) en voor cash
 const PAL=['#4f8cff','#1fd17a','#f5b942','#b56cff','#ff7a59','#34c6d3','#8b93a5'];
-const ASSET_DASH=['','7 3','2 3','8 3 2 3','12 4','5 2 1 2','3 5'];
 // '% Totaal': op elk moment je ongerealiseerde resultaat ten opzichte van wat je op dat moment had geïnvesteerd
 // (waarde crypto − geïnvesteerd) / geïnvesteerd; het laatste punt is gelijk aan het percentage bij 'Totaal ongerealiseerd'.
 function unrealizedReturnSeries(res){const v=res.pts.map(p=>{const x=p[4];return x&&x.inv>0.005?(x.v-x.inv)/x.inv*100:null});return[{id:'__tot',name:'Portfolio',col:'var(--cpt-chart-primary)',v}]}
@@ -2299,7 +2298,7 @@ function assetSeries(res,pct){
   if(pct)return top.map((id,i)=>{const v=pts.map(p=>{const c=p[4].costs?.[id],w=p[4].coins?.[id];return c>0.005&&w>0?(w/c-1)*100:null});return v.some(x=>x!=null)?{id,name:allocKeyInfo(id).sym,col:PAL[i],v}:null}).filter(Boolean);
   const S=top.map((id,i)=>({id,name:allocKeyInfo(id).sym,col:PAL[i],v:pts.map(p=>p[4].coins[id]||0)}));
   if(rest.length)S.push({id:'__rest',name:'Overig',col:PAL[6],v:pts.map(p=>rest.reduce((s,id)=>s+(p[4].coins[id]||0),0))});
-  if(hasCashTx()&&pts.some(p=>Math.abs(p[4].cash)>0.005))S.push({id:'__cash',name:'Cash',col:'var(--muted)',dash:true,v:pts.map(p=>p[4].cash)});
+  if(hasCashTx()&&pts.some(p=>Math.abs(p[4].cash)>0.005))S.push({id:'__cash',name:'Cash',col:'var(--muted)',v:pts.map(p=>p[4].cash)});
   return S}
 function paintAssets(wrap,res,o){
   const pts=res.pts,big=!!o.big;
@@ -2315,8 +2314,7 @@ function paintAssets(wrap,res,o){
   const pLbl=v=>(v>0?'+':v<0?'−':'')+(d=>new Intl.NumberFormat('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d}))(A.step<1?Math.max(1,Math.ceil(-Math.log10(A.step)-1e-9)):0).format(Math.abs(v))+'%';
   const labs=ticks.map(v=>pc?pLbl(v):tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
   const grid=ticks.map(v=>`<line class="pc-grid${pc&&Math.abs(v)<1e-9?' z':''}" x1="0" x2="${W}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
-  S.forEach((s,i)=>s.pattern=o.tot?'':s.dash?'4 4':ASSET_DASH[i%ASSET_DASH.length]);
-  const lines=S.map(s=>`<path${o.tot?' class="cpt-chart-primary"':''} d="${s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+X(pts[i][0]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" style="stroke:${s.col}" stroke-width="${o.tot?2.4:2}" ${s.pattern?`stroke-dasharray="${s.pattern}" `:''}vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
+  const lines=S.map(s=>`<path${o.tot?' class="cpt-chart-primary"':''} d="${s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+X(pts[i][0]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" style="stroke:${s.col}" stroke-width="${o.tot?2.4:2}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
   const xs=big?[0,.25,.5,.75,1].map(k=>t0+k*(t1-t0)):[];
   wrap.innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${grid}${lines}
     <line class="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="#8b93a5" vector-effect="non-scaling-stroke" style="display:none"/></svg>${big?`<div class="pc-x" aria-hidden="true">${xs.map((t,i)=>`<span style="left:${(i*25)}%">${xFmt(t,t1-t0)}</span>`).join('')}</div>`:''}</div>
@@ -2326,7 +2324,7 @@ function paintAssets(wrap,res,o){
 }
 function pfLegend(){return `<ul class="pa-legend cpt-pf-legend">${settings.privacy?`<li><i class="cpt-key-primary" aria-hidden="true"></i>${hasCashTx()?'Totale waarde':'Portefeuillewaarde'}</li>`:'<li><i class="cpt-key-positive" aria-hidden="true"></i>Boven inleg</li><li><i class="cpt-key-negative" aria-hidden="true"></i>Onder inleg</li>'}<li><i class="cpt-key-reference" aria-hidden="true"></i>${hasCashTx()?'Netto-inleg':'Geïnvesteerd'}</li></ul>`}
 // Legenda met de waarde per munt op het gekozen moment (standaard: nu)
-function assetLegend(g,i){return `<ul class="pa-legend">${g.S.map(s=>`<li><svg class="cmp-key" aria-hidden="true" focusable="false" viewBox="0 0 24 6"><path d="M0 3H24" stroke="${s.col}" stroke-width="2.5" stroke-dasharray="${s.pattern||''}"/></svg>${esc(s.name)} ${settings.privacy?'':`<b class="${g.pct?cls(s.v[i]):'m'}">${g.pct?pct1(s.v[i]):money(s.v[i],2)}</b>`}</li>`).join('')}</ul>`}
+function assetLegend(g,i){return `<ul class="pa-legend">${g.S.map(s=>`<li><svg class="cmp-key" aria-hidden="true" focusable="false" viewBox="0 0 24 6"><path d="M0 3H24" stroke="${s.col}" stroke-width="2.5"/></svg>${esc(s.name)} ${settings.privacy?'':`<b class="${g.pct?cls(s.v[i]):'m'}">${g.pct?pct1(s.v[i]):money(s.v[i],2)}</b>`}</li>`).join('')}</ul>`}
 function assetAlt(g){const n=g.pts.length-1;if(g.tot)return `Grafiek resultaat ten opzichte van geïnvesteerd, ${RANGE_L[settings.pRange]||''}: van ${pct1(g.S[0].v.find(x=>x!=null))} naar ${pct1(g.S[0].v[n])}.`;return g.pct?`Grafiek resultaat per munt in procenten, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} ${pct1(s.v[n])}`).join('; ')}.`
   :`Grafiek waarde per munt, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} van ${money(s.v[0],2)} naar ${money(s.v[n],2)}`).join('; ')}.`}
 const pviewSeg=()=>`<span class="seg mini pview" role="group" aria-label="Grafiekweergave">${[['total','€ Totaal'],['ptotal','% Totaal'],['assets','€ per munt'],['pct','% per munt']].map(([v,l])=>`<button type="button" data-act="pview" data-v="${v}" class="${(settings.pView||'total')===v?'on':''}" aria-pressed="${(settings.pView||'total')===v}">${l}</button>`).join('')}</span>`;

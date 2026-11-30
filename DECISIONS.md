@@ -455,3 +455,5 @@ Praktijkbevinding na 5.0.1: neutrale totale-waardelijn en legenda-item overbodig
 - W20 UI: Analyse > Vergelijken, percentages leeg totdat de gebruiker ze kiest (−99,99 t/m 100), apparaatinstellingen via bestaande opslag, geen nieuwe gedeelde financiële velden. Vergelijking deelt de gecontroleerde kasbasis met XIRR en vermijdt onnodige TWR-dagberekening. Privacy verbergt invoer en resultaten. Browservalidatie nog open.
 
 - W21/W5/W40: koersdrawdown per munt over beschikbare archiefwaarnemingen (geen claim op volledige all-time historie), eurokosten per broker/jaar en aankoopkostenpercentage, muntnetwerkkosten apart als aantal overboekingen; verkoopstatistiek op bestaande FIFO-resultaten, onbekende verkopen uitgesloten. Nieuwe kaarten in Analyse > Rendement, privacy behouden. Referentiegevallen toegevoegd; integratievalidatie open.
+
+- Gebruikerswens 30 november: € Per munt en % Per munt op Overzicht gebruiken uitsluitend volle, verschillend gekleurde lijnen, inclusief Cash/Overig en legenda, ook in zoom. Referentielijnen, totaalresultaat en afzonderlijke muntvergelijking ongewijzigd. Opgenomen in fase 4 zonder aparte release.

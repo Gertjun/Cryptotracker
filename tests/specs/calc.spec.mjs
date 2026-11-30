@@ -127,3 +127,17 @@ test('W63.4d total return uses one neutral line without changing the values',asy
  const result=await page.evaluate(()=>{const el=document.createElement('div'),now=Date.now();const res={pts:[[now-864e5,90,100,0,{inv:100,v:90}],[now,110,100,0,{inv:100,v:110}]]};const g=paintAssets(el,res,{pct:true,tot:true});const values=g.S[0].v;const count=el.querySelectorAll('path.cpt-chart-primary').length,clips=el.querySelectorAll('clipPath').length,stroke=el.querySelector('path.cpt-chart-primary').style.stroke;const absent=paintAssets(el,{pts:res.pts.map(p=>[p[0],0,0,0,{inv:0,v:0}])},{pct:true,tot:true});return {values,count,clips,stroke,absent:absent===null}});
  expect(result.values).toEqual([-10,10]);expect(result.count).toBe(1);expect(result.clips).toBe(0);expect(result.stroke).toBe('var(--cpt-chart-primary)');expect(result.absent).toBe(true);
 });
+
+test('Overzicht per munt: solid coloured lines and legend in both chart sizes',async({page})=>{
+ await openApp(page);await seedTransactions(page);
+ const results=await page.evaluate(()=>{
+   const now=Date.now(),el=document.createElement('div'),legend=document.createElement('div');
+   const res={pts:[0,1].map(i=>[now-(1-i)*864e5,100+i*10,100,0,{coins:{bitcoin:60+i*5,ethereum:40+i*5},costs:{bitcoin:50,ethereum:35},cash:0}])};
+   return [false,true].flatMap(pct=>[false,true].map(big=>{
+     const g=paintAssets(el,res,{pct,big});legend.innerHTML=assetLegend(g,1);
+     const lines=[...el.querySelectorAll('.pc-plot path')],keys=[...legend.querySelectorAll('path')];
+     return {count:lines.length,keys:keys.length,dashed:[...lines,...keys].some(p=>!!p.getAttribute('stroke-dasharray')),colors:new Set(lines.map(p=>p.style.stroke)).size};
+   }));
+ });
+ for(const r of results)expect(r).toEqual({count:2,keys:2,dashed:false,colors:2});
+});
