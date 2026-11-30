@@ -2333,10 +2333,64 @@ async function drawChart(c){
   let pts;
   try{pts=await fetchChart(c.coinId,settings.range);if(settings.range==='max')pts=withHist(c.coinId,pts)}catch(e){if(my===chartToken&&$('#chart'))$('#chart').innerHTML=`<div class="chart-msg">${esc(e.message)}</div>`;return}
   if(my!==chartToken||!$('#chart'))return;
+  pts=pts.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=Date.now()).sort((a,b)=>a[0]-b[0]);
   if(!pts.length){$('#chart').innerHTML='<div class="chart-msg">Geen koersdata</div>';return}
   return inUnit(()=>{   // tekenen in de gekozen weergave-eenheid (koers in bitcoin: koers ÷ bitcoinkoers van dat moment)
-  c=computeCoin(c.coinId);if(unitNow()==='BTC'){pts=pts.map(p=>[p[0],p[1]*K(p[0])]);if(pts.some(p=>!Number.isFinite(p[1]))){$('#chart').innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: historische Bitcoin-koersen ontbreken.</div>';return}}
-  if(c.price!=null&&c.quote.status==='observed'&&Date.now()-pts[pts.length-1][0]>6e4)pts=[...pts,[Date.now(),c.price]];
+  c=computeCoin(c.coinId);
+  if(c.price!=null&&c.quote.status==='observed'&&c.quote.ts>pts[pts.length-1][0])pts=[...pts,[c.quote.ts,c.price]];
+  if(unitNow()==='BTC'){pts=pts.map(p=>[p[0],p[1]*K(p[0])]);if(pts.some(p=>!Number.isFinite(p[1]))){$('#chart').innerHTML='<div class="chart-msg">Grafiek niet beschikbaar: historische Bitcoin-koersen ontbreken.</div>';return}}
+  // Historische punten blijven waarnemingen; geen extrapolatie naar nu.
+  const stale=Date.now()-pts[pts.length-1][0]>=15*6e4;
+  const format=v=>{if(!Number.isFinite(v))return '–';const n=v*unitF();return (unitNow()==='BTC'?'₿':unitNow()==='USD'?'
+  const W=360,H=190,pt=14,pb=14;
+  const t0=pts[0][0],t1=pts[pts.length-1][0];
+  let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
+  const avg=!settings.privacy&&c.qty>1e-12?c.avg:null;
+  // Stip = prijs incl. kosten (betaald ÷ aantal), net als de gemiddelde aankoopprijs
+  const buys=settings.pMarkers&&!settings.privacy?c.txs.filter(t=>t.type==='buy').map(t=>({t:txTime(t),p:atT(txTotal(t)/t.qty,t),k:atT(t.price,t)})).filter(b=>b.t>=t0&&b.t<=t1&&Number.isFinite(b.p)):[];
+  const showAvg=avg&&avg>lo*0.6&&avg<hi*1.4;
+  if(showAvg){lo=Math.min(lo,avg);hi=Math.max(hi,avg)}
+  buys.forEach(b=>{lo=Math.min(lo,b.p);hi=Math.max(hi,b.p)});
+  if(hi===lo){hi*=1.01;lo*=0.99}
+  const pad=(hi-lo)*.06;lo=Math.max(0,lo-pad);hi+=pad;
+  const X=t=>(t-t0)/(t1-t0||1)*W,Y=v=>pt+(1-(v-lo)/(hi-lo))*(H-pt-pb);
+  const col='var(--cpt-chart-primary)';
+  const gaps=pts.slice(1).map((p,i)=>p[0]-pts[i][0]).filter(v=>v>0).sort((a,b)=>a-b);
+  const cadence=gaps[Math.floor(gaps.length/2)]||864e5,limit=Math.max(3*cadence,settings.range==='max'?3*864e5:0);
+  const broken=pts.some((p,i)=>i>0&&p[0]-pts[i-1][0]>limit);
+  const d=pts.map((p,i)=>(i&&p[0]-pts[i-1][0]<=limit?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+  // y-as: ronde koersen in de gekozen eenheid, met hulplijnen (zoals de portfoliografiek)
+  const f=unitF(),A=axisTicks(lo*f,hi*f,4),ticks=A.t.map(v=>v/f).filter(v=>Y(v)>=2&&Y(v)<=H-2);
+  const labs=ticks.map(v=>Math.abs(v*f)>0&&Math.abs(v*f)<1e-12?format(v):tickLbl(v*f,A.step)),aw=Math.max(...labs.map(l=>l.length),4);
+  const grid=ticks.map(v=>`<line class="pc-grid" x1="0" x2="${W}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
+  $('#chart').innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    ${grid}
+    <path class="cpt-chart-primary" d="${d}" fill="none" stroke="${col}" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    ${showAvg?`<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--cpt-chart-reference)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`:''}
+    <line id="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--cpt-chart-reference)" vector-effect="non-scaling-stroke" style="display:none"/>
+  </svg>
+  ${buys.map(b=>`<span title="Aankoop ${fmtDate(new Date(b.t).toISOString().slice(0,10))}: ${money(b.p)} incl. kosten (koers ${priceF(b.k)})" class="buy-dot" style="left:calc(${X(b.t)/W*100}% - 5px);top:calc(${(Y(b.p)/H*100).toFixed(2)}% - 5px)"></span>`).join('')}
+  ${showAvg?`<span class="avg-lbl m" style="top:calc(${(Y(avg)/H*100).toFixed(2)}% - 18px)">gem. ${money(avg)}</span>`:''}</div>
+  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Aankoopmarkeringen: prijs inclusief kosten</li>':''}</ul>${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
+  // scrubben (alleen over het grafiekvlak, niet over de y-as)
+  const wrap=$('#chart').querySelector('.pc-plot'),line=wrap.querySelector('#cur');
+  const when=p=>new Date(p[0]).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const reset=()=>{line.style.display='none';$('#pxMain').textContent=format(c.price);$('#pxSub').className=cls(c.ch24);$('#pxSub').innerHTML=`${pct(c.ch24)} <span class="sym">24 uur</span>`};
+  const point=p=>{$('#pxMain').textContent=format(p[1]);const ch=(p[1]/pts[0][1]-1)*100;$('#pxSub').className=cls(ch);$('#pxSub').innerHTML=`${pct(ch)} <span class="sym">${esc(when(p))}</span>`};
+  const n=pts.length;let keyboard=false,index=n-1;
+  const aria=i=>inUnit(()=>{wrap.setAttribute('aria-valuenow',String(i));wrap.setAttribute('aria-valuetext',when(pts[i])+': '+format(pts[i][1])+(i===n-1&&stale?' (laatst bekende grafiekwaarneming)':''))});
+  const select=i=>{index=Math.max(0,Math.min(n-1,i));const p=pts[index];line.setAttribute('x1',X(p[0]));line.setAttribute('x2',X(p[0]));line.style.display='';inUnit(()=>point(p));aria(index)};
+  const clear=()=>{keyboard=false;index=n-1;inUnit(reset);aria(index)};
+  wrap.tabIndex=0;wrap.setAttribute('role','slider');wrap.setAttribute('aria-label','Marktkoers '+(c.meta.name||'')+'. Gebruik de pijltjestoetsen om door de tijd te gaan.');
+  wrap.setAttribute('aria-valuemin','0');wrap.setAttribute('aria-valuemax',String(n-1));aria(index);
+  const move=e=>{const r=wrap.getBoundingClientRect();if(!r.width)return;const x=((e.touches?e.touches[0].clientX:e.clientX)-r.left)/r.width;
+    const t=t0+Math.max(0,Math.min(1,x))*(t1-t0);let i=Math.max(0,lastAtOrBefore(pts,t));if(i<n-1&&t-pts[i][0]>pts[i+1][0]-t)i++;select(i)};
+  wrap.onmousemove=move;wrap.ontouchstart=move;wrap.ontouchmove=move;wrap.onmouseleave=()=>{if(!keyboard)clear()};wrap.ontouchend=clear;wrap.ontouchcancel=clear;
+  wrap.onkeydown=e=>{let i=index,step=e.shiftKey?Math.max(1,Math.ceil(n/10)):1;switch(e.key){case 'ArrowLeft':case 'ArrowDown':i-=step;break;case 'ArrowRight':case 'ArrowUp':i+=step;break;case 'Home':i=0;break;case 'End':i=n-1;break;case 'PageUp':i-=Math.max(1,Math.ceil(n/10));break;case 'PageDown':i+=Math.max(1,Math.ceil(n/10));break;case 'Escape':clear();e.preventDefault();return;default:return}keyboard=true;select(i);e.preventDefault()};
+  wrap.onfocus=()=>{if(wrap.matches(':focus-visible')){keyboard=true;select(index)}};wrap.onblur=clear;
+  })}
+
+:'€')+' '+(Math.abs(n)>0&&Math.abs(n)<1e-12?n.toExponential(3):new Intl.NumberFormat('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:Math.max(2,decFor(n))}).format(n))};
   const W=360,H=190,pt=14,pb=14;
   const t0=pts[0][0],t1=pts[pts.length-1][0];
   let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));

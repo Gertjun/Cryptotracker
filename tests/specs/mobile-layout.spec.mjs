@@ -82,3 +82,16 @@ test('W63.4c coin chart uses a neutral line and hides personal overlays in priva
  await expect(toggle).toHaveCount(0);
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4c coin chart keyboard navigation exposes public quotes in privacy',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.privacy=true;location.hash='#coin/'+encodeURIComponent(data.txs.find(t=>t.type==='buy'&&t.coinId).coinId)});
+ const plot=page.locator('#chart [role=slider]');await expect(plot).toBeVisible();
+ await plot.focus();await plot.press('Home');await expect(plot).toHaveAttribute('aria-valuenow','0');
+ await expect(plot).toHaveAttribute('aria-valuetext',/€/);
+ await plot.press('End');const max=await plot.getAttribute('aria-valuemax');await expect(plot).toHaveAttribute('aria-valuenow',max);
+ await plot.press('Home');await plot.press('Escape');await expect(plot).toHaveAttribute('aria-valuenow',max);
+ await expect(page.locator('#chart .avg-lbl,#chart .buy-dot')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});

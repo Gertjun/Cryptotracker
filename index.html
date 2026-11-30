@@ -894,15 +894,15 @@ html,body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helv
 
 #pchart.chart-wrap{width:100%;max-width:100%;margin:10px 0 6px;overflow:hidden;min-width:0}
 #pchart svg{display:block;width:100%;max-width:100%;overflow:hidden}
-#pchart,#pzchart{container-type:inline-size}
-#pchart .pc-plot>svg,#pchart .chart-msg{height:var(--cpt-chart-height)}
+#pchart,#pzchart,#chart{container-type:inline-size}
+#pchart .pc-plot>svg,#pchart .chart-msg,#chart .pc-plot>svg,#chart .chart-msg{height:var(--cpt-chart-height)}
 #pzchart .pc-plot>svg,#pzchart .chart-msg{height:max(var(--cpt-chart-zoom-min),calc(100vh - var(--pz-off)))}
 @supports (height:100dvh){#pzchart .pc-plot>svg,#pzchart .chart-msg{height:max(var(--cpt-chart-zoom-min),calc(100dvh - var(--pz-off)))}}
-:is(#pchart,#pzchart) :is(.pc-axis,.pc-x,.pc-xr){font-size:var(--cpt-chart-axis-size);color:var(--cpt-chart-axis)}
+:is(#pchart,#pzchart,#chart) :is(.pc-axis,.pc-x,.pc-xr){font-size:var(--cpt-chart-axis-size);color:var(--cpt-chart-axis)}
 /* De waarde-as en tijd-as gebruiken dezelfde em-maat; op smalle grafieken alleen begin/midden/einde. */
-@container (max-width:420px){:is(#pchart,#pzchart) :is(.pc-x,.pc-xr)>span:nth-child(even){display:none}}
+@container (max-width:420px){:is(#pchart,#pzchart,#chart) :is(.pc-x,.pc-xr)>span:nth-child(even){display:none}}
 .private :is(#pchart,#pzchart) .pc-axis{visibility:hidden}
-:is(#pchart,#pzchart) .pc-plot:focus-visible{outline-offset:-2px}
+:is(#pchart,#pzchart,#chart) .pc-plot:focus-visible{outline-offset:-2px}
 .home-grid>.panel{min-width:0}
 
 /* ---------- Schil van PWA-Core (D67) ----------
