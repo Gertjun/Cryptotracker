@@ -2,8 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.0.1 – 30 november 2026 (releasekandidaat)
-- W68: herstelt groen/rood in € Totaal boven/onder de bestaande gestippelde inlegreferentie, ook in zoom; neutraal bij gelijkstand en privacy. Geen wijziging in rendementberekeningen. CI en publicatie open.
+## 5.0.2 – 30 november 2026 (releasekandidaat)
+- W68 vervolg: één waardelijn, opgebouwd uit niet-overlappende resultaatsegmenten, zonder neutrale onderlaag of dubbel legenda-item. Neutraal bij gelijkstand en privacy. Referentie en financiële formules ongewijzigd. CI open.
+
+## 5.0.1 – 30 november 2026
+- W68: herstelt groen/rood in € Totaal boven/onder de bestaande gestippelde inlegreferentie, ook in zoom; neutraal bij gelijkstand en privacy. Geen wijziging in rendementberekeningen. Tests 46510820601 (39 Node, 272 browser geslaagd, 44 skipped) en Core 46510820736 groen; gemerged op 167ce3f.
 
 ## 5.0.0 – 30 november 2026
 - Fasen 0–3: waardering en koerskwaliteit, FIFO per portefeuille, gegevenscontrole, veilige back-upimport, deterministische synchronisatie en offline herstel (W56–W61).

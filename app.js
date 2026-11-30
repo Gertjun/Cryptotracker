@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.0.1 (30 nov 2026)';
+const APP_VERSION='5.0.2 (30 nov 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -2120,15 +2120,15 @@ function xAxisRow(t0,t1,aw){const k=[0,.25,.5,.75,1];
 // Tekent de grafiek in wrap; geeft terug wat nodig is voor de muis/vinger
 // Match the existing stepped reference: each interval uses its left-hand invested amount.
 function pfResultPaths(pts,X,Y){
-  const paths={positive:[],negative:[]};
-  const add=(a,b,d)=>{if(d===0)return;paths[d>0?'positive':'negative'].push('M'+a[0].toFixed(3)+' '+a[1].toFixed(3)+'L'+b[0].toFixed(3)+' '+b[1].toFixed(3))};
+  const paths={positive:[],negative:[],neutral:[]};
+  const add=(a,b,d)=>{paths[d>0?'positive':d<0?'negative':'neutral'].push('M'+a[0].toFixed(3)+' '+a[1].toFixed(3)+'L'+b[0].toFixed(3)+' '+b[1].toFixed(3))};
   for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i],d0=a[1]-a[2],d1=b[1]-a[2],p=[X(a[0]),Y(a[1])],q=[X(b[0]),Y(b[1])];
     if(![d0,d1,...p,...q].every(Number.isFinite))continue;
     if(d0*d1<0){const f=d0/(d0-d1),c=[p[0]+f*(q[0]-p[0]),p[1]+f*(q[1]-p[1])];add(p,c,d0);add(c,q,d1)}
     else add(p,q,d0||d1);
   }
-  return Object.entries(paths).filter(([,p])=>p.length).map(([k,p])=>'<path class="cpt-pf-result '+k+'" d="'+p.join('')+'" fill="none" stroke="var(--cpt-chart-'+k+')" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>').join('');
+  return Object.entries(paths).filter(([,p])=>p.length).map(([k,p])=>'<path class="cpt-pf-result '+k+'" d="'+p.join('')+'" fill="none" stroke="var(--cpt-chart-'+(k==='neutral'?'primary':k)+')" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>').join('');
 }
 function paintPf(wrap,res,o){
   const pts=res.pts,big=!!o.big;
@@ -2156,8 +2156,7 @@ function paintPf(wrap,res,o){
   wrap.innerHTML=`<div class="pc"><div class="pc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     ${grid}
     <path d="${di}" fill="none" stroke="var(--cpt-chart-reference)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-    <path class="cpt-chart-primary" d="${dv}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-    ${settings.privacy?'':pfResultPaths(pts,X,Y)}
+    ${settings.privacy?`<path class="cpt-chart-primary" d="${dv}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`:pfResultPaths(pts,X,Y)}
     <line class="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--cpt-chart-reference)" vector-effect="non-scaling-stroke" style="display:none"/>
   </svg>${big?`<div class="pc-x" aria-hidden="true">${xs.map((t,i)=>`<span style="left:${(i*25)}%">${xFmt(t,t1-t0)}</span>`).join('')}</div>`:''}</div>
   <div class="pc-axis m" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${big?'':xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}`;
@@ -2229,7 +2228,7 @@ function paintAssets(wrap,res,o){
   const tr=p=>p[1]-p[2]+p[3];
   return{pts,X,Y,W,H,t0,t1,S,pct:pc,tot:!!o.tot,dPL:tr(pts[pts.length-1])-tr(pts[0]),plot:wrap.querySelector('.pc-plot'),line:wrap.querySelector('.cur')}
 }
-function pfLegend(){return `<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>${hasCashTx()?'Totale waarde':'Portefeuillewaarde'}</li>${settings.privacy?'':'<li><i class="cpt-key-positive" aria-hidden="true"></i>Boven inleg</li><li><i class="cpt-key-negative" aria-hidden="true"></i>Onder inleg</li>'}<li><i class="cpt-key-reference" aria-hidden="true"></i>${hasCashTx()?'Netto-inleg':'Geïnvesteerd'}</li></ul>`}
+function pfLegend(){return `<ul class="pa-legend cpt-pf-legend">${settings.privacy?`<li><i class="cpt-key-primary" aria-hidden="true"></i>${hasCashTx()?'Totale waarde':'Portefeuillewaarde'}</li>`:'<li><i class="cpt-key-positive" aria-hidden="true"></i>Boven inleg</li><li><i class="cpt-key-negative" aria-hidden="true"></i>Onder inleg</li>'}<li><i class="cpt-key-reference" aria-hidden="true"></i>${hasCashTx()?'Netto-inleg':'Geïnvesteerd'}</li></ul>`}
 // Legenda met de waarde per munt op het gekozen moment (standaard: nu)
 function assetLegend(g,i){return `<ul class="pa-legend">${g.S.map(s=>`<li><svg class="cmp-key" aria-hidden="true" focusable="false" viewBox="0 0 24 6"><path d="M0 3H24" stroke="${s.col}" stroke-width="2.5" stroke-dasharray="${s.pattern||''}"/></svg>${esc(s.name)} ${settings.privacy?'':`<b class="${g.pct?cls(s.v[i]):'m'}">${g.pct?pct1(s.v[i]):money(s.v[i],2)}</b>`}</li>`).join('')}</ul>`}
 function assetAlt(g){const n=g.pts.length-1;if(g.tot)return `Grafiek resultaat ten opzichte van geïnvesteerd, ${RANGE_L[settings.pRange]||''}: van ${pct1(g.S[0].v.find(x=>x!=null))} naar ${pct1(g.S[0].v[n])}.`;return g.pct?`Grafiek resultaat per munt in procenten, ${RANGE_L[settings.pRange]||''}: ${g.S.map(s=>`${s.name} ${pct1(s.v[n])}`).join('; ')}.`

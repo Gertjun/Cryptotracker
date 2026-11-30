@@ -512,11 +512,11 @@ test('W68 portfolio result colors follow stepped contribution reference and priv
   const oldPrivacy=settings.privacy,oldRange=settings.pRange;settings.pRange='max';settings.privacy=false;
   try{const pts=[[1,80,100,0],[2,120,100,0],[3,120,140,0],[4,110,140,0],[5,140,140,0]];
    const direct=pfResultPaths(pts,x=>x,y=>y);const neutral=pfResultPaths([[1,100,100,0],[2,100,100,0]],x=>x,y=>y);
-   paintPf(w,{pts},{big:false});const normal=w.querySelectorAll('.cpt-pf-result').length;
-   paintPf(w,{pts},{big:true});const zoom=w.querySelectorAll('.cpt-pf-result').length;
+   paintPf(w,{pts},{big:false});const normal=w.querySelectorAll('.cpt-pf-result').length,normalPrimary=w.querySelectorAll('.cpt-chart-primary').length;
+   paintPf(w,{pts},{big:true});const zoom=w.querySelectorAll('.cpt-pf-result').length,zoomPrimary=w.querySelectorAll('.cpt-chart-primary').length;
    const legend=pfLegend();settings.privacy=true;paintPf(w,{pts},{big:true});
-   return {direct,neutral,normal,zoom,legend,privateCount:w.querySelectorAll('.cpt-pf-result').length,privateLegend:pfLegend()};
+   return {direct,neutral,normal,normalPrimary,zoom,zoomPrimary,legend,privateCount:w.querySelectorAll('.cpt-pf-result').length,privatePrimary:w.querySelectorAll('.cpt-chart-primary').length,privateLegend:pfLegend()};
   }finally{settings.privacy=oldPrivacy;settings.pRange=oldRange}
  }finally{w.remove()}});
- expect(result.direct).toContain('M1.000 80.000L1.500 100.000');expect(result.direct).toContain('M1.500 100.000L2.000 120.000');expect(result.direct).toContain('M3.000 120.000L4.000 110.000');expect(result.neutral).toBe('');expect(result.normal).toBe(2);expect(result.zoom).toBe(2);expect(result.legend).toContain('Boven inleg');expect(result.legend).toContain('Onder inleg');expect(result.privateCount).toBe(0);expect(result.privateLegend).not.toContain('Boven inleg');expect(errors).toEqual([]);
+ expect(result.direct).toContain('M1.000 80.000L1.500 100.000');expect(result.direct).toContain('M1.500 100.000L2.000 120.000');expect(result.direct).toContain('M3.000 120.000L4.000 110.000');expect(result.neutral).toContain('class="cpt-pf-result neutral"');expect(result.neutral).toContain('M1.000 100.000L2.000 100.000');expect(result.normal).toBe(2);expect(result.zoom).toBe(2);expect(result.normalPrimary).toBe(0);expect(result.zoomPrimary).toBe(0);expect(result.legend).not.toContain('cpt-key-primary');expect(result.privatePrimary).toBe(1);expect(result.privateLegend).toContain('cpt-key-primary');expect(result.legend).toContain('Boven inleg');expect(result.legend).toContain('Onder inleg');expect(result.privateCount).toBe(0);expect(result.privateLegend).not.toContain('Boven inleg');expect(errors).toEqual([]);
 });
