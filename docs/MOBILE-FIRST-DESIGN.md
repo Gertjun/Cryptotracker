@@ -77,3 +77,6 @@ W63.4d technisch gereed op f8a404c. W63.4e.1: portefeuilleverdeling behoudt comp
 
 
 W63.4e.1 technisch gevalideerd op ecd769f. W63.4e.2: risico, beta en vaste-inlegvergelijking blijven tabellen; geen onnodige nieuwe grafieken. De historische inleggrafiek krijgt centrale primaire kleur/raster en wordt inclusief tooltips en schermlezerbeschrijving verborgen in privacymodus. Ongeldige waarden worden niet als nul getekend. Financiële berekening ongewijzigd. CI en fysieke acceptatie open; privacy van overige tabellen en formulieren niet met deze grafiekwijziging gevalideerd.
+
+
+W63.4e.3: marktsentiment behoudt functionele kleurzones en openbare waarde in privacy, met semantische meter. Rendementskalender verbergt persoonlijke bedragen en kleurvlakken in privacy. Doelen krijgen een toegankelijke voortgangsbalk, centrale primaire kleur en afscherming van namen, bedragen en voortgang in privacy. Bestaande kalendercontrastfunctie en rekenmethoden behouden; contrast op fysieke apparaten nog te beoordelen. CI open.

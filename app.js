@@ -456,7 +456,7 @@ function fngCard(){
   const hist=[['Gisteren',near(1)],['Vorige week',near(7)]].filter(x=>x[1]);
   return `<section class="card fng" id="fngCard" aria-labelledby="fngH"><div class="fng-h"><h2 class="h3" id="fngH">Marktsentiment</h2><span class="label">${Date.now()-t0>2*DAY?'stand van ':''}${dt(t0)}</span></div>
   <p class="fng-now"><b class="fng-v">${now[1]}</b> <span><b>${fngLabel(now)}</b><span class="label">op een schaal van 0 (angst) tot 100 (hebzucht)</span></span></p>
-  <div class="fng-bar" aria-hidden="true"><i style="left:${Math.max(0,Math.min(100,now[1]))}%"></i></div>
+  <div class="fng-bar" role="meter" aria-label="Marktsentiment" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,now[1]))}" aria-valuetext="${esc(now[1]+' van 100: '+fngLabel(now))}"><i style="left:${Math.max(0,Math.min(100,now[1]))}%"></i></div>
   ${hist.length?`<dl class="fng-hist">${hist.map(([l,p])=>`<div><dt class="label">${l}</dt><dd>${p[1]} · ${fngLabel(p)}${arrow(p)}</dd></div>`).join('')}</dl>`:''}
   <p class="hint fng-src">Stemming in de cryptomarkt volgens <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">alternative.me</a>. Geen voorspelling.</p></section>`}
 async function fetchPrice(id){
@@ -1404,6 +1404,7 @@ function retRange(u,from,to){   // resultaat per periode voor periodes die begin
   return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
 }
 function calCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Rendementskalender</h2><p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
   // Rendementskalender per dag (maand bladeren), week of maand (jaar bladeren) of jaar (alles)
   const u=PU[settings.calU]?settings.calU:'day',now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
   const yearNav=u==='week'||u==='month',navU=u==='day'?'month':'year';
@@ -1604,6 +1605,7 @@ function monthlyInflow(){   // gemiddelde netto inleg per maand over de laatste 
 }
 function goalsHTML(compact){
   const gl=live(data.goals).filter(pfMatch).sort((a,b)=>a.date.localeCompare(b.date));if(!gl.length)return '';
+  if(settings.privacy)return '<p class="hint">Persoonlijke doelen verborgen in privacymodus.</p>';
   const p=portfolio(),cur=p.hasCash?p.total:p.value,avg=monthlyInflow(),nd=new Date();
   if(p.missing||p.incomplete||p.stale.length)return '<p class="hint">Voortgang onbekend: niet alle koersen beschikbaar.</p>';
   return gl.map(g=>{
@@ -1612,7 +1614,7 @@ function goalsHTML(compact){
     const when=new Date(y,m-1,1).toLocaleDateString('nl-NL',{month:'long',year:'numeric'});
     const status=done?'<span class="up">Behaald 🎉</span>':left===0?'<span class="down">Deadline is deze maand</span>':avg>=need?`<span class="up">Op schema</span> bij je huidige inleg van <span class="m">${money(avg,2)}</span>/mnd`:`Nodig: <span class="m">${money(need,2)}</span>/mnd · je legt nu <span class="m">${money(avg,2)}</span>/mnd in`;
     return `<div class="goal" data-goal="${esc(g.id)}"><div class="goal-top"><button type="button" class="rowlink"><b>${esc(g.name||'Doel')}</b><span class="sr-only"> – doel bewerken</span></button><span class="label">${when}</span></div>
-      <div class="gbar"><i class="${done?'done':''}" style="width:${pc.toFixed(1)}%"></i></div>
+      <div class="gbar" role="progressbar" aria-label="${esc(g.name||'Doel')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc.toFixed(1)}" aria-valuetext="${esc(pc.toFixed(0)+'% voltooid'+(done?', behaald':''))}"><i aria-hidden="true" class="${done?'done':''}" style="width:${pc.toFixed(1)}%"></i></div>
       <div class="goal-top"><span class="label"><span class="m">${money(cur,2)}</span> van <span class="m">${money(g.target,0)}</span> · ${pc.toFixed(0)}%</span></div>
       ${compact?'':`<div class="goal-status label">${status}${!done&&left>0?` · nog ${left} maand${left>1?'en':''}`:''}</div>`}</div>`}).join('');
 }
