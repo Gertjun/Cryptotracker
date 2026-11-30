@@ -31,15 +31,16 @@ test('Phase 4 W20 user rates calculate and persist without modifying transaction
   const now=Date.now();
   data.txs=[{id:'p4-bench',type:'buy',coinId:'bitcoin',name:'Bitcoin',symbol:'BTC',qty:1,price:1000,fee:0,date:new Date(now-365*864e5).toISOString()}];
   settings.pf='main';settings.privacy=false;prices.bitcoin={price:1150,ts:now};
-  // Isolate the card from asynchronous market fetches on other comparison cards.
-  document.querySelector('#view').innerHTML=rateBenchmarkCard();initRateBenchmark();
+  location.hash='#analyse/vergelijken';
  });
- await page.locator('#rb_savings').fill('3');await page.locator('#rb_inflation').fill('2.5');await page.locator('#rb_apply').click();
+ await page.locator('#rb_savings').fill('3');await page.evaluate(()=>render());await expect(page.locator('#rb_savings')).toHaveValue('3');
+ await page.locator('#rb_inflation').fill('2.5');await page.evaluate(()=>render());await expect(page.locator('#rb_inflation')).toHaveValue('2.5');
+ await page.evaluate(()=>{prices.bitcoin={price:1150,ts:Date.now()};render()});await page.locator('#rb_apply').click();
  await expect(page.locator('#rb_result')).toContainText('1.030,00');
  await expect(page.locator('#rb_result')).toContainText('1.025,00');
  await expect(page.locator('#rb_result')).toContainText('120,00');
  expect(await page.evaluate(()=>[settings.benchSavings,settings.benchInflation,data.txs.length,data.txs[0].price])).toEqual([3,2.5,1,1000]);
- await page.evaluate(()=>{document.querySelector('#view').innerHTML=rateBenchmarkCard();initRateBenchmark()});
+ await page.evaluate(()=>render());
  await expect(page.locator('#rb_savings')).toHaveValue('3');
  await expect(page.locator('#rb_inflation')).toHaveValue('2.5');
  expect(errors).toEqual([]);

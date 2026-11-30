@@ -12,6 +12,11 @@ function fakeGitHub(){let file=null,sha=0;
       return r.fulfill({json:{sha:'s'+sha,encoding:'base64',content:Buffer.from(file).toString('base64')}})}
     if(q.method()==='PUT'){const j=JSON.parse(q.postData());file=Buffer.from(j.content,'base64').toString();sha++;return r.fulfill({json:{content:{sha:'s'+sha}}})}
     return r.continue()})}
+async function syncSettled(page){
+ await page.waitForFunction(()=>!syncing&&!syncAgain);
+ await page.evaluate(async()=>{clearTimeout(syncTimer);syncTimer=null;await syncNow(false)});
+ await page.waitForFunction(()=>!syncing&&!syncAgain&&syncState.s==='ok');
+}
 const GH={token:'t',repo:'u/r',pass:'geheim123',branch:'main',path:'portfolio.json'};
 
 test('transacties, portefeuilles en verwijderen komen op het andere apparaat aan',async({browser})=>{
@@ -21,13 +26,15 @@ test('transacties, portefeuilles en verwijderen komen op het andere apparaat aan
   const A=await dev();await seedTransactions(A);
   await A.evaluate(()=>{data.portfolios=[{id:'pP',name:'Partner',mod:Date.now()}];
     data.txs.push({id:'pt1',pf:'pP',type:'buy',coinId:'ethereum',name:'Ethereum',symbol:'eth',qty:0.1,price:3000,fee:1,date:'2026-10-01',created:Date.now(),mod:Date.now()});saveData()});
-  await A.evaluate(()=>syncNow(false));await A.waitForFunction(()=>syncState.s==='ok');
+  await syncSettled(A);
+  // Check the actual remote snapshot, not a prior green status.
+  expect(await A.evaluate(async()=>{const remote=await CryptoPortfolioLegacy.readLegacyRemote();return {n:remote?.txs?.length,partner:remote?.portfolios?.some(p=>p.id==='pP'&&!p.del)}})).toEqual({n:85,partner:true});
   // het bestand op GitHub is versleuteld
-  const B=await dev();await B.evaluate(()=>syncNow(false));await B.waitForFunction(()=>syncState.s==='ok');
+  const B=await dev();await syncSettled(B);
   expect(await B.evaluate(()=>({n:data.txs.length,pfs:pfList().map(p=>p.name),partner:withPf('pP',()=>TX().length)}))).toEqual({n:85,pfs:['Mijn portefeuille','Partner'],partner:1});
   // verwijderen op A komt ook op B aan
-  A.once('dialog',d=>d.accept());await A.evaluate(()=>delPf('pP'));await A.evaluate(()=>syncNow(false));await A.waitForFunction(()=>syncState.s==='ok');
-  await B.evaluate(()=>syncNow(false));await B.waitForFunction(()=>syncState.s==='ok');
+  A.once('dialog',d=>d.accept());await A.evaluate(()=>delPf('pP'));await syncSettled(A);
+  await syncSettled(B);
   expect(await B.evaluate(()=>({n:data.txs.length,pfs:pfList().length}))).toEqual({n:84,pfs:1});
 });
 
@@ -35,7 +42,7 @@ test('nieuw apparaat koppelen met koppelcode en pincode',async({browser})=>{
   const gh=fakeGitHub();
   const dev=async()=>{const ctx=await browser.newContext({viewport:{width:1280,height:800}});const p=await ctx.newPage();await gh(p);await openApp(p);return p};
   const A=await dev();await A.evaluate(g=>{Object.assign(settings.gh,g);saveSettings()},GH);await seedTransactions(A);
-  await A.evaluate(()=>syncNow(false));await A.waitForFunction(()=>syncState.s==='ok');
+  await syncSettled(A);
   await A.evaluate(()=>openSettings());await A.locator('[data-act=pairout]').click();
   const code=await A.locator('#pair_out').inputValue(),pin=await A.locator('.pair-pin').textContent();
   expect(code).toMatch(/^PWA-CORE-PAIR-2:/);expect(code).not.toContain('geheim123');
