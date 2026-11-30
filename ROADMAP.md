@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 30 november 2026 · ontwikkelplan op basis van 4.4.0
+Bijgewerkt: 30 november 2026 · ontwikkelplan op basis van releasekandidaat 5.0.0
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W68.
@@ -20,7 +20,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 0 – Uitgangssituatie | W56, W55, W49 | Statische audit vastgelegd; CI/release en fysieke acceptatie open |
 | 1 – Betrouwbaarheid | W57–W61 | Technisch geaccepteerd met beperking; historische kasbasis naar W62; fysieke acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
-| 3 – Mobile-first | W63, W37 | W63.1–W63.7 technisch gereed (instellingen op 079704e); W63.8 en W37 implementatie gereed voor integrale technische fasevalidatie; fysieke acceptatie open |
+| 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie open |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Gepland |
 | 5 – Risico en plannen | W65, W46, W43, W23 | Gepland |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
@@ -50,9 +50,6 @@ CT-16: bestaande Controle uitbreiden met waarderingskwaliteit en aansluitcontrol
 
 ### W62 – Modulaire financiële rekenkern
 CT-17: gefaseerde extractie met karakterisering en Node-tests; behoud bestaande resultaten waar correct, geen framework.
-
-### W63 – Mobile-first ontwerp
-Rustige/uitgebreide weergave per apparaat, muntpagina, analyse, instellingen, grafieken en thema's volgens ontwerpstandaard; fysieke acceptatie.
 
 ### W64 – Rendementsmethoden
 W39 uitbreiden met TWR, kasstroomgecorrigeerde benchmarks en drawdown; onafhankelijke referentiegevallen.
@@ -193,9 +190,6 @@ Eén tik op een bestaande transactie geeft een nieuw formulier met dezelfde munt
 
 ### W36 – Notities per munt
 Op de munt-pagina een eigen notitie: waarom je de munt hebt, handige links en je plan. Synchroniseert met je andere gegevens.
-
-### W37 – Uitlegknopjes
-Een klein ⓘ bij begrippen zoals "ongerealiseerd", "FIFO" of "netto gestort", met een uitleg in één of twee zinnen.
 
 ### W38 – Deelbare afbeelding
 Een plaatje van je verdeling en je rendement in procenten, zonder bedragen, om te delen of te bewaren.

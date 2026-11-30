@@ -54,3 +54,6 @@ Broncommit 80f2368b1003b3a1a94b556d33949bd7dcac27ce; Tests 46401732371: 34/34 No
 ## Overgang fase 2 (30 november 2026)
 
 Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akkoord met voortzetting; historische kasbasis overgedragen aan W62, fysieke acceptatie open. PR #88 blijft open, geen merge of publicatie. Zie docs/W62-MODULAR-CORE.md.
+
+## Overgang naar release 5.0.0
+Fase 3 geaccepteerd op 8c2060643ec105e225dbfd3f182abdf86c662b1f (Tests 46505902546: 39 Node, 270 browser geslaagd, 44 overgeslagen; Core validation 46505902561 groen). Fysieke praktijkacceptatie overgeslagen met expliciete risicoacceptatie gebruiker, geen fysieke tests als geslaagd geregistreerd. W49/W55/EA-06 niet uitgevoerd, historische openingskas en W51-monitoring blijven open. D76: tussentijdse releasekandidaat 5.0.0 voor fasen 0–3; volledige release-CI op actuele head, afzonderlijk merge- en publicatieakkoord vereist. Fase 4 op nieuwe branch na publicatie.

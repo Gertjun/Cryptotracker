@@ -2,6 +2,14 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.0.0 – 30 november 2026 (releasekandidaat)
+- Fasen 0–3: waardering en koerskwaliteit, FIFO per portefeuille, gegevenscontrole, veilige back-upimport, deterministische synchronisatie en offline herstel (W56–W61).
+- Modulaire financiële rekenkern en onafhankelijke regressies (W62); historische openingskas blijft een gedocumenteerde beperking.
+- PWA-Core v1.5.0: payloadvalidatie en versleutelde herstelkopie (EA-06), gedeelde QR-koppeling met bestaande terugvalopties; bestaande kluis en passkeys behouden.
+- Mobile-first ontwerp (wens W63): centrale tokens, zes thema's, vernieuwde grafieken, rustige/volledige weergave, muntdetail, transactiefilters, instellingen, vijf Analyse-bestemmingen en details op aanvraag. Uitlegknopjes (wens W37).
+- D75: lichte checks tijdens conceptontwikkeling en volledige regressie bij faseacceptatie. Broncommit 8c20606: 39 Node en 270 browser geslaagd, 44 overgeslagen; Core groen. Gebruiker accepteert risico's van overgeslagen fysieke praktijkacceptatie; beperkingen blijven zichtbaar. Nieuwe release-CI vereist; nog niet gepubliceerd.
+- Geen wijziging in opslagprefix, datapad of payloadschema door de versieverhoging. Geen verplichte herinstallatie voorzien; normale app-update gebruiken. XIRR/TWR volgen in fase 4.
+
 ## 4.4.0 – ontwikkelbranch (30 november 2026)
 - W63.4: uniforme grafiektokens, rustige primaire lijn, gestippelde referentie, responsieve assen en legenda's in normale en vergrote weergaven; optionele aankoop- en verkoopmarkeringen, onderscheidende muntlijnpatronen, grafiekprivacy en toegankelijke bediening. Ook benchmark, periodiek rendement, verdeling, historische inleg, kalender, doelen en marktsentiment geharmoniseerd.
 - Technische grafiekvalidatie geslaagd op `bc47ed0` (Tests 46460904461, PWA-Core validation 46460904455). Zes breedtes en contrast van primaire lijn/referentie/assen in zes thema's getest binnen de vastgelegde scope. Fysieke acceptatie en individuele categoriekleuren nog open; geen release.

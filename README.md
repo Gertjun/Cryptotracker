@@ -15,7 +15,7 @@ De app werkt in de browser en is te installeren op het beginscherm van je iPhone
 - **Transacties:** aankopen, verkopen, stortingen, opnames, ontvangsten en overboekingen. Exporteren naar CSV.
 - **Weergave in €, $ of ₿:** in bitcoin zie je of je beter had gedaan door alleen bitcoin te houden. De administratie blijft altijd in euro.
 - **Meerdere portefeuilles**, los te bekijken of samen.
-- **Analyse** in vier tabbladen: Rendement, Vergelijken, Plannen en Administratie.
+- **Analyse** in vijf tabbladen: Rendement, Vergelijken, Risico, Plannen en Administratie.
 - **Hulpmiddelen:** doelen, vaste inleg, doelverdeling, wat-als, risico, gemiddelde-prijs-calculator en verkoopsimulator.
 - **Licht en donker thema**, of automatisch volgens je apparaat.
 
@@ -54,10 +54,12 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 30 november 2026 · ontwikkelbranch **4.4.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-4.4.0-core1.5.0-w63-analysis-g`). `main` blijft ongewijzigd tot na afzonderlijk akkoord.
+Bijgewerkt: 30 november 2026 · releasekandidaat **5.0.0** met PWA-Core v1.5.0 (cache `crypto-portfolio-5.0.0-core1.5.0`). PR #88; nog niet gemerged of gepubliceerd.
 
-- Nieuwe gedeelde QR-koppeling vanaf het startscherm, met behoud van handmatige GitHub-import, oude v2-koppelcodes en de bestaande kluis en passkeys.
-- Fase 1 en 2 technisch geaccepteerd met beperkingen; W63.1–W63.3 technisch gereed op 2066399 (Tests en Core validation geslaagd). W63.4a en W63.4b automatisch gevalideerd op 4501c456; W63.4c eerste visuele en privacywijzigingen gevalideerd op 6404674; grafiekassen, waarnemingstijd en bediening gevalideerd op dfb2e91; verkoopmarkeringen en layoutregressie gevalideerd op 9cdc344; aanvullende deterministische koerskwaliteits- en eenheidstests gevalideerd op 7c5baf0; historische BTC-lookup en markeringstest geslaagd op 2d3fe88; W63.4c technisch gereed. W63.4d eerste rendementsgrafiekwijziging groen op d845220; muntvergelijking met uniforme assen groen op c3bfe4e; benchmarkgrafiek groen op 0f82693; periodieke rendementsgrafieken groen op 8702855; integrale layout- en themaregressie groen op f8a404c; W63.4d technisch gereed. W63.4e portefeuilleverdeling groen op ecd769f; historische inleggrafiek groen op 7555ef5; kalender, doelen en marktsentiment groen op 52e3a26; W63.4e technisch gereed. W63.4f bediening, lijnpatronen, historische grafiekprivacy en contrastregressie technisch gevalideerd op bc47ed0. W63.4 technisch gereed binnen de gedocumenteerde scope; fysieke grafische acceptatie en individuele categoriekleuren blijven open. Historische openingskas, W51-monitoring, fysieke platform- en visuele acceptatie blijven open.
+- Fasen 0–3 doorlopen met geregistreerde beperkingen; W63 en W37 technisch geaccepteerd op `8c2060643ec105e225dbfd3f182abdf86c662b1f`: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 groen. Releaseversie vereist nieuwe CI op actuele head.
+- Betrouwbaardere FIFO, koerskwaliteit, validatie van back-ups en Core-payload, modulaire rekenkern, vernieuwde mobile-first schermen en grafieken, instelbare dichtheid, uitleg op aanvraag. Core 1.5.0, bestaande kluis, opslagprefix, datapad, schema en passkeys behouden.
+- Gebruiker ziet expliciet af van fysieke praktijkacceptatie voor deze ontwikkelfase en accepteert de resterende risico's. Geen bewijs voor fysieke Safari/PWA, VoiceOver, Face ID/Windows Hello, echte data en alle fysieke schermcombinaties; W49/W55/EA-06 blijven als niet uitgevoerd geregistreerd. Historische openingskas, individuele grafiekkleuren en W51-monitoring blijven beperkingen.
+- Na afzonderlijk akkoord op merge/publicatie: fase 4 op nieuwe ontwikkelbranch. Geen XIRR/TWR in deze release.
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.
@@ -87,11 +89,10 @@ De app is gewoon HTML, CSS en JavaScript, zonder framework of bouwstap. GitHub P
 
 ## Versies en tests
 
-- Versienummers hebben de vorm `MAJOR.MINOR.PATCH`. **MAJOR** betekent dat je iets moet doen (bijvoorbeeld alle apparaten bijwerken), **MINOR** een nieuwe functie, **PATCH** een verbetering of foutoplossing. Zie de [changelog](CHANGELOG.md).
+- Versienummers hebben de vorm `MAJOR.MINOR.PATCH`. **MAJOR** betekent een ingrijpende wijziging; eventuele benodigde gebruikersacties worden per release vermeld, **MINOR** een nieuwe functie, **PATCH** een verbetering of foutoplossing. Zie de [changelog](CHANGELOG.md).
 - Op concept-PR's draaien lichte syntax- en Node-controles; bij faseacceptatie draaien de volledige tests op telefoon- en laptopformaat (tabblad **Actions**), inclusief berekeningen, synchronisatie, toegankelijkheid en updates. Zie D75.
 
 ## Let op
 
 Dit is een persoonlijk hulpmiddel, geen financieel of belastingadvies. Controleer belangrijke bedragen altijd bij je broker of exchange.
 
-W63.5 technisch gereed op 1db6603; W63.6 technisch gereed op 5000a36; W63.7 technisch gereed op 079704e; W63.8 en W37 implementatie gereed voor integrale technische fasevalidatie; nog niet technisch geaccepteerd. Fysieke acceptatie open.
