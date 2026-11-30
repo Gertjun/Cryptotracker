@@ -10,10 +10,11 @@
 ## Tijdens het werk
 - **Antwoord:** in het Nederlands, kort en zonder vakjargon, want Geert heeft geen IT-achtergrond.
 - **Vraagt hij "hoe zou je …" of "implementeer het nog niet":** leg het uit en **wacht op akkoord**. Bouw pas als hij "bouw het in" of iets dergelijks zegt.
-- **Elke wijziging is een eigen versie:**
-  1. code aanpassen en tests draaien;
+- **Ontwikkelbundels en fasevalidatie (D75):** afzonderlijke traceerbare commits binnen dezelfde concept-PR; lichte syntax/Node-controles tijdens ontwikkeling, volledige regressie en Core-validatie bij ready for review of handmatige workflowstart. Voor risicovolle wijzigingen zo nodig eerder volledige validatie. Alleen documentatie vereist geen afzonderlijke functionele acceptatierun; bundel die met de fase. Een overgeslagen job is nooit bewijs van geslaagde regressie. Controleer de daadwerkelijk uitgevoerde volledige jobs op de actuele PR-head vóór merge. Bij nieuwe commits na acceptatie opnieuw volledig valideren. Main-pushcontrole blijft voorlopig als vangnet; geen branchprotectie aanpassen zonder verificatie. Geen merge of release zonder expliciet akkoord.
+- **Versie- en releaseprocedure per afgeronde bundel:**
+  1. code aanpassen en passende gerichte tests draaien;
   2. wijzigingen op een eigen featurebranch vastleggen en als PR aanbieden;
-  3. GitHub Actions op de actuele PR-head controleren;
+  3. volledige GitHub Actions op de actuele PR-head controleren bij acceptatie;
   4. **niet mergen, releasen of deployen zonder afzonderlijk expliciet akkoord**;
   5. na akkoord de afgesproken versie-/releaseprocedure volgen (`tools/release.py`). Een gebouwd roadmappunt haal je weg met `python3 tools/wish.py W3` en noteer je in de changelog als "(wens W3)".
 - **Een wijziging alleen aan de documenten** (README, ROADMAP, ARCHITECTUUR, DECISIONS, CLAUDE.md) krijgt geen nieuwe appversie.

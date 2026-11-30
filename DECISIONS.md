@@ -427,3 +427,8 @@ Vier pure financiële modules achter klassieke adapters; Core-envelopecontrole b
 
 ## Overgang fase 3 (30 november 2026)
 Gebruiker accepteert fase 2 technisch op 64d2e5c1853ed1395a9368bff7e6450c0249e346; Tests 46415266915 (39 Node, 183 browser, 43 skipped), Core validation 46415266931 groen. Historische openingskas, W51-monitoring en fysieke acceptatie blijven open. W63.1 centrale app-tokens; geen Core-wijziging of merge/release.
+
+### D75 – CI per ontwikkelbundel en fase (30 november 2026)
+- **Besluit:** gebruiker akkoord met bundelen van samenhangende werkpakketten. Concept-PR: syntax en Node-unitchecks; ready_for_review of workflow_dispatch: volledige bestaande testset en Core-validatie. Geen browserinstallatie bij lichte checks. Risicovolle wijzigingen kunnen eerder volledige validatie vereisen.
+- **Acceptatie:** de volledige jobs `tests` en `validate-core-pin` moeten daadwerkelijk uitgevoerd en geslaagd zijn op actuele head; skipped of alleen groene quick-job is onvoldoende. Geen merge/release zonder afzonderlijk akkoord. Na nieuwe commits volledige hervalidatie. Conceptstatus is geen veiligheidsbewijs.
+- **Beperking:** main-pushcontrole blijft voorlopig als vangnet; documentatie kan met de bundel mee zonder aparte volledige run, maar een conceptcommit kan nog een korte check starten. Branchprotectie niet gewijzigd. Handmatige dispatch op featurebranch hangt af van beschikbaarheid op default branch; ready_for_review is de primaire route. Connector kan PR-runs controleren maar geen dispatch uitvoeren.
