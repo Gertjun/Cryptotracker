@@ -885,7 +885,9 @@ function openHomeBlocks(focus){
 }
 function moveHomeBlock(k,d){const bl=homeBlocks(),x=bl.find(b=>b.k===k);if(!x)return;const grp=bl.filter(b=>b.g===x.g),y=grp[grp.indexOf(x)+d];if(!y)return;
   const a=bl.indexOf(x),b=bl.indexOf(y);[bl[a],bl[b]]=[bl[b],bl[a]];setHomeBlocks(bl);render();openHomeBlocks(`[data-act="hblkmv"][data-k="${k}"][data-d="${d}"]`)}
+let homeDetailsOpen=true;
 function renderHome(){
+  const previous=$('#homeSecondary');if(previous)homeDetailsOpen=previous.open;
   $('#topbar').innerHTML=topbarHTML(null);
   const p=portfolio();
   if(!TX().length){
@@ -926,7 +928,7 @@ function renderHome(){
       <div class="mkt-chg"><span class="sr-only">Koersverandering: </span>${[['1u','1 uur',c.ch1h],['24u','24 uur',c.ch24],['7d','7 dagen',c.ch7],['30d','30 dagen',c.ch30]].map(([l,L,v])=>`<span><abbr class="label" title="${L}">${l}</abbr> <span class="${cls(v)}">${pct1(v)}</span></span>`).join('')}</div></li>`}).join('')}</ul>${holdingsTable(sorted)}`:'<div class="empty-card card">Geen open posities</div>'}`,
     closed:()=>`${p.closed.length?`<details class="closed"><summary>Gesloten posities (${p.closed.length})</summary><ul class="list">${p.closed.map(c=>`<li class="row" data-coin="${esc(c.coinId)}">${coinIcon(c.meta)}<div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc(c.meta.name)}</a></div><div class="meta">${c.txs.length} transacties</div></div><div class="right"><div class="label">Gerealiseerd</div><div class="semibold ${cls(c.realized)} m">${signed(c.realized)}</div></div></li>`).join('')}</ul></details>`:''}`,
     watch:watchSection});
-  $('#view').innerHTML=`${issuesBanner()}${btcHistoryNotice()}${sinceCard()}${inEUR(planDueCard)}<div class="home-grid${BL.side?'':' no-side'}"><div class="panel">
+  $('#view').innerHTML=`${issuesBanner()}${btcHistoryNotice()}${sinceCard()}${inEUR(planDueCard)}<div class="home-grid home-primary${BL.side?'':' no-side'}"><div class="panel">
   <section class="hero">
     <div class="label">${p.incomplete?'Administratieve waarde (onvolledig)':p.missing?'Bekende waarde (onvolledig)':p.stale.length?'Laatst bekende waarde':p.hasCash?'Totale waarde':'Portfoliowaarde'}</div>
     <div class="big" id="heroVal">${heroValHTML(p.hasCash?p.total:p.value)}</div>${unitMenuHTML()}
@@ -937,10 +939,28 @@ function renderHome(){
   <div class="chart-wrap" id="pchart"><div class="chart-msg">Grafiek laden…</div></div><div id="plegend"></div>
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${PRANGES.map(([d,l])=>`<button type="button" data-prange="${d}" class="${settings.pRange===d?'on':''}">${l}</button>`).join('')}</fieldset>
   <div class="period" id="pperiod"></div></div>
-  <div class="side-col">${BL.side}</div></div>
+  <div class="side-col home-secondary-wide">${BL.side}</div></div>
   ${BL.main}<p class="home-edit"><button type="button" class="link" data-act="homeblocks">Overzicht indelen</button></p>`;
-  drawPortfolioChart();placeUnitMenu();need4h();
+  arrangeHomeSecondary();drawPortfolioChart();placeUnitMenu();need4h();
 }
+// Secondary cards remain a single DOM instance; moving them preserves their IDs and actions.
+const calmHomeMedia=matchMedia('(max-width:699px), (max-width:999px) and (max-height:699px)');
+function arrangeHomeSecondary(){
+  const view=$('#view'),grid=view?.querySelector('.home-primary'),side=view?.querySelector('.home-secondary-wide');
+  if(!grid||!side)return;
+  const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
+  const old=view.querySelector('#homeSecondary');
+  if(calm&&side.childElementCount){
+    if(old)return;
+    const details=document.createElement('details');details.id='homeSecondary';details.className='home-secondary card';
+    const summary=document.createElement('summary');summary.textContent='Meer portefeuille-informatie';
+    details.append(summary,side);details.open=homeDetailsOpen;view.querySelector('.home-edit')?.before(details);
+    grid.classList.add('no-side');
+  }else if(old){
+    homeDetailsOpen=old.open;grid.append(side);old.remove();grid.classList.toggle('no-side',!side.childElementCount);
+  }
+}
+calmHomeMedia.addEventListener?.('change',()=>{arrangeHomeSecondary();fitTables()});
 /* ---------- analyse (voorheen Rapporten) ---------- */
 // Analyse in vier tabbladen; '#analyse' zonder tabblad opent het laatst bekeken tabblad.
 // Oude adressen (#rapporten/…, en het tabblad 'analyse' dat nu 'vergelijken' heet) blijven werken via fixOldHash().

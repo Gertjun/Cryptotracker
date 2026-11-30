@@ -27,3 +27,12 @@
 #view .rep-grid,#view .rep-col{gap:var(--cpt-density-gap)}
 #view .card{padding:var(--cpt-density-pad);margin-bottom:var(--cpt-density-gap)}
 #view .rep-grid .card{margin-bottom:0}
+
+/* W63.3: secondary cards follow holdings in calm mode; no duplicate IDs or hidden actions. */
+#view .home-secondary{margin-top:var(--cpt-space-md)}
+#view .home-secondary>summary{cursor:pointer;min-height:var(--cpt-tap);display:flex;align-items:center;gap:8px;font-weight:650}
+#view .home-secondary>summary::before{content:'›';font-size:20px;color:var(--accent)}
+#view .home-secondary[open]>summary::before{transform:rotate(90deg)}
+#view .home-secondary[open]>.side-col{margin-top:var(--cpt-space-sm)}
+#view .home-secondary .side-col>.card:last-child{margin-bottom:0}
+#view .home-primary.no-side{grid-template-columns:minmax(0,1fr)}

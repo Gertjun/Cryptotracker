@@ -31,3 +31,18 @@ test('W63.2 device density selection is retained after reload',async({page})=>{
  await expect(page.locator('#heroVal')).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test('W63.3 calm overview puts holdings before secondary cards and keeps actions reachable',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.density='calm';render()});
+ const secondary=page.locator('#homeSecondary');await expect(secondary).toBeVisible();
+ const order=await page.evaluate(()=>{const h=[...document.querySelectorAll('#view .list-head h2')].find(x=>x.textContent==='Bezittingen'),s=document.querySelector('#homeSecondary');return Boolean(h&&s&&(h.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING))});
+ expect(order).toBe(true);
+ await expect(secondary).toHaveAttribute('open','');
+ await secondary.locator('summary').click();await expect(secondary).not.toHaveAttribute('open','');
+ await page.evaluate(()=>render());await expect(secondary).not.toHaveAttribute('open','');
+ await secondary.locator('summary').click();await expect(secondary).toHaveAttribute('open','');
+ await page.evaluate(()=>{settings.density='full';render()});
+ await expect(secondary).toHaveCount(0);await expect(page.locator('.home-primary>.side-col')).toHaveCount(1);
+ expect(errors).toEqual([]);
+});
