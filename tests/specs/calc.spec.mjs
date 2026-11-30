@@ -42,7 +42,7 @@ test('ingevuld formulier: hoogstens 8 decimalen, bedrag met 2 decimalen',async({
 
 test('verkoopsimulator: 50% verkopen, FIFO en ingevuld verkoopformulier',async({page})=>{
   await openApp(page);await seedTransactions(page);
-  await page.evaluate(()=>{location.hash='#coin/ethereum'});await page.locator('.sell-sim').waitFor();
+  await page.evaluate(()=>{location.hash='#coin/ethereum'});await expect(page.locator('#chart')).toBeVisible();const disclosure=page.locator('#coin-tools-details');if(await disclosure.count())await disclosure.locator('summary').click();await page.locator('.sell-sim').waitFor();
   await page.locator('[data-simpct="50"]').click();
   const r=await page.evaluate(()=>{const c=inEUR(()=>computeCoin('ethereum'));return{half:+(c.qty/2).toFixed(8),out:document.querySelector('#ss_out').innerText}});
   expect(r.out).toContain('Gerealiseerd resultaat');

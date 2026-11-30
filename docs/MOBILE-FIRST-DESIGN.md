@@ -103,3 +103,6 @@ Beperkingen: fysieke acceptatie op iPhone/iPad Safari en geïnstalleerde PWA, Wi
 
 ## W63.5.1 – muntdetail
 Eerste stap: zichtbare sectiekoppen Positie, Markt, Tools en bestaande Transacties, toegankelijke regio’s voor de hoofdgroepen. Bestaande kaartinhoud, bediening, financiële berekeningen en routes blijven intact. Mobiele transacties blijven vóór rekentools; desktopgrid blijft behouden. Volgende stap: rustige modus en details op aanvraag, met behoud van acties en toestand. CI en fysieke acceptatie open.
+
+
+W63.5.1 groen op 146c7fe. W63.5.2: rustige muntweergave gebruikt native details voor Markt en Tools, standaard dicht per munt, toestand behouden bij hertekenen van dezelfde munt. Uitgebreid blijft open. Positie en transacties blijven zichtbaar. Bestaande rekenhulpen en alerts blijven in DOM, geen rekenwijzigingen. Tests openen secties via de nieuwe bediening; bestaande criteria behouden. CI en fysieke acceptatie open.

@@ -229,6 +229,13 @@ test('W63.4f primary chart and axis contrast across all six themes',async({page}
 
 test('W63.5 coin detail has named groups and retains existing actions',async({page})=>{
  const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{location.hash='#coin/bitcoin'});
+ await page.evaluate(()=>{settings.density='full';render()});
  for(const name of ['Positie','Markt','Tools','Transacties'])await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
  await expect(page.getByRole('region',{name:'Markt',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Tools',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Transacties',exact:true})).toBeVisible();await expect(page.locator('#chart')).toBeVisible();await expect(page.locator('.coin-txs [data-tx]').first()).toBeAttached();await expect(page.locator('.coin-head [data-act=watch]')).toBeVisible();expect(errors).toEqual([]);
+});
+
+
+test('W63.5 calm coin details disclose market and tools and retain state on render',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{settings.density='calm';location.hash='#coin/ethereum'});
+ const market=page.locator('#coin-market-details'),tools=page.locator('#coin-tools-details');await expect(market).toBeVisible();await expect(tools).toBeVisible();await expect(market).not.toHaveAttribute('open','');await expect(tools).not.toHaveAttribute('open','');await expect(page.locator('#chart')).toBeVisible();await expect(page.locator('.coin-txs')).toBeVisible();await expect(page.locator('[data-act=addalert]')).toBeHidden();await market.locator('summary').click();await expect(page.locator('[data-act=addalert]')).toBeVisible();await tools.locator('summary').click();await expect(page.locator('.sell-sim')).toBeVisible();await page.evaluate(()=>render());await expect(market).toHaveAttribute('open','');await expect(tools).toHaveAttribute('open','');await tools.locator('summary').click();await expect(page.locator('.sell-sim')).toBeHidden();await page.evaluate(()=>{settings.density='full';render()});await expect(market).toHaveCount(0);await expect(page.locator('.sell-sim')).toBeVisible();expect(errors).toEqual([]);
 });

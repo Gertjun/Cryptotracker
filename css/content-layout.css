@@ -53,3 +53,11 @@
 #view .coin-tools>.card:last-child:nth-child(even){grid-column:1/-1}
 #view .coin-tools>.card:last-child:nth-child(odd){grid-column:auto}
 #view .coin-position{min-width:0}
+
+/* W63.5.2: native disclosure in calm mode; no duplicate cards or controls. */
+#view .coin-market-details,#view .coin-tools-details{grid-column:1/-1;min-width:0;background:var(--card);border-radius:var(--cpt-radius-card);padding-inline:var(--cpt-density-pad)}
+#view :is(.coin-market-details,.coin-tools-details)>summary{cursor:pointer;min-height:var(--cpt-tap);display:flex;align-items:center;gap:8px;font-size:var(--cpt-text-heading);font-weight:650}
+#view :is(.coin-market-details,.coin-tools-details)>summary::before{content:'›';font-size:20px;color:var(--accent)}
+#view :is(.coin-market-details,.coin-tools-details)[open]>summary::before{transform:rotate(90deg)}
+#view .coin-tools-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cpt-density-gap)}
+#view .coin-tools-content>.card{margin-bottom:var(--cpt-space-sm)}
