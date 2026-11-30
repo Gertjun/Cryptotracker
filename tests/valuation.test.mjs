@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import '../js/financial-fifo.js';
 import '../js/financial-cash.js';
+import '../js/financial-valuation.js';
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const part=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j)};
 const source=[part('function quoteQuality(','function quoteNotice('),part('function chartValuation(','async function portfolioSeries('),part('function portfolio(){','/* ---------- koersen ---------- */'),part('function snapshot(','// bedragen in de staafdiagrammen'),part('function btcAt(','function money(')].join('\n');
@@ -129,4 +130,13 @@ test('W62 cash timeline reconciles with point-in-time balance, including same-da
  const timeline=core.cashTimeline(txs,{at,txTime,effect});
  for(const date of ['2025-12-31','2026-01-01','2026-01-02','2026-01-03','2026-02-01']){const ts=Date.parse(date);assert.deepEqual(timeline(ts),core.cashAt(txs,{at:ts,txTime,effect}));}
  assert.deepEqual(timeline(at),{cash:796,dep:1053});
+});
+
+test('W62 pure historical valuation is deterministic across source order and does not mutate market data',()=>{
+ const ts=now-DAY,series=[[ts,120]],hist={x:{[Math.floor(ts/DAY)]:[ts,130]}},chartCache={'x|7':{pts:[[ts,110],[ts+1000,90]]}},prices={x:{price:150,ts:now}};
+ const inputs={prices,hist,chartCache,priceEst:()=>99,lastAtOrBefore:(a,t)=>a.findLastIndex(p=>p[0]<=t)},before=JSON.stringify({prices,hist,chartCache,series}),core=globalThis.CptFinancialValuation;
+ assert.deepEqual(core.chartValuation('x',ts,now,series,inputs),{price:110,status:'observed',ts});
+ assert.deepEqual(core.chartValuation('x',now,now,series,inputs),{price:150,status:'observed',ts:now});
+ assert.deepEqual(core.chartValuation('x',ts-DAY,now,series,inputs),{price:99,status:'estimated',ts:null});
+ assert.equal(JSON.stringify({prices,hist,chartCache,series}),before);
 });

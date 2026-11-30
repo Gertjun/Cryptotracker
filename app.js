@@ -261,12 +261,7 @@ function fixedCashEffect(asOf=Date.now()){
 }
 // Een koers blijft offline bruikbaar, maar is na 15 minuten niet meer actueel.
 // 'ts' is het lokale ontvangsttijdstip; 'sourceTs' is optioneel de oudere bronwaarneming.
-function quoteQuality(q,now=Date.now()){
-  if(!Number.isFinite(q?.price)||q.price<=0)return {price:null,status:'unknown',ts:null};
-  const stamps=[q.ts,q.sourceTs].filter(t=>Number.isFinite(t)&&t>0&&t<=now);
-  const ts=stamps.length?Math.min(...stamps):null;
-  return {price:q.price,status:q.unavailable||!ts||now-ts>=15*6e4?'stale':'observed',ts};
-}
+function quoteQuality(q,now=Date.now()){return globalThis.CptFinancialValuation.quoteQuality(q,now)}
 function quoteNotice(q){
   if(q.status!=='stale')return '';
   return 'Laatst bekende koers'+(q.ts?' ('+fmtDate(new Date(q.ts).toISOString())+')':' (tijdstip onbekend)');
@@ -1986,18 +1981,7 @@ function coinStates(id){
 }
 function lastAtOrBefore(arr,t){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m][0]<=t){r=m;lo=m+1}else hi=m-1}return r}
 // Historische waardering: nooit een actuele koers terugprojecteren of ontbrekende koers als nul boeken.
-function chartValuation(id,t,now=Date.now(),series=[]){
-  if(t===now)return quoteQuality(prices[id],now);
-  let best=null;
-  const consider=p=>{if(p&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=t&&t-p[0]<=1.5*DAY&&(!best||p[0]>best[0]||(p[0]===best[0]&&p[1]<best[1])))best=p};
-  const h=data.hist?.[id],day=Math.floor(t/DAY);
-  if(h)for(let d=day-2;d<=day;d++)consider(h[d]);
-  for(const key in chartCache)if(key.startsWith(id+'|')){const pts=chartCache[key].pts;consider(pts[lastAtOrBefore(pts,t)])}
-  consider(series[lastAtOrBefore(series,t)]);
-  if(best)return {price:best[1],status:'observed',ts:best[0]};
-  const estimate=priceEst(id,t);
-  return Number.isFinite(estimate)&&estimate>0?{price:estimate,status:'estimated',ts:null}:{price:null,status:'unknown',ts:null};
-}
+function chartValuation(id,t,now=Date.now(),series=[]){return globalThis.CptFinancialValuation.chartValuation(id,t,now,series,{prices,hist:data.hist,chartCache,priceEst,DAY,lastAtOrBefore})}
 async function portfolioSeries(range,unit){
   const ids=coinIds(),now=Date.now();
   const first=Math.min(now,...TX().map(txTime).filter(t=>Number.isFinite(t)&&t<=now));

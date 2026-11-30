@@ -1,10 +1,11 @@
 // Service worker: app werkt offline; koersen en GitHub-sync gaan altijd via het netwerk.
-const CACHE = 'crypto-portfolio-4.4.0-core1.5.0-w62-cash-timeline';
+const CACHE = 'crypto-portfolio-4.4.0-core1.5.0-w62-valuation';
 const PRECACHE = [
   "index.html",
   "app.js",
   "js/financial-fifo.js",
   "js/financial-cash.js",
+  "js/financial-valuation.js",
   "manifest.json",
   "icon.svg",
   "icon-180.png",
