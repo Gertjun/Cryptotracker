@@ -86,3 +86,6 @@ W63.4e technisch gereed op 52e3a26. W63.4f.1: gedeelde portfoliobediening synchr
 
 
 W63.4f.1 herstel: CI 46454513830 faalde uitsluitend op desktop touchcancel-reset (verwacht laatste index 368, feitelijk 0). Expliciete DOM-eventlisteners voor touchend en touchcancel vervangen event-handlerproperties, zodat ook configuraties zonder native touch-handlerproperty de gebeurtenis ontvangen. De oorspronkelijke regressietest blijft ongewijzigd. Nieuwe CI vereist.
+
+
+W63.4f.1 herstel technisch groen op 33dcb5c. W63.4f.2: persoonlijke hovergegevens op het overzicht worden vervangen door datum en privacytekst; grafiekvorm en ARIA-navigatie blijven behouden. Contrastregressie controleert primaire lijn, referentielijn en assen tegen kaartachtergrond in alle zes thema’s (3:1 grafische elementen, 4,5:1 aslabels). Dit is geen volledige WCAG-audit; contrast van individuele categoriekleuren en fysieke platformacceptatie blijven open.

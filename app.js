@@ -2249,7 +2249,7 @@ async function drawPortfolioChart(){
   chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
   $('#pperiod').innerHTML=`${settings.privacy?'':`<span>Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>`}${res.estimated?'<span class="warn-mark">bevat geschatte of verouderde koersen</span>':''}${res.partial?'<span class="warn-mark">niet alle koersen geladen</span>':''}${res.from?`<span>koersen beschikbaar vanaf ${new Date(res.from).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}`;
   const hv=$('#heroVal'),hp=$('#heroPl'),hs=$('#heroSub'),oV=hv.innerHTML,oP=hp.innerHTML,oS=hs?hs.innerHTML:'',wc=hasCashTx();
-  pfHover(g,p=>{const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte of verouderde koers':'');hs.classList.remove('rest')}
+  pfHover(g,p=>{if(settings.privacy){hv.textContent='Bedragen verborgen';hp.textContent=pfWhen(p);if(hs)hs.textContent='Persoonlijke gegevens verborgen';return}const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte of verouderde koers':'');hs.classList.remove('rest')}
       hp.innerHTML=`<span class="static pl-toggle ${cls(pl)}"><span class="m">${signed(pl)}</span> <span>(${pct(p[2]>0?pl/p[2]*100:null)})</span> <small>${pfWhen(p)}</small></span>`;
       if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.indexOf(p))},
     ()=>{hv.innerHTML=oV;hp.innerHTML=oP;if(hs){hs.innerHTML=oS;hs.classList.toggle('rest',!/ontbreekt/.test(oS))}if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.length-1)});

@@ -216,3 +216,12 @@ test('W63.4f portfolio pointer and touch cancellation synchronize accessible val
  expect(result.first).toBe('0');expect(result.last).toBe(result.max);
  await page.evaluate(()=>{settings.privacy=true;render()});await expect(page.locator('#view [data-act=pfmarkers]')).toHaveCount(0);await expect(page.locator('#pperiod')).not.toContainText('Rendement');expect(errors).toEqual([]);
 });
+
+
+test('W63.4f private portfolio hover does not render historical amounts and percentages',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{settings.privacy=true;settings.pView='total';location.hash='';render()});const plot=page.locator('#pchart [role=slider]');await expect(plot).toBeVisible();await plot.focus();await plot.press('Home');await expect(page.locator('#heroVal')).toHaveText('Bedragen verborgen');await expect(page.locator('#heroPl')).not.toContainText('%');await expect(page.locator('#heroSub')).toHaveText('Persoonlijke gegevens verborgen');await expect(plot).toHaveAttribute('aria-valuetext',/bedragen verborgen/);expect(errors).toEqual([]);
+});
+
+test('W63.4f primary chart and axis contrast across all six themes',async({page})=>{
+ const errors=await openApp(page);const result=await page.evaluate(()=>{const old=settings.theme,probe=document.createElement('div');document.body.append(probe);const get=v=>{probe.style.color='var('+v+')';return getComputedStyle(probe).color.match(/[\\d.]+/g).slice(0,3).map(Number)};const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};try{return THEMES.map(([theme])=>{settings.theme=theme;applyTheme();const bg=get('--card');return {theme,primary:contrast(get('--cpt-chart-primary'),bg),reference:contrast(get('--cpt-chart-reference'),bg),axis:contrast(get('--cpt-chart-axis'),bg)}})}finally{settings.theme=old;applyTheme();probe.remove()}});for(const r of result){expect(r.primary,r.theme+' primary').toBeGreaterThanOrEqual(3);expect(r.reference,r.theme+' reference').toBeGreaterThanOrEqual(3);expect(r.axis,r.theme+' axis').toBeGreaterThanOrEqual(4.5)}expect(errors).toEqual([]);
+});
