@@ -195,3 +195,14 @@ test('W63.4d integrated comparison charts fit six widths in both themes',async({
  }
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4e allocation legend uses shared palette and hides proportions in privacy',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.privacy=false;location.hash='';render()});
+ const card=page.locator('.cpt-allocation');await expect(card).toBeVisible();await expect(card.locator('.cpt-allocation-legend li').first()).toBeVisible();
+ const result=await page.evaluate(()=>{const card=document.querySelector('.cpt-allocation'),bars=[...card.querySelectorAll('.alloc-bar>div')],keys=[...card.querySelectorAll('.cpt-allocation-legend li')],sum=keys.reduce((s,k)=>s+Number(k.querySelector('b').textContent.replace('%','').replace(',','.')),0);return {count:bars.length,keys:keys.length,sum,same:bars.every((b,i)=>b.style.background===keys[i].querySelector('i').style.background),palette:PAL[0]}});
+ expect(result.count).toBe(result.keys);expect(result.count).toBeGreaterThan(0);expect(Math.abs(result.sum-100)).toBeLessThan(0.5);expect(result.same).toBe(true);
+ await page.setViewportSize({width:320,height:900});await expect(card).toBeVisible();expect(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+ await page.evaluate(()=>{settings.privacy=true;render()});await expect(card).toContainText('verborgen in privacymodus');await expect(card.locator('.alloc-bar,.cpt-allocation-legend')).toHaveCount(0);expect(errors).toEqual([]);
+});

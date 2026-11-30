@@ -71,3 +71,6 @@ W63.4d.4: periodieke rendementsgrafieken behouden positieve/negatieve staven en 
 
 
 W63.4d.4 gevalideerd op 8702855. W63.4d.5 voegt integrale browserregressie toe voor benchmark, muntvergelijking en periodiek rendement op zes CSS-breedtes en twee thema’s. De gedeelde primaire lijnkleur wordt via computed style gecontroleerd. De afzonderlijke regressies dekken de berekeningen, ontbrekende data en grafiekprivacy; fysieke leesbaarheid, contrast en platformacceptatie blijven open.
+
+
+W63.4d technisch gereed op f8a404c. W63.4e.1: portefeuilleverdeling behoudt compacte horizontale balk, gebruikt gedeeld PAL-palet, zichtbare titel en semantische responsieve legenda met percentages. Privacymodus verbergt segmenten, waarden en verhoudingen; bestaande ontbrekende-koersblokkade blijft. Cash behoudt afzonderlijke grijstint. Berekening ongewijzigd. CI en fysieke acceptatie open.

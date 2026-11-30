@@ -898,7 +898,7 @@ function renderHome(){
   }
   const mode=settings.plMode;
   const plV=mode==='24h'?p.ch24:p.unreal,plP=mode==='24h'?p.ch24Pct:p.unrealPct;
-  const palette=['#4f8cff','#1fd17a','#f5b942','#b56cff','#ff7a59','#34c6d3','#8b93a5'];
+  const palette=PAL;
   const sorted=[...p.open].sort(sorter());
   const byVal=[...p.open].filter(c=>c.value).sort((a,b)=>b.value-a.value);
   let segs=byVal.slice(0,6).map((c,i)=>({n:(c.meta.symbol||'').toUpperCase(),v:c.value,col:palette[i]}));
@@ -919,7 +919,7 @@ function renderHome(){
     <div><span class="label">Laatste 24 uur</span><b class="${cls(p.ch24)}"><span class="m">${signed(p.ch24)}</span> <small>${pct(p.ch24Pct)}</small></b></div>
     <div><span class="label">Gerealiseerd</span><b class="m ${cls(p.realized)}">${signed(p.realized)}</b></div>
     <div><span class="label">Open posities</span><b>${p.open.length}</b></div></div>`;
-  const BL=homeBlocksHTML({alloc:()=>p.missing||p.incomplete?'<div class="card hint">Verdeling onbekend: niet alle koersen beschikbaar.</div>':tot>0?`<div class="card"><div class="alloc-bar" aria-hidden="true">${segs.map(s=>`<div style="flex:${s.v};background:${s.col}"></div>`).join('')}</div><div class="legend">${segs.map(s=>`<span><i style="background:${s.col}"></i>${esc(s.n)} ${(s.v/tot*100).toFixed(1).replace('.',',')}%</span>`).join('')}</div></div>`:'',cash:cashCard,goals:()=>inEUR(()=>goalsCard(true)),fng:fngCard,kv,
+  const BL=homeBlocksHTML({alloc:()=>settings.privacy?'<div class="card cpt-allocation"><h2 class="h3">Portefeuilleverdeling</h2><p class="hint">Persoonlijke verdeling verborgen in privacymodus.</p></div>':p.missing||p.incomplete?'<div class="card hint">Verdeling onbekend: niet alle koersen beschikbaar.</div>':tot>0?`<div class="card cpt-allocation"><h2 class="h3">Portefeuilleverdeling</h2><div class="alloc-bar" aria-hidden="true">${segs.map(s=>`<div style="flex:${s.v};background:${s.col}"></div>`).join('')}</div><ul class="legend cpt-allocation-legend">${segs.map(s=>`<li><i aria-hidden="true" style="background:${s.col}"></i><span>${esc(s.n)}</span><b>${(s.v/tot*100).toFixed(1).replace('.',',')}%</b></li>`).join('')}</ul></div>`:'',cash:cashCard,goals:()=>inEUR(()=>goalsCard(true)),fng:fngCard,kv,
     hold:()=>`<div class="list-head"><h2>Bezittingen</h2>
     ${sorted.length?'<button type="button" class="link only-d" data-act="hcols">Kolommen aanpassen</button>':''}
     <label class="sr-only" for="sortSel">Sorteer bezittingen op</label><select id="sortSel" data-act="sort" class="only-m"><option value="value"${settings.sort==='value'?' selected':''}>Waarde</option><option value="pl"${settings.sort==='pl'?' selected':''}>Winst/verlies %</option><option value="plabs"${settings.sort==='plabs'?' selected':''}>Winst/verlies €</option><option value="name"${settings.sort==='name'?' selected':''}>Naam</option></select></div>
