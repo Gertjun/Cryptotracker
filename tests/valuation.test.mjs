@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import '../js/financial-fifo.js';
 import '../js/financial-cash.js';
 import '../js/financial-valuation.js';
+import '../js/financial-validation.js';
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const part=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i,a);return app.slice(i,j)};
 const source=[part('function quoteQuality(','function quoteNotice('),part('function chartValuation(','async function portfolioSeries('),part('function portfolio(){','/* ---------- koersen ---------- */'),part('function snapshot(','// bedragen in de staafdiagrammen'),part('function btcAt(','function money(')].join('\n');

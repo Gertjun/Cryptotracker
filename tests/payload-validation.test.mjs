@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../js/payload-validation.js',import.meta.url),'utf8');
+import '../js/financial-validation.js';
+const source=readFileSync(new URL('../js/payload-validation.js',import.meta.url),'utf8').replace("import './financial-validation.js';","");
 const {validateCryptotrackerPayload:valid,backupValidationError:backup}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const part=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
-test('EA06 financial validation rules match legacy backup rules exactly',()=>{
- assert.ok(source.includes(part('const BACKUP_TX_TYPES=','async function importFile')));
- assert.ok(source.includes(app.match(/function validSaleFee\(t\)\{[^\n]+\}/)[0]));
+test('W62 Core and manual import share the same validation implementation',()=>{
+ assert.equal(backup,globalThis.CptFinancialValidation.backupValidationError);
+ assert.ok(app.includes('function backupValidationError(value){return globalThis.CptFinancialValidation.backupValidationError(value)}'));
+ assert.ok(app.includes('function validSaleFee(t){return globalThis.CptFinancialValidation.validSaleFee(t)}'));
 });
 const tx={id:'one',type:'buy',date:'2025-01-01',coinId:'bitcoin',qty:1,price:100};
 const base={schema:1,v:1,txs:[tx],deleted:[],updated:1};
