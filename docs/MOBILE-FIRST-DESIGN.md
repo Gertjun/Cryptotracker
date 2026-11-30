@@ -163,3 +163,5 @@ Fase-3 eerste volledige acceptatie op cfd58fd: Core 46504761284 groen; Tests 465
 Broncommit 8c2060643ec105e225dbfd3f182abdf86c662b1f: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 geslaagd. Gebruiker accepteert fase 3 en slaat fysieke praktijkacceptatie expliciet over met risicoacceptatie. Geen fysieke resultaten geclaimd; beperkingen Safari/PWA, VoiceOver, fysieke schermen en individuele categoriekleuren blijven geregistreerd. Zie D76. Releasekandidaat 5.0.0 vereist actuele volledige CI.
 
 W68 praktijkbevinding na v5.0.0: € Totaal krijgt semantische resultaatkleur opnieuw, op basis van bestaande getrapte inlegreferentie. Neutrale basis blijft voor gelijkstand en privacy; referentie en lijnvorm behouden. Legenda, slidertekst en zoom consistent. Geen wijziging in muntgrafieken, % Totaal of financiële formules. Patch 5.0.1, CI open.
+
+W68 vervolg v5.0.2: geen neutrale onderlaag buiten privacy. Groen/rood en eventuele neutrale gelijkstandssegmenten vormen samen één waardelijn; afzonderlijke neutrale legenda verwijderd buiten privacy. Referentie en zoom blijven intact.

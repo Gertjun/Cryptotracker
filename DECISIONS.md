@@ -440,3 +440,6 @@ Gebruiker accepteert fase 2 technisch op 64d2e5c1853ed1395a9368bff7e6450c0249e34
 
 ### D77 – Resultaatkleur na v5.0.0 (30 november 2026)
 Gebruiker meldt verlies/winst minder duidelijk in Totale waarde. W68: kleur per segment boven/onder bestaande gestippelde referentie (links constante inleg tussen transacties), neutraal op gelijkstand en in privacy; bij een sprong in inleg volgt kleur het volgende interval. Legenda en slidertekst geven betekenis zonder kleur; geen financiële methoden gewijzigd. Afzonderlijke patch 5.0.1 vóór fase 4, volledige CI en afzonderlijk merge/publicatieakkoord vereist. v5.0.0 gemerged via PR #88 op ab318cd, gebruiker meldt publicatie gelukt.
+
+### D77 vervolg – Eén waardelijn (30 november 2026)
+Praktijkbevinding na 5.0.1: neutrale totale-waardelijn en legenda-item overbodig naast rood/groen. In normale modus uitsluitend niet-overlappende resultaatsegmenten, neutraal bij gelijkstand; in privacy uitsluitend de neutrale waardelijn. Referentie behouden, geen financiële wijziging. Patch 5.0.2, volledige CI en afzonderlijk akkoord vereist.
