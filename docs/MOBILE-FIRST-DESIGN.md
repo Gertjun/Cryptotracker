@@ -109,3 +109,6 @@ W63.5.1 groen op 146c7fe. W63.5.2: rustige muntweergave gebruikt native details 
 
 
 W63.5.2 technisch groen op f5c8837 (Tests 46479404405, PWA-Core validation 46479404321). W63.5.3: integrale regressie op zes CSS-breedtes en beide dichtheden, 44px disclosures, bereikbaarheid van alert/rekentools/volgknop, unieke IDs en pagina-overflow. Afzonderlijke synthetische bezitssituaties toetsen open positie, volledig gesloten positie en munt zonder transacties. Geen applicatiecode gewijzigd; CI en fysieke acceptatie open.
+
+
+W63.5.3 herstel: CI 46482279825: 232 geslaagd, 2 gefaald, 44 overgeslagen. Beide layoutregressies groen; test van munt zonder transacties faalde doordat de fixture geen volglijstregistratie had. renderInner accepteert de muntroute alleen bij transacties of isWatched. Test gebruikt nu de bestaande volgknop vóór het leegmaken van de synthetische transacties en controleert de volglijststatus expliciet. Alle oorspronkelijke assertions behouden. Geen applicatiecode gewijzigd; nieuwe CI vereist.

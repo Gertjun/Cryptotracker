@@ -283,7 +283,11 @@ test('W63.5 coin detail handles held, closed and watch-only positions',async({pa
  await expect(page.locator('.coin-side')).toContainText('Positie gesloten');
  await expect(page.locator('.sell-sim,.avg-calc')).toHaveCount(0);
  await expect(page.locator('.coin-txs')).toBeVisible();
+ // A coin without transactions remains routable only while it is watched.
+ if(!await page.evaluate(()=>isWatched('ethereum')))await page.locator('.coin-head [data-act=watch]').click();
+ expect(await page.evaluate(()=>isWatched('ethereum'))).toBe(true);
  await page.evaluate(()=>{data.txs=[];data.updated=Date.now()+2;render()});
+ await expect(page.locator('.coin-head [data-act=watch]')).toHaveText('★ Volg je');
  await expect(page.locator('[data-act=addbuy]')).toBeVisible();
  await expect(page.locator('.coin-txs')).toHaveCount(0);
  await expect(page.locator('[data-act=addalert]')).toBeVisible();
