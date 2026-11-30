@@ -1,5 +1,5 @@
 // Service worker: app werkt offline; koersen en GitHub-sync gaan altijd via het netwerk.
-const CACHE = 'crypto-portfolio-4.4.0-core1.5.0-w63-contrast';
+const CACHE = 'crypto-portfolio-4.4.0-core1.5.0-w63-layout';
 const PRECACHE = [
   "index.html",
   "app.js",
@@ -22,6 +22,7 @@ const PRECACHE = [
   "pwa-core.lock.json",
   "css/base.css",
   "css/design-tokens.css",
+  "css/content-layout.css",
   "js/core/biometric-factory.js",
   "js/core/biometric.js",
   "js/core/crypto.js",
