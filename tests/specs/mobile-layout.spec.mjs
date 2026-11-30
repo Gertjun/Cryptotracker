@@ -105,3 +105,36 @@ test('W63.4c coin chart six widths and all periods',async({page})=>{
  for(const range of ['1','7','30','90','365','max']){await page.locator('[data-range="'+range+'"]').click();await expect(plot).toBeVisible();await expect(page.locator('#chart .cpt-chart-primary')).toBeVisible()}
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4c controlled quote timestamps, gaps and currency conversion',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.unit='EUR';settings.privacy=true;settings.range='1';location.hash='#coin/ethereum'});
+ const plot=page.locator('#chart [role=slider]');await expect(plot).toBeVisible();
+ const result=await page.evaluate(async()=>{
+   const now=Date.now(),a=now-3600000,b=a+300000,c=b+300000,z=now-120000;
+   const originalFetch=fetchChart,originalK=K,originalFx=fx,originalPrices=prices.ethereum;
+   try{
+     fetchChart=async()=>[[a,2000],[b,2100],[c,2200],[now+60000,999999]];
+     prices.ethereum={...originalPrices,price:2400,ts:z,sourceTs:z,unavailable:false};
+     fx={btcEur:60000,btcUsd:66000,ts:now};
+     const out={};
+     for(const unit of ['EUR','USD','BTC']){
+       settings.unit=unit;K=()=>2;
+       await drawChart(computeCoin('ethereum'));
+       const p=document.querySelector('#chart [role=slider]');
+       out[unit]={last:p.getAttribute('aria-valuetext'),max:p.getAttribute('aria-valuemax'),path:document.querySelector('#chart .cpt-chart-primary').getAttribute('d')};
+     }
+     settings.unit='BTC';K=()=>NaN;await drawChart(computeCoin('ethereum'));out.missing=document.querySelector('#chart').textContent;
+     settings.unit='EUR';prices.ethereum={...originalPrices,price:2400,ts:now-3600000,sourceTs:now-3600000,unavailable:true};
+     fetchChart=async()=>[[a,1e-14],[b,2e-14],[c,3e-14]];await drawChart(computeCoin('ethereum'));
+     out.tiny=document.querySelector('#chart [role=slider]').getAttribute('aria-valuetext');out.stale=document.querySelector('#chart').textContent;
+     return out;
+   }finally{fetchChart=originalFetch;K=originalK;fx=originalFx;prices.ethereum=originalPrices;settings.unit='EUR'}
+ });
+ expect(result.EUR.last).toContain('€ 2.400,00');expect(result.USD.last).toContain('$ 2.640,00');expect(result.BTC.last).toContain('₿ 0,08');
+ expect(result.EUR.max).toBe('3');expect((result.EUR.path.match(/M/g)||[]).length).toBeGreaterThan(1);
+ expect(result.missing).toContain('historische Bitcoin-koersen ontbreken');
+ expect(result.tiny).toContain('3.000e-14');expect(result.stale).toContain('Laatste grafiekwaarneming');
+ expect(errors).toEqual([]);
+});

@@ -50,3 +50,6 @@ W63.4b vervolg: gedeelde tijdnotatie in overzicht en zoom, adaptieve grafiekhoog
 
 
 W63.4c: individuele muntgrafiek gebruikt dezelfde neutrale koerslijn, referentiestijl, adaptieve assen en apparaatvoorkeur pMarkers. Aankoopmarkering inclusief kosten (open), verkoopmarkering bruto koers (gevuld); privacymodus verwijdert beide en de gemiddelde aankoopprijs. Koerspunten gebruiken waarnemingstijd; grote tijdsgaten worden onderbroken. Toetsenbord en schermlezer behouden openbare koersinformatie. Eerste twee stappen gevalideerd op dfb2e91; afrondende regressie en fysieke acceptatie open.
+
+
+W63.4c vervolg: layout/perioden en verkoopmarkeringen CI groen op 9cdc344. Aanvullende gecontroleerde koersreeksen toetsen waarnemingstijd, tijdsgaten, toekomstige punten, eenheden, ontbrekende BTC-factor en kleine koersen; fysieke acceptatie blijft open.
