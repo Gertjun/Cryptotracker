@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../js/financial-performance.js';
-const {externalFlows,xirr,linkedReturn,drawdown,benchmark}=globalThis.CptFinancialPerformance;
+const {externalFlows,xirr,linkedReturn,drawdown,benchmark,priceDrawdown,feeSummary,saleSummary}=globalThis.CptFinancialPerformance;
 const D=864e5,t=Date.UTC(2024,0,1),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,String(a)+' != '+b);
 test('W39 annual XIRR: independently known 10 percent',()=>near(xirr([{ts:t,amount:1000}],1100,t+365*D).rate,.1));
 test('W39 unequal investment dates: terminal value compounds both flows',()=>near(xirr([{ts:t,amount:1000},{ts:t+365*D,amount:500}],1760,t+730*D).rate,.1));
@@ -26,3 +26,10 @@ test('W20 zero and negative rate',()=>{near(benchmark([{ts:t,amount:100}],0,t+36
 test('W20 cannot fund withdrawals beyond benchmark balance',()=>assert.equal(benchmark([{ts:t,amount:100},{ts:t+D,amount:-150}],0,t+2*D).reason,'unfunded-withdrawal'));
 test('W20 invalid rates and future flows rejected',()=>{assert.equal(benchmark([{ts:t,amount:100}],-1,t+D).value,null);assert.equal(benchmark([{ts:t+D,amount:100}],.1,t).value,null)});
 test('W20 same UTC day flows are netted',()=>near(benchmark([{ts:t,amount:100},{ts:t+1000,amount:-50}],.1,t+365*D).value,55));
+
+test('W21 price drawdown uses observed peak and date',()=>{const r=priceDrawdown([[t,10],[t+D,20],[t+2*D,10],[t+3*D,15]]);near(r.current,-.25);near(r.max,-.5);assert.equal(r.peakAt,t+D)});
+test('W21 no fabricated drawdown for one or invalid quote',()=>{assert.equal(priceDrawdown([[t,10]]),null);assert.equal(priceDrawdown([[t,10],[t+D,0]]),null)});
+test('W5 costs grouped by broker and year, purchase fees separate',()=>{const r=feeSummary([{year:2024,account:'A',type:'buy',gross:100,fee:2},{year:2024,account:'A',type:'sell',fee:3},{year:2025,account:'B',type:'transfer',feeQty:.1}]);near(r.total,5);near(r.buyFees/r.bought,.02);assert.equal(r.groups.length,2);assert.equal(r.networkCount,1)});
+test('W5 invalid fees rejected',()=>assert.equal(feeSummary([{type:'sell',fee:-1}]),null));
+test('W40 sales counted independently, unknown excluded',()=>{const r=saleSummary([{pl:10},{pl:20},{pl:-5},{pl:0},{pl:null}]);assert.deepEqual([r.wins,r.losses,r.flat,r.unknown],[2,1,1,1]);near(r.avgWin,15);near(r.avgLoss,-5);near(r.best.pl,20);near(r.worst.pl,-5)});
+test('W40 empty sample is not zero average',()=>{const r=saleSummary([]);assert.equal(r.avgWin,null);assert.equal(r.best,null)});

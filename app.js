@@ -1404,6 +1404,27 @@ function initRateBenchmark(){
   button.onclick=()=>{const vals=[];for(const id of ['rb_savings','rb_inflation']){const el=$('#'+id);if(el.validity.badInput||!el.checkValidity())return fieldErr(id,'Vul een percentage van −99,99 tot 100 in.');vals.push(el.value===''?null:el.valueAsNumber)}[settings.benchSavings,settings.benchInflation]=vals;saveSettings();calc()};
   calc();
 }
+function coinDrawdownCard(now){
+  const heading='<div class="card coin-drawdown"><h2 class="h3">Daling vanaf de top per munt</h2>';
+  if(settings.privacy)return heading+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const api=globalThis.CptFinancialPerformance,rows=coinIds().map(id=>{const c=computeCoin(id),q=quoteQuality(prices[id],now),map=new Map();for(const p of Object.values(data.hist?.[id]||{})){if(Number.isFinite(p[0])&&p[0]<now&&Number.isFinite(p[1])&&p[1]>0)map.set(p[0],p[1])}if(q.status==='observed'&&q.price>0)map.set(now,q.price);const pts=[...map].sort((a,b)=>a[0]-b[0]);return {c,from:pts[0]?.[0],r:q.status==='observed'?api.priceDrawdown(pts):null}});
+  const date=ts=>ts==null?'–':new Date(ts).toLocaleDateString('nl-NL');
+  return heading+'<p class="hint">Op basis van alle beschikbare archiefkoersen en een actuele koers; niet noodzakelijk de hoogste koers ooit. Ontbrekende dagen kunnen toppen en dalen missen.</p>'+repDetails('coin-drawdown','Daling per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Koersdaling per munt</caption><tr><th scope="col">Munt</th><th scope="col">Nu onder top</th><th scope="col">Grootste daling</th><th scope="col">Topdatum</th></tr>${rows.map(x=>`<tr><th scope="row">${esc(symOf(x.c))}<div class="hint">Vanaf ${date(x.from)}</div></th><td>${x.r?pct(x.r.current*100):'–'}</td><td>${x.r?pct(x.r.max*100):'–'}</td><td>${date(x.r?.peakAt)}</td></tr>`).join('')}</table></div>` )+'</div>';
+}
+function costsCard(now){
+  const heading='<div class="card rep-costs"><h2 class="h3">Kostenoverzicht</h2>';if(settings.privacy)return heading+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const rows=TX().filter(t=>txTime(t)<=now).map(t=>({year:new Date(txTime(t)).getFullYear(),account:t.acct||'Niet ingevuld',type:t.type,fee:t.fee??0,feeQty:t.feeQty,gross:t.type==='buy'?t.qty*t.price:0}));
+  const r=globalThis.CptFinancialPerformance.feeSummary(rows);if(!r)return heading+'<p class="hint">Kosten niet betrouwbaar door ongeldige invoer.</p></div>';
+  return heading+`<div class="kv"><div><span class="label">Geregistreerde eurokosten</span><b class="m">${money(r.total,2)}</b></div><div><span class="label">Aankoopkosten / bruto aankopen</span><b>${r.bought>0?pct(r.buyFees/r.bought*100):'–'}</b></div></div><p class="hint">Netwerkkosten in munten niet omgerekend of meegeteld (${r.networkCount} overboekingen). Geen schatting van spread.</p>`+repDetails('fee-groups','Per jaar en broker',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Kosten per jaar en broker</caption><tr><th scope="col">Jaar</th><th scope="col">Broker / wallet</th><th scope="col">Kosten</th><th scope="col">Koopkosten %</th></tr>${r.groups.sort((a,b)=>b.year-a.year||a.account.localeCompare(b.account)).map(g=>`<tr><td>${g.year}</td><th scope="row">${esc(g.account)}</th><td class="m">${money(g.total,2)}</td><td>${g.bought>0?pct(g.buyFees/g.bought*100):'–'}</td></tr>`).join('')}</table></div>` )+'</div>';
+}
+function salesCard(now){
+  const heading='<div class="card rep-sales"><h2 class="h3">Verkoopanalyse</h2>';if(settings.privacy)return heading+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const rows=[];for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs)if(t.type==='sell'&&txTime(t)<=now)rows.push({name:t.name||id,ts:txTime(t),pl:c.sellInfo[t.id]?.pl})}
+  const r=globalThis.CptFinancialPerformance.saleSummary(rows),known=r.wins+r.losses+r.flat;
+  if(!rows.length)return heading+'<p class="hint">Nog geen verkopen.</p></div>';
+  const extreme=(label,x)=>`<div><span class="label">${label}</span><b>${x?esc(x.name)+' · '+signed(x.pl):'–'}</b></div>`;
+  return heading+`<p class="hint">Gerealiseerd FIFO-resultaat per verkoop na kosten; overboekingen tellen niet mee. Resultaten binnen een halve cent gelden als neutraal.</p><div class="kv"><div><span class="label">Winstgevende verkopen</span><b>${r.wins} van ${known}${known?' ('+pct0(100*r.wins/known)+')':''}</b></div><div><span class="label">Verlies / neutraal</span><b>${r.losses} / ${r.flat}</b></div><div><span class="label">Gemiddelde winst</span><b class="m">${signed(r.avgWin)}</b></div><div><span class="label">Gemiddeld verlies</span><b class="m">${signed(r.avgLoss)}</b></div>${extreme('Beste verkoop',r.best)}${extreme('Slechtste verkoop',r.worst)}</div>${r.unknown?'<p class="hint">'+r.unknown+' verkopen zonder betrouwbaar FIFO-resultaat uitgesloten.</p>':''}</div>`;
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1460,7 +1481,7 @@ function renderReports(){
 
     // Rendement: laptop links rendement en beste/slechtste munt, rechts inleg en kalender
   const ord=ord0;
-  $('#view').innerHTML=cols(ord(performanceCard(S,p,now),1)+ord(retCard,2)+ord(perfCard,5),ord(inCard,3)+ord(calCard(),4)+ord(ctbCard(),6));
+  $('#view').innerHTML=cols(ord(performanceCard(S,p,now),1)+ord(retCard,2)+ord(perfCard,5)+ord(salesCard(now),8),ord(inCard,3)+ord(calCard(),4)+ord(ctbCard(),6)+ord(coinDrawdownCard(now),7)+ord(costsCard(now),9));
   fitBars();
 }
 /* ---------- sinds je vorige bezoek ---------- */

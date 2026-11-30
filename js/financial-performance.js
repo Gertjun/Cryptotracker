@@ -87,5 +87,33 @@
     value*=Math.exp(log*(Math.floor(now/DAY)-last)/365);
     return Number.isFinite(value)?{value,reason:null}:fail('invalid');
   }
-  root.CptFinancialPerformance=Object.freeze({externalFlows,xirr,linkedReturn,drawdown,benchmark});
+  // Price drawdown uses only actual available archive points, not interpolated prices.
+  function priceDrawdown(points){
+    if(!Array.isArray(points)||points.length<2)return null;
+    const first=points[0][1];if(!Number.isFinite(first)||first<=0||points.some(p=>!Number.isFinite(p[1])||p[1]<=0))return null;
+    return drawdown(points.map(([ts,price])=>[ts,price/first]));
+  }
+  function feeSummary(rows){
+    const groups=new Map();let total=0,bought=0,buyFees=0,networkCount=0;
+    for(const r of rows){
+      const fee=r.fee??0,base=r.type==='buy'?r.gross:0;
+      if(!Number.isFinite(fee)||fee<0||!Number.isFinite(base)||base<0)return null;
+      const key=JSON.stringify([r.year,r.account]),g=groups.get(key)||{year:r.year,account:r.account,total:0,bought:0,buyFees:0};
+      g.total+=fee;g.bought+=base;if(r.type==='buy')g.buyFees+=fee;
+      groups.set(key,g);total+=fee;bought+=base;if(r.type==='buy')buyFees+=fee;
+      if(r.type==='transfer'&&r.feeQty>0)networkCount++;
+    }
+    return {total,bought,buyFees,networkCount,groups:[...groups.values()]};
+  }
+  function saleSummary(rows){
+    let wins=0,losses=0,flat=0,unknown=0,gain=0,loss=0,best=null,worst=null;
+    for(const r of rows){
+      if(!Number.isFinite(r.pl)){unknown++;continue}
+      if(r.pl>=.005){wins++;gain+=r.pl}else if(r.pl<=-.005){losses++;loss+=r.pl}else flat++;
+      if(!best||r.pl>best.pl)best=r;
+      if(!worst||r.pl<worst.pl)worst=r;
+    }
+    return {wins,losses,flat,unknown,avgWin:wins?gain/wins:null,avgLoss:losses?loss/losses:null,best,worst};
+  }
+  root.CptFinancialPerformance=Object.freeze({externalFlows,xirr,linkedReturn,drawdown,benchmark,priceDrawdown,feeSummary,saleSummary});
 })(globalThis);
