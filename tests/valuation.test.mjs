@@ -141,3 +141,21 @@ test('W62 pure historical valuation is deterministic across source order and doe
  assert.deepEqual(core.chartValuation('x',ts-DAY,now,series,inputs),{price:99,status:'estimated',ts:null});
  assert.equal(JSON.stringify({prices,hist,chartCache,series}),before);
 });
+
+// Differential check against the frozen phase-1 implementation, including per-sale and lot metadata.
+test('W62 FIFO matches phase-1 current calculations over deterministic varied ledgers',()=>{
+ const original=readFileSync(new URL('../backup/app.js.pre-W62-fifo',import.meta.url),'utf8');
+ const start=original.indexOf('function computeCoin('),end=original.indexOf('/* ---------- brokers',start);
+ assert.ok(start>=0&&end>start);
+ const source=original.slice(start,end);
+ const txTime=t=>Date.parse(t.date),pfOf=t=>t.pf||'main',isIn=t=>['buy','receive'].includes(t.type),validSaleFee=t=>t.type!=='sell'||t.fee<=t.qty*t.price+1e-8,clock=Date.parse('2026-02-01');
+ let seed=84621;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ for(const unit of [false,true])for(let n=0;n<40;n++){
+   const txs=Array.from({length:24},(_,i)=>{const type=['buy','buy','receive','sell','transfer'][Math.floor(rand()*5)],pf=rand()<.5?'A':'B',qty=(1+Math.floor(rand()*20))/4,price=type==='receive'||type==='transfer'?0:20+Math.floor(rand()*200),date=new Date(Date.UTC(2026,0,1+Math.floor(rand()*33))).toISOString();return trade('t'+i,type,qty,price,date,pf,type==='buy'||type==='sell'?1:0,'X','Y',type==='transfer'?.1:0)});
+   const K=(ts)=>unit?1+(ts%604800000)/604800000:1;
+   const old=Function('TX','txTime','pfOf','isIn','K','validSaleFee','Date','data','live','prices','quoteQuality','chP','chU',source+';return computeCoin("x")')(()=>txs,txTime,pfOf,isIn,K,validSaleFee,{now:()=>clock},{},()=>[],{x:{price:160}},q=>({price:q.price,status:'observed'}),()=>null,()=>null);
+   const fresh=globalThis.CptFinancialFifo.reduceFifo(txs,{now:clock,txTime,pfOf,isIn,K,validSaleFee,history:true});
+   for(const k of ['qty','cost','realized','totalBought','incomplete','lotMap','sellInfo','txs'])assert.deepEqual(fresh[k],old[k],k+' ledger '+n);
+   if(fresh.states.length)assert.deepEqual(fresh.states.at(-1).slice(1),[fresh.qty,fresh.cost,fresh.realized,fresh.incomplete]);
+ }
+});

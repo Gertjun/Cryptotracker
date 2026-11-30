@@ -421,3 +421,6 @@ Vorm: `D<n> – titel (datum, versie)` · **Besluit** · **Waarom** · **Niet ge
 ## Overgang fase 2 (30 november 2026)
 
 Technische fase-1-acceptatie op b60e800eb3e07567e8b53caeb014b0c6432e4a51 na akkoord met voortzetting; historische kasbasis overgedragen aan W62, fysieke acceptatie open. PR #88 blijft open, geen merge of publicatie. Zie docs/W62-MODULAR-CORE.md.
+
+## W62 – Architectuurgrens fase 2 (30 november 2026)
+Vier pure financiële modules achter klassieke adapters; Core-envelopecontrole blijft apart. Historische kasbasis blijft retrospectief met waarschuwing voor ontbrekende openingskas. FIFO-historie gebruikt voortaan dezelfde afrondingsgrens als actuele FIFO. Differentiële vergelijking met bevroren fase-1-code toegevoegd; verificatie op nieuwe head vereist. W51 één groene run, stabiliteit blijven volgen.

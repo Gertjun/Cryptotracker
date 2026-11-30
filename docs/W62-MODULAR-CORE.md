@@ -22,4 +22,28 @@ Start 30 november 2026. Geaccepteerde fase-1-baseline: b60e800eb3e07567e8b53caeb
 - tests/valuation.test.mjs gebruikt bronextractie en gesimuleerde afhankelijkheden; bij extractie echte module rechtstreeks testen en bestaande browserregressies behouden.
 - Backups vooraf; bundel logische wijzigingen; actuele head CI controleren voor volgende wijziging.
 
-W62.1 inventarisatie vastgelegd; module-extractie nog niet gestart.
+## Technische eindcontrole
+
+Broncommit 71d26e10c6d4c048e784a9b9ac3176f86b52dbdc: Tests 46414710284 en PWA-Core validation 46414710285 geslaagd.
+
+| Stap | Bewijs |
+| --- | --- |
+| W62.1 | Afhankelijkheden hierboven |
+| W62.2 | financial-fifo.js; beide adapters gebruiken dezelfde reducer; aanvullende differentiële test tegen bevroren fase-1-code toegevoegd |
+| W62.3 | financial-cash.js; vaste kasbasis en cumulatieve tijdlijn; historische herclassificatie bij eerste kasboeking blijft een expliciete beperking |
+| W62.4 | financial-valuation.js; huidige/historische waardering, deterministische bronkeuze |
+| W62.5 | financial-validation.js; legacy en Core delen regels, Core-envelope blijft afzonderlijk |
+| W62.6 | W51 atomische DOM/rekenvergelijking; één groene integrale run na correctie, langdurige stabiliteit niet bewezen |
+| W62.7 | Aanvullende differentiële regressie vereist groene CI op nieuwe head |
+
+```mermaid
+flowchart TD
+  A[app.js UI en adapters] --> F[financial-fifo.js]
+  A --> C[financial-cash.js]
+  A --> V[financial-valuation.js]
+  A --> D[financial-validation.js]
+  P[payload-validation.js Core-envelope] --> D
+  P --> S[PWA-Core opslaggrens]
+```
+
+Classic scripts laden vóór app.js; Core importeert dezelfde validatiemodule. Modules zijn opgenomen in offline precache. Geen wijziging in Core-pin of gegevensschema. Resterend: fysieke acceptatie, historische openingskas en monitoring W51. Geen nieuwe boekhoudkundige methode aangenomen. Geen merge of release.
