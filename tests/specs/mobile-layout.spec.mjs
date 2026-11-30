@@ -138,3 +138,40 @@ test('W63.4c controlled quote timestamps, gaps and currency conversion',async({p
  expect(result.tiny).toContain('3.000e-14');expect(result.stale).toContain('Laatste grafiekwaarneming');
  expect(errors).toEqual([]);
 });
+
+
+test('W63.4c actual historical BTC lookup and transaction marker privacy',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{settings.unit='EUR';settings.privacy=false;settings.range='1';location.hash='#coin/ethereum'});
+ const plot=page.locator('#chart [role=slider]');await expect(plot).toBeVisible();
+ const result=await page.evaluate(async()=>{
+   const now=Date.now(),a=now-3600000,b=now-1800000;
+   const oldFetch=fetchChart,oldFx=fx,oldPrices=prices.ethereum,oldCache=chartCache,oldHist=data.hist,oldTx=data.txs;
+   const oldSettings={unit:settings.unit,privacy:settings.privacy,pMarkers:settings.pMarkers};
+   try{
+     fetchChart=async()=>[[a,2000],[b,3000]];
+     fx={btcEur:60000,btcUsd:66000,ts:now};
+     prices.ethereum={...oldPrices,price:3000,ts:b,sourceTs:b,unavailable:true};
+     data.hist={};chartCache={'bitcoin|1':{ts:now,pts:[[a,40000],[b,50000]]}};
+     settings.unit='BTC';settings.privacy=true;
+     await drawChart(computeCoin('ethereum'));
+     const p=document.querySelector('#chart [role=slider]');
+     const last=p.getAttribute('aria-valuetext');p.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));const first=p.getAttribute('aria-valuetext');
+     chartCache={};await drawChart(computeCoin('ethereum'));const missing=document.querySelector('#chart').textContent;
+     settings.unit='EUR';settings.privacy=false;settings.pMarkers=true;
+     const base={coinId:'ethereum',name:'Ethereum',symbol:'ETH',sym:'eth',acct:'Testbroker',qty:1,fee:10,created:now,mod:now};
+     data.txs=[{...base,id:'chart-buy',type:'buy',price:2000,date:new Date(a).toISOString()},{...base,id:'chart-sell',type:'sell',price:3000,date:new Date(b).toISOString()}];
+     await drawChart(computeCoin('ethereum'));
+     const buy=document.querySelector('#chart .buy-dot:not(.sell)')?.title,sell=document.querySelector('#chart .buy-dot.sell')?.title;
+     settings.pMarkers=false;await drawChart(computeCoin('ethereum'));const hidden=document.querySelectorAll('#chart .buy-dot').length;
+     settings.pMarkers=true;settings.privacy=true;await drawChart(computeCoin('ethereum'));const privateCount=document.querySelectorAll('#chart .buy-dot,#chart .avg-lbl').length;
+     return {first,last,missing,buy,sell,hidden,privateCount};
+   }finally{fetchChart=oldFetch;fx=oldFx;prices.ethereum=oldPrices;chartCache=oldCache;data.hist=oldHist;data.txs=oldTx;Object.assign(settings,oldSettings)}
+ });
+ expect(result.first).toContain('₿ 0,05');expect(result.last).toContain('₿ 0,06');
+ expect(result.missing).toContain('historische Bitcoin-koersen ontbreken');
+ expect(result.buy).toContain('Aankoop');expect(result.buy).toContain('incl. kosten');
+ expect(result.sell).toContain('Verkoop');expect(result.sell).toContain('bruto koers');
+ expect(result.hidden).toBe(0);expect(result.privateCount).toBe(0);
+ expect(errors).toEqual([]);
+});

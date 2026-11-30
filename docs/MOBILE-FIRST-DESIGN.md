@@ -53,3 +53,6 @@ W63.4c: individuele muntgrafiek gebruikt dezelfde neutrale koerslijn, referentie
 
 
 W63.4c vervolg: layout/perioden en verkoopmarkeringen CI groen op 9cdc344. Aanvullende gecontroleerde koersreeksen toetsen waarnemingstijd, tijdsgaten, toekomstige punten, eenheden, ontbrekende BTC-factor en kleine koersen; fysieke acceptatie blijft open.
+
+
+W63.4c: gecontroleerde koerskwaliteits- en eenheidstests groen op 7c5baf0. Afsluitende browserregressie gebruikt de echte historische BTC-lookup met vaste koershistorie en controleert afzonderlijk aan-/verkoopmarkeringen, uitschakeling en privacy. Fysieke acceptatie blijft open.
