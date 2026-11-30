@@ -59,3 +59,6 @@ W63.4c: gecontroleerde koerskwaliteits- en eenheidstests groen op 7c5baf0. Afslu
 
 
 W63.4c technisch gereed op 2d3fe88 (Tests en PWA-Core validation groen). W63.4d eerste stap: % Totaal gebruikt één neutrale primaire lijn en behoudt de bestaande rendementscijfers en nullijn waar deze binnen de schaal valt; geen lijn bij volledig ontbrekend rendement. Meerdere muntreeksen behouden hun onderscheidende kleuren. CI en fysieke acceptatie open.
+
+
+W63.4d.2: muntvergelijking behoudt kleur én lijnpatroon per munt, krijgt uniforme procentuele rasterlijnen en responsieve hoogte/tijdas, een toegankelijke samenvatting en een melding bij onvoldoende overlappende waarnemingen. Bestaande normalisering en eindpercentages behouden voor geldige koersreeksen. CI en fysieke acceptatie open.

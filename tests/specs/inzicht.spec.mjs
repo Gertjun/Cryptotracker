@@ -150,3 +150,12 @@ test('EA-01 bijdrage per munt toont ontbrekende waardering als onbekend',async({
   expect(result.html).toContain('Bijdrage onvolledig');expect(result.html).toContain('Onbekend');
   expect(result.html).not.toContain('width:NaN');
 });
+
+
+test('W63.4d comparison chart guards non-overlapping histories and exposes a summary',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);
+ await page.evaluate(()=>{location.hash='#analyse/vergelijken'});
+ await expect(page.locator('.cmp-chart')).toBeVisible();
+ const result=await page.evaluate(()=>{const old=chartCache,ids=settings.cmpIds,r=settings.cmpR;const now=Date.now();try{settings.cmpIds=['bitcoin','ethereum'];settings.cmpR='30';chartCache={'bitcoin|30':{ts:now,pts:[[now-4000,100],[now-3000,120]]},'ethereum|30':{ts:now,pts:[[now-2000,100],[now-1000,90]]}};const missing=cmpCard();chartCache['ethereum|30'].pts=[[now-4000,100],[now-3000,90]];const box=document.createElement('div');box.innerHTML=cmpCard();return{missing,summary:box.querySelector('.cmp-chart').getAttribute('aria-label'),grid:box.querySelectorAll('.cmp-chart .pc-grid').length,series:box.querySelectorAll('.cmp-chart path').length}}finally{chartCache=old;settings.cmpIds=ids;settings.cmpR=r}});
+ expect(result.missing).toContain('Onvoldoende overlappende koersgegevens');expect(result.summary).toContain('Bitcoin');expect(result.summary).toContain('Ethereum');expect(result.grid).toBeGreaterThan(0);expect(result.series).toBe(2);expect(errors).toEqual([]);
+});

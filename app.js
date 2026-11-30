@@ -1782,14 +1782,19 @@ function cmpCard(){
   else if(pending||ser.length<2)body=`<p class="hint">${pending||!failed.length?'Koersen ophalen…':'Koersen niet beschikbaar voor '+esc(failed.join(', '))+'.'}</p>`;
   else{
     const t0=Math.max(...ser.map(x=>x.pts[0][0])),t1=Math.min(...ser.map(x=>x.pts[x.pts.length-1][0]));
-    ser.forEach(x=>{const p=x.pts.filter(q=>q[0]>=t0&&q[0]<=t1),b=p[0][1];x.l=p.map(q=>[q[0],(q[1]/b-1)*100]);x.end=x.l[x.l.length-1][1]});
+    const common=ser.map(x=>x.pts.filter(q=>q[0]>=t0&&q[0]<=t1&&Number.isFinite(q[0])&&Number.isFinite(q[1])&&q[1]>0));
+    if(common.some(p=>p.length<2))body='<p class="hint">Onvoldoende overlappende koersgegevens om te vergelijken.</p>';
+    else{
+    ser.forEach((x,i)=>{const p=common[i],b=p[0][1];x.l=p.map(q=>[q[0],(q[1]/b-1)*100]);x.end=x.l[x.l.length-1][1]});
     let lo=Math.min(0,...ser.flatMap(x=>x.l.map(q=>q[1]))),hi=Math.max(0,...ser.flatMap(x=>x.l.map(q=>q[1])));if(hi-lo<1e-9){hi+=1;lo-=1}
-    const X=t=>(t-t0)/(t1-t0||1)*1000,Y=v=>4+(1-(v-lo)/(hi-lo))*92,zero=Y(0).toFixed(2);
+    const X=t=>(t-t0)/(t1-t0||1)*1000,Y=v=>4+(1-(v-lo)/(hi-lo))*92;
+    const ticks=axisTicks(lo,hi,4).t.filter(v=>Y(v)>=0&&Y(v)<=100);
+    const grid=ticks.map(v=>`<line class="pc-grid${Math.abs(v)<1e-9?' z':''}" x1="0" x2="1000" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
     const best=[...ser].sort((a,b)=>b.end-a.end)[0],days=Math.round((t1-t0)/DAY);
-    body=`<div class="bchart cmp-chart"><svg aria-hidden="true" focusable="false" viewBox="0 0 1000 100" preserveAspectRatio="none"><path d="M0 ${zero}H1000" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>${ser.map(x=>`<path d="${x.l.map((q,j)=>(j?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(2)).join('')}" fill="none" stroke="${PAL[x.i]}" stroke-width="2.2" stroke-dasharray="${CMP_DASH[x.i]}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('')}</svg>
-      <span class="cmp-y cmp-hi label">${pct1(hi)}</span><span class="cmp-y cmp-lo label">${pct1(lo)}</span></div>${xAxisRow(t0,t1)}
+    body=`<div class="bchart cmp-chart" role="img" aria-label="${esc('Koersvergelijking: '+ser.map(x=>coinNameOf(x.id)+' '+pct1(x.end)).join('; '))}"><svg aria-hidden="true" focusable="false" viewBox="0 0 1000 100" preserveAspectRatio="none">${grid}${ser.map(x=>`<path d="${x.l.map((q,j)=>(j?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(2)).join('')}" fill="none" stroke="${PAL[x.i]}" stroke-width="2.2" stroke-dasharray="${CMP_DASH[x.i]}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('')}</svg>
+      ${ticks.map(v=>`<span class="cmp-y label" aria-hidden="true" style="top:${Y(v).toFixed(2)}%">${pct1(v)}</span>`).join('')}</div>${xAxisRow(t0,t1)}
       <ul class="cmp-legend">${ser.map(x=>`<li><svg class="cmp-key" aria-hidden="true" focusable="false" viewBox="0 0 24 6"><path d="M0 3H24" stroke="${PAL[x.i]}" stroke-width="3" stroke-dasharray="${CMP_DASH[x.i]}"/></svg>${esc(coinNameOf(x.id))} <b class="${cls(x.end)}">${pct1(x.end)}</b></li>`).join('')}</ul>
-      <p class="note-after hint"><b>${esc(coinNameOf(best.id))}</b> liep het beste in de afgelopen ${days} dagen. Alle lijnen beginnen op 0%, zodat je ziet welke munt het meest steeg of daalde, los van de koers.</p>`}
+      <p class="note-after hint"><b>${esc(coinNameOf(best.id))}</b> liep het beste in de afgelopen ${days} dagen. Alle lijnen beginnen op 0%, zodat je ziet welke munt het meest steeg of daalde, los van de koers.</p>`}}
   return `<div class="card cmp"><h2 class="h3">Munten vergelijken</h2>
   <fieldset class="seg mini"><legend class="sr-only">Periode munten vergelijken</legend>${CMP_R.map(([d,l])=>`<button type="button" data-rp="cmpR:${d}" class="${r===d?'on':''}">${l}</button>`).join('')}</fieldset>
   <div class="cmp-sels">${[0,1,2].map(sel).join('')}</div>${body}
