@@ -60,3 +60,6 @@ Fase 3 geaccepteerd op 8c2060643ec105e225dbfd3f182abdf86c662b1f (Tests 465059025
 
 ## Fase 4 – bundel A
 W64/W39/W21: pure financial-performance module, XIRR met conservatieve wortelselectie, gekoppelde kasstroomgecorrigeerde dagindex en drawdown; bestaande FIFO en cashbasis hergebruikt. Privacy, ontbrekende koersen, openingskas, negatieve kapitaalbasis en meerdere tekenwisselingen expliciet. Referentiegevallen Node toegevoegd, nog niet uitgevoerd. Resterend: adapter- en browsertests, W20 en benchmarks, W5/W40, integrale faseacceptatie. Geen workflow per kleine commit.
+
+## Fase 4 – gebundelde integratievalidatie
+Bundels A–D: W64/W39/W20/W21/W5/W40 eerste implementatie, plus volle muntlijnen op Overzicht. Onafhankelijke Node-referentiegevallen en browserintegratie met synthetische gegevens. Geen werkpakket afgesloten vóór actuele CI. Beperkingen: conservatieve XIRR bij meerdere tekenwisselingen, benaderde TWR, beschikbare archiefkoersen in plaats van all-time historie, vaste zelf gekozen inflatie/rente, netwerkkosten in munten niet gewaardeerd in euro. Fysieke acceptatie en release afzonderlijk.
