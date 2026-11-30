@@ -454,3 +454,31 @@ test('W63.8 return tables disclose independently of zoom and keep the total visi
  await page.evaluate(()=>{settings.density='full';render()});await expect(periods.locator('table')).toBeVisible();await expect(years.locator('table')).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test('W63.8 analysis navigation fits six widths in both densities with unchanged transactions',async({page})=>{
+ test.setTimeout(120000);
+ const errors=await openApp(page);await seedTransactions(page);
+ const before=await page.evaluate(()=>JSON.stringify(data.txs));
+ for(const width of [320,393,768,1024,1920,3840]){
+  await page.setViewportSize({width,height:900});
+  for(const density of ['calm','full']){
+   await page.evaluate(d=>{settings.density=d;applyDensity();render()},density);
+   for(const [key,label] of [['rendement','Rendement'],['vergelijken','Vergelijken'],['risico','Risico'],['plannen','Plannen'],['administratie','Administratie']]){
+    await page.evaluate(k=>{location.hash='#analyse/'+k},key);
+    await expect(page.locator('#rep-section-title')).toHaveText(label);
+    await expect(page.locator('.rep-tabs [aria-current=page]')).toHaveCount(1);
+    const heights=await page.locator('.rep-tabs a').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+density+' '+key).toBe(true);
+    const ids=await page.locator('#view [id]').evaluateAll(nodes=>nodes.map(n=>n.id));expect(new Set(ids).size).toBe(ids.length);
+   }
+  }
+ }
+ expect(await page.evaluate(()=>JSON.stringify(data.txs))).toBe(before);expect(errors).toEqual([]);
+});
+test('W37 financial explanations are reachable with keyboard and touch without changing data',async({page})=>{
+ const errors=await openApp(page);await seedTransactions(page);await page.evaluate(()=>{location.hash='#analyse/rendement'});
+ const help=page.locator('.finance-help').filter({hasText:'Gerealiseerd en ongerealiseerd'});await expect(help).toBeVisible();
+ const summary=help.locator('summary');await summary.focus();await summary.press('Enter');await expect(help.locator('p')).toBeVisible();await summary.press('Enter');await expect(help.locator('p')).toBeHidden();
+ await summary.click();await expect(help.locator('p')).toBeVisible();expect(errors).toEqual([]);
+});

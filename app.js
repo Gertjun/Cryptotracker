@@ -1205,6 +1205,7 @@ function riskCard(){
   const p=portfolio(),cashPct=p.hasCash&&p.total>0&&p.cash>0?p.cash/p.total*100:null,miss=W.some(x=>x.r.vol==null);
   const row=(name,share,r,b)=>`<tr><th scope="row">${b?`<b>${name}</b>`:name}</th><td class="m">${share}</td><td>${pct0(r.vol)}</td><td class="${r.mdd<0?'down':''}">${pct1(r.mdd)}</td><td>${pct1(r.fromHi)}</td></tr>`;
   return `<div class="card risk"><h2 class="h3">Risico</h2>
+  ${financeHelp('Beweeglijkheid en grootste daling','Beweeglijkheid beschrijft de spreiding van dagelijkse koersveranderingen, omgerekend naar een jaar. Grootste daling is het grootste verlies van een eerdere top naar een later dal in de bekeken periode.')}
   <p class="risk-lead"><b>${pct0(top.w*100)}</b> van je crypto zit in ${esc(top.c.meta.name||symOf(top.c))}.${W.length>3?` Je grootste drie munten zijn samen <b>${pct0(top3)}</b>.`:''}${cashPct!=null?` Daarnaast is ${pct0(cashPct)} van je totale waarde cash.`:''}</p>
   <p class="hint">Gespreid over effectief <b>${eff.toFixed(1).replace('.',',')}</b> ${eff>=1.95?'munten':'munt'}: zoveel munten in gelijke delen geven dezelfde spreiding als jouw verdeling.</p>
   ${loading?'<p class="hint">Koersen van het afgelopen jaar ophalen…</p>':''}
@@ -1316,6 +1317,8 @@ function saveAlloc(){
   if(e){e.items=items;e.mod=now;delete e.del}else L.push({id,items,mod:now,...(pf!=='main'?{pf}:{})});
   saveData();closeSheet();render();toast('Doelverdeling opgeslagen')}
 const repDetailOpen=new Map();
+// W37: native disclosure, no hover dependency or new financial calculation.
+function financeHelp(label,description){return `<details class="finance-help"><summary>ⓘ ${esc(label)}</summary><p class="hint">${esc(description)}</p></details>`}
 function repDetails(id,label,html){
   const calm=settings.density==='calm'||(settings.density!=='full'&&calmHomeMedia.matches);
   return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
@@ -1346,6 +1349,7 @@ function renderReports(){
   const lblEvery=ru==='day'?5:1;
   const retCard=`<div class="card rep-return"><button type="button" class="zoom-hint" data-act="zoomret">Vergroten <span aria-hidden="true">⤢</span></button><h2 class="h3">Rendement per ${rl}</h2>${pSeg('repRet',ru)}<p class="hint">Koerswinst/-verlies plus gerealiseerde winst, min kosten. ${hasCash?'Stortingen':'Aankopen'} tellen niet als winst.${ru==='day'?' Per dag rekent de app met de dagkoers uit het archief.':''}</p>
   ${retChart(res.map((r,i)=>({v:r.v,label:(res.length-1-i)%lblEvery?'':pLabel(ru,r.ts),title:`${pLabel(ru,r.ts,true)}: ${signed(r.v)}`})),{h:210})}
+  ${financeHelp('Gerealiseerd en ongerealiseerd','Gerealiseerd resultaat ontstaat bij verkoop. Ongerealiseerd resultaat is het verschil tussen de actuele waarde van het resterende bezit en de bijbehorende aankoopkosten.')}
   <div class="legend-tight zlegend"><span><i></i>Resultaat per ${rl}</span><span><i class="ln"></i>Cumulatief</span></div>
   <p class="rep-total">Totaal getoonde perioden: <b class="m ${cls(res.reduce((s,r)=>s+r.v,0))}">${res.some(r=>r.miss)?'≈ ':''}${signed(res.reduce((s,r)=>s+r.v,0))}</b></p>
   ${repDetails('return-periods','Resultaten per periode',`<table class="rt"><caption class="sr-only">Rendement per ${rl}</caption><tr><th scope="col">${RL}</th><th scope="col">Resultaat</th></tr>${[...res].reverse().map((r,i)=>`<tr><th scope="row">${pTime(ru,r.ts,true)}${i===0?' (tot nu)':''}</th><td class="m ${cls(r.v)}">${r.miss?'≈ ':''}${signed(r.v)}</td></tr>`).join('')}
@@ -1354,7 +1358,7 @@ function renderReports(){
 
   // 3. beste en slechtste munt
   const perf=coinIds().map(computeCoin).map(c=>{const r=(c.qty>1e-12&&c.unreal==null?NaN:(c.unreal||0)+c.realized);return{c,r,pc:c.totalBought>0?r/c.totalBought*100:null}}).sort((a,b)=>b.r-a.r);
-  const perfCard=`<div class="card"><h2 class="h3">Beste en slechtste munt</h2><p class="hint">Totaal resultaat per munt: ongerealiseerd + gerealiseerd, afgezet tegen alles wat je erin hebt gestoken.</p>
+  const perfCard=`<div class="card"><h2 class="h3">Beste en slechtste munt</h2>${financeHelp('FIFO','Bij verkoop worden de oudste nog aanwezige aankopen binnen de portefeuille eerst afgeboekt. Dit bepaalt de kostprijs van de verkochte munten.') }<p class="hint">Totaal resultaat per munt: ongerealiseerd + gerealiseerd, afgezet tegen alles wat je erin hebt gestoken.</p>
   <table class="rt"><caption class="sr-only">Beste en slechtste munt: resultaat in euro en procent</caption>${perf.map((x,i)=>`<tr class="clickable" data-coin="${esc(x.c.coinId)}"><td>${i===0&&perf.length>1?'🏆 ':i===perf.length-1&&perf.length>1?'↓ ':''}<a class="rowlink" href="#coin/${encodeURIComponent(x.c.coinId)}">${esc(x.c.meta.name)}</a></td><td class="m ${cls(x.r)}">${signed(x.r)}</td><td class="${cls(x.r)}">${pct(x.pc)}</td></tr>`).join('')}</table></div>`;
 
   // 4. inleg per dag/week/maand/jaar
@@ -1365,6 +1369,7 @@ function renderReports(){
   const inflow=flowFor(iu,IN),A=avgOf(inflow),M=avgOf(flowFor('month',12));   // vooruitblik altijd op basis van het maandgemiddelde
   const totalIn=hasCash?p.dep:p.cost,curVal=hasCash?p.total:p.value;
   const inCard=`<div class="card kv"><h2 class="h3">Inleg</h2>${pSeg('repIn',iu)}<p class="hint">${hasCash?'Netto gestort (stortingen − opnames)':'Netto gekocht (aankopen − verkopen)'} per ${il}.</p>
+  ${financeHelp('Netto inleg','Bij kasregistratie zijn dit stortingen min opnames; zonder kasregistratie aankopen min verkopen. Inleg is geen rendement.')}
   ${bars(inflow.map((x,i)=>({v:x.v,label:(inflow.length-1-i)%(iu==='day'?5:1)?'':pLabel(iu,x.ts),title:`${pLabel(iu,x.ts,true)}: ${money(x.v,2)}`})),true)}
   <div><span class="label">Gemiddeld per ${il} (laatste ${A.n} ${iu==='day'?(A.n>1?'dagen':'dag'):iu==='week'?(A.n>1?'weken':'week'):iu==='month'?'mnd':'jaar'})</span><b class="m">${money(A.avg,2)}</b></div>
   <div><span class="label">Totaal ingelegd</span><b class="m">${money(totalIn,2)}</b></div>
@@ -1722,11 +1727,11 @@ function dcaRows(){
 function dcaCard(){
   const rows=dcaRows();if(!rows.length)return '';
   const tY=rows.reduce((a,r)=>a+r.valYou,0),tD=rows.reduce((a,r)=>a+r.valDca,0),est=rows.some(r=>r.est);
-  return `<div class="card"><h2 class="h3">Vaste inleg vergeleken</h2>
+  return `<div class="card rep-dca"><h2 class="h3">Vaste inleg vergeleken</h2>
   <p class="mt-0 hint">Stel dat je per munt hetzelfde totaalbedrag had ingelegd, maar gelijk verdeeld over elke maand sinds je eerste aankoop. "Jij" en "Vast" zijn de gemiddelde aankoopprijzen: lager is beter. "Verschil" is wat jouw aankopen nu meer (+) of minder (−) waard zijn. Verkopen tellen niet mee.</p>
-  <table class="rt"><caption class="sr-only">Jouw aankopen vergeleken met een vaste maandelijkse inleg</caption><tr><th scope="col">Munt</th><th scope="col">Jij</th><th scope="col">Vast</th><th scope="col">Verschil</th></tr>
+  ${repDetails('dca-table','Vergelijking per munt',`<table class="rt"><caption class="sr-only">Jouw aankopen vergeleken met een vaste maandelijkse inleg</caption><tr><th scope="col">Munt</th><th scope="col">Jij</th><th scope="col">Vast</th><th scope="col">Verschil</th></tr>
   ${rows.map(r=>{const dv=r.valYou-r.valDca;return `<tr><th scope="row"><span title="${esc(r.c.meta.name)}">${esc(symOf(r.c))}</span><span class="sr-only"> ${esc(r.c.meta.name)}</span><div class="label note-xs">${r.n}× ${money(r.per,2)}</div></th><td class="m">${money(r.avgYou)}</td><td class="m">${r.est?'≈ ':''}${money(r.avgDca)}</td><td class="m ${cls(dv)}">${r.est?'≈ ':''}${signed(dv)}</td></tr>`}).join('')}
-  <tr><th scope="row"><b>Totaal</b></th><td></td><td></td><td class="m ${cls(tY-tD)}"><b>${est?'≈ ':''}${signed(tY-tD)}</b></td></tr></table>
+  <tr><th scope="row"><b>Totaal</b></th><td></td><td></td><td class="m ${cls(tY-tD)}"><b>${est?'≈ ':''}${signed(tY-tD)}</b></td></tr></table>`)}
   <p class="note-after hint">${tY>=tD?`Jouw timing leverde <b class="up">${money(tY-tD,2)}</b> meer op dan een vaste maandelijkse inleg.`:`Met een vaste maandelijkse inleg had je <b class="down">${money(tD-tY,2)}</b> meer gehad.`} Waarde gemeten tegen de huidige koersen.${est?' ≈ = voor sommige maanden geschat uit de dichtstbijzijnde bekende koersen.':''}</p></div>`}
 
 /* ---------- vergelijking met één munt (benchmark) ---------- */
