@@ -1056,15 +1056,16 @@ function pLabel(u,ts,long){const d=new Date(ts);
   if(u==='month')return long?monthLbl(ts,{month:'long',year:'numeric'}):monthLbl(ts);
   return String(d.getFullYear())}
 // rendementsreeks per periode (los van het rapportscherm, ook gebruikt door het vergrote scherm)
-function retSeries(u,n){
-  const now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),basis=reportingBasis(now);
-  return pList(u,first,now).slice(-n).map(a=>{
+function returnPeriodRows(u,starts,now=Date.now()){
+  const basis=reportingBasis(now);
+  return starts.filter(a=>a<=now).map(a=>{
     const r=reportingPeriod(a,pNext(u,a),now,basis,false),q=r.summary;
     const {o1,o2}=r,cryptoKnown=[o1,o2].every(o=>!o.unknown.length&&[o.crypto,o.inv,o.real].every(Number.isFinite));
     const crypto=cryptoKnown?(o2.crypto-o2.inv+o2.real)-(o1.crypto-o1.inv+o1.real):NaN;
     return {ts:a,v:q.result===null?NaN:q.result,end:q.closing===null?NaN:q.closing,miss:q.quality==='estimated',crypto,cryptoEstimated:!!(o1.missing.length||o2.missing.length),cashUnknown:basis.invalidAt<q.end,unknownCoins:[...new Set([...o1.unknown,...o2.unknown])],estimatedCoins:[...new Set([...o1.missing,...o2.missing])]};
   });
 }
+function retSeries(u,n){const now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));return returnPeriodRows(u,pList(u,first,now).slice(-n),now)}
 // Separate crypto-only accounting result; never substitute for total portfolio return.
 function returnHistoryTargets(res,u,now=Date.now()){
   const targets=new Set(),cache=indexChartCache(chartCache),S={};
@@ -1778,12 +1779,7 @@ function sinceCard(){
 }
 
 /* ---------- rendementskalender ---------- */
-function retRange(u,from,to){   // resultaat per periode voor periodes die beginnen tussen from en to
-  const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const hc=hasCashTx(),now=Date.now(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
-  const st=pList(u,from,to).filter(a=>a<=now);if(!st.length)return[];let prev=snapshot(st[0],S);
-  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
-}
+function retRange(u,from,to,now=Date.now()){return returnPeriodRows(u,pList(u,from,to),now)}
 function calCard(){
   if(settings.privacy)return '<div class="card"><h2 class="h3">Rendementskalender</h2><p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
   // Rendementskalender per dag (maand bladeren), week of maand (jaar bladeren) of jaar (alles)
@@ -1797,23 +1793,23 @@ function calCard(){
   else if(u==='month'){from=m;to=pNext('year',m)-1}
   else if(u==='week'){const y=new Date(m).getFullYear(),w1=pStart('week',new Date(y,0,4).getTime());from=w1;to=pStart('week',new Date(y,11,28).getTime())}
   else{from=pStart('year',first);to=now}
-  const slots=pList(u,from,to),res=retRange(u,from,to),by={};res.forEach(r=>by[r.ts]=r);
+  const slots=pList(u,from,to),all=retRange(u,from,to,now).filter(r=>r.ts>=pStart(u,first)),cryptoOnly=all.some(r=>r.cashUnknown),res=all.map(r=>({...r,v:cryptoOnly?r.crypto:r.v,miss:cryptoOnly?r.cryptoEstimated:r.miss})),by={};res.forEach(r=>by[r.ts]=r);
   const mx=Math.max(1e-9,...res.filter(r=>Number.isFinite(r.v)).map(r=>Math.abs(r.v))),tot=res.reduce((s,r)=>s+r.v,0),pos=res.filter(r=>r.v>0.005).length,neg=res.filter(r=>r.v<-0.005).length;
   const curP=pStart(u,now),firstP=pStart(u,first),base=hexRgb(getComputedStyle(document.body).getPropertyValue('--card').trim()||'#151922');
   const nf=v=>{const a=Math.abs(v);return a>=1e4?new Intl.NumberFormat('nl-NL',{maximumFractionDigits:1}).format(a/1e3)+'k':new Intl.NumberFormat('nl-NL',{minimumFractionDigits:a>=(u==='day'?100:10)?0:2,maximumFractionDigits:a>=(u==='day'?100:10)?0:2}).format(a)};   // per week/maand/jaar hele euro's vanaf 10, zodat het in een vakje past
   const num=ts=>{const d=new Date(ts);return u==='day'?d.getDate():u==='week'?'wk '+isoWeek(d):u==='month'?monthLbl(ts):d.getFullYear()};
   const cell=ts=>{const r=by[ts];
     if(ts>now||ts<firstP)return `<div class="cd f"><span class="n">${num(ts)}</span></div>`;
-    if(r&&!Number.isFinite(r.v))return `<div class="cd" title="Koersinformatie onvolledig"><span class="n">${num(ts)}</span><span class="v">–</span></div>`;
+    if(r&&!Number.isFinite(r.v))return `<div class="cd" title="Rendement onbekend: waardering of administratie onvolledig"><span class="n">${num(ts)}</span><span class="v">–</span></div>`;
     const v=r?r.v:0,a=0.12+0.68*Math.min(1,Math.abs(v)/mx),rgb=v>0?[31,209,122]:[255,90,95];
     let bg='';if(Math.abs(v)>=0.005){const mix=rgb.map((c,i)=>Math.round(a*c+(1-a)*base[i]));bg=`background:rgb(${mix});color:${bestText(mix)}`}
-    return `<div class="cd${ts===curP?' today':''}${bg?' c':''}" style="${bg}" title="${pLabel(u,ts,true)}: ${signed(v)}"><span class="n">${num(ts)}</span><span class="v m">${Math.abs(v)<0.005?'':(v>0?'+':'−')+nf(v)}</span></div>`};
+    return `<div class="cd${ts===curP?' today':''}${bg?' c':''}" style="${bg}" title="${pLabel(u,ts,true)}: ${r?.miss?'≈ ':''}${signed(v)}"><span class="n">${num(ts)}</span><span class="v m">${Math.abs(v)<0.005?'':(r?.miss?'≈':'')+(v>0?'+':'−')+nf(v)}</span></div>`};
   const [,il]=PU[u],plural={day:'Dagen',week:'Weken',month:'Maanden',year:'Jaren'}[u];
   const title=u==='day'?monthLbl(m,{month:'long',year:'numeric'}):new Date(m).getFullYear();
   const nav=u==='year'?'':`<div class="cal-nav"><button type="button" data-cal="-1" ${m<=minN?'disabled':''} aria-label="${yearNav?'Vorig jaar':'Vorige maand'}">‹</button><b>${title}</b><button type="button" data-cal="1" ${m>=cur?'disabled':''} aria-label="${yearNav?'Volgend jaar':'Volgende maand'}">›</button></div>`;
   const lead=u==='day'?(new Date(m).getDay()+6)%7:0;
   const totL=u==='day'?monthLbl(m,{month:'long'}):u==='year'?'alle jaren':u==='week'?'weken van '+title:title;   // week 1 kan in december beginnen
-  return `<div class="card"><h2 class="h3">Rendementskalender</h2>${pSeg('calU',u)}<p class="hint">Resultaat per ${il} in euro's: groen is winst, rood is verlies. Hoe feller, hoe groter.</p>
+  return `<div class="card"><h2 class="h3">Rendementskalender</h2>${pSeg('calU',u)}<p class="hint">${cryptoOnly?'Cryptoresultaat exclusief cash (FIFO); totaalresultaat niet beschikbaar wegens kasconflicten.':'Totaalresultaat'} per ${il} in euro's: groen is winst, rood is verlies. Hoe feller, hoe groter. ${res.some(r=>r.miss)?'≈ = geschatte koers. ':''}${res.some(r=>!Number.isFinite(r.v))?'– = onbekend; totaal niet berekenbaar.':''}</p>
   ${nav}<div class="cal${u==='month'||u==='year'?' cal-4':''}${u==='year'?' mt-10':''}">${u==='day'?['ma','di','wo','do','vr','za','zo'].map(d=>`<div class="h">${d}</div>`).join(''):''}${'<div class="cd e"></div>'.repeat(lead)}${slots.map(cell).join('')}</div>
   <div class="mt-10 kv"><div><span class="label">Totaal ${totL}</span><b class="m ${cls(tot)}">${signed(tot)}</b></div>
   <div><span class="label">${plural} in de plus / min</span><b><span class="up">${pos}</span> / <span class="down">${neg}</span></b></div></div></div>`;

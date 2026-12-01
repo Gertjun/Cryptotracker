@@ -105,3 +105,15 @@ test('partial TWR begins after final cash recovery without modifying recorded fl
  });
  expect(x.actual).toBe(x.first);expect(x.rate).toBeCloseTo(.1,8);expect(x.full).toBeNull();expect(x.html).toContain('Rendement na kasconflict (voorlopig)');expect(x.unchanged).toBe(true);expect(x.blocked).toBeNull();expect(errors).toEqual([]);
 });
+
+test('calendar and period chart share half-open periods and keep crypto fallback explicitly separate',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.pf='main';settings.privacy=false;UNIT_ON=false;settings.calU='day';const now=Date.now(),day=pStart('day',now),before=pStart('day',day-1);
+  data.txs=[{id:'buy',type:'buy',coinId:'bitcoin',symbol:'BTC',name:'Bitcoin',qty:1,price:50,fee:0,date:new Date(before).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(day).toISOString()}];
+  data.hist={bitcoin:{}};data.hist.bitcoin[Math.floor((day-1)/DAY)]=[day-1,55];prices.bitcoin={price:60,ts:now};chartCache={};invalidateEstPts();
+  const series=retSeries('day',2),range=retRange('day',before,day,now),box=document.createElement('div');box.innerHTML=calCard();
+  return {same:JSON.stringify(series)===JSON.stringify(range),values:range.map(r=>r.crypto),unknown:range.every(r=>!Number.isFinite(r.v)),text:box.textContent};
+ });
+ expect(x.same).toBe(true);expect(x.unknown).toBe(true);expect(x.values).toEqual([5,5]);expect(x.text).toContain('Cryptoresultaat exclusief cash (FIFO)');expect(errors).toEqual([]);
+});
