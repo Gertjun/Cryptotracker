@@ -2,11 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.6.0 – 1 december 2026 (releasekandidaat)
+## 5.6.0 – 1 december 2026
 - W25: verplaatsbaar marktinformatieblok op Overzicht, EUR-marktkapitalisatie, USD-marktverandering 24 uur en Bitcoin-dominantie. Dominantieverschil in procentpunten uitsluitend bij vergelijkbare lokale waarneming rond 24 uur eerder. Publieke cache, maximaal één refreshcyclus per uur via bestaande CoinGecko-wachtrij; bronmoment en offline/verouderde gegevens herkenbaar.
 - W26: vast EUR-meetpunt voor volglijst, procentuele koersverandering naast bestaande 24-uursinformatie op telefoon/laptop en muntdetail. Onbekend bij ontbrekende referentie of verouderde koers. Bestaande items kunnen expliciet een nieuwe meting starten; opnieuw volgen reset de meting. Geen terugdatering.
 - Optionele watchvelden binnen bestaande v1/v2-payload; geen verplichte migratie. Alle apparaten bijwerken vóór gebruik nieuwe volgmetingen: oude clients begrijpen de referentiesemantiek niet. Privacy verbergt persoonlijke volgresultaten. Geen wijziging aan Core-pin, financiële rekenregels, syncpad of transacties.
-- Volledige CI en afzonderlijke releaseacceptatie open.
+- Releasehead `f2357ffdfab7e82335f6097bf5b12d037258ffeb`: Tests 46670112280 en Core 46670112577 geslaagd; expliciete releaseacceptatie inclusief overslaan fysieke praktijkacceptatie. PR #100 gemerged op `f4b6b78ff98464a4c9d619c80a73213eb2a9a9ec`; Pages-publicatie nog niet afzonderlijk geverifieerd. Actieve ontwikkeling afgesloten op verzoek van de gebruiker (D88); resterende wensen behouden.
 
 ## 5.5.1 – 1 december 2026
 - Stabilisatie W69: groen/rood in FIFO-cryptoresultaattabel, stressscenario's en gemiddelde verkoopresultaten.

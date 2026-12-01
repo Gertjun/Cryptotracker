@@ -505,3 +505,8 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 - **Besluit:** W25 publieke CoinGecko-marktgegevens lokaal cachen, EUR-marktwaarde en expliciet USD-verandering. Dominantieverschil uitsluitend uit vergelijkbare tijdstempels. W26 vaste EUR-koersreferentie als optionele velden in watch-record; ontbrekende referentie niet afleiden uit mod, nieuwe meting expliciet. Alle clients bijwerken voor betrouwbare nieuwe meetsemantiek.
 - **Waarom:** behoud bestaande functionaliteit en dataformaat, begrensde belasting, geen verzonnen rendementen.
 - **Niet gekozen:** extra koersdienst, terugdatering zonder bewijs, automatische schema-upgrade, aangepaste financiële rekenregels. D85/D86 gelden.
+
+### D88 – Actieve ontwikkeling afsluiten (1 december 2026, v5.6.0)
+- **Besluit:** op expliciet verzoek van de gebruiker eindigt de actieve functionele ontwikkeling na fase 8B. Fase 8 is afgesloten met uitgestelde wensen; de resterende wensen, technische beperkingen en openstaande fysieke acceptaties blijven geregistreerd. Geen actieve vervolgplanning.
+- **Waarom:** de gebruiker is tevreden met de huidige functionaliteit en wil de overige uitbreidingen op de wensenlijst laten staan.
+- **Niet gekozen:** resterende wensen als gerealiseerd markeren, fysieke tests als uitgevoerd registreren, nieuwe releases plannen of de repository archiveren. Eventuele toekomstige ontwikkeling vereist een nieuw besluit; bestaande release- en beveiligingsafspraken blijven gelden.
