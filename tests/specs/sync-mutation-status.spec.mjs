@@ -60,3 +60,53 @@ test('KT07: lokale opslag wist eerdere administratieve opslagfout niet',async({p
   });
   expect(result).toBe(true);
 });
+
+test('KT01-06: twee versleutelde Core-kluizen convergeren na kasherstel en herstart',async({page})=>{
+  await openApp(page);
+  let file=null,sha=0;
+  await page.route('https://api.github.com/repos/kt/test/contents/**',async route=>{
+    const req=route.request();
+    if(req.method()==='GET')return file?route.fulfill({json:{sha:'s'+sha,encoding:'base64',content:file}}):route.fulfill({status:404,json:{}});
+    if(req.method()==='PUT'){
+      const body=req.postDataJSON();
+      if(file&&body.sha!=='s'+sha)return route.fulfill({status:409,json:{}});
+      file=body.content;sha++;return route.fulfill({json:{content:{sha:'s'+sha}}});
+    }
+    return route.fulfill({status:405,json:{}});
+  });
+  const result=await page.evaluate(async now=>{
+    const {createVault}=await import('/js/core/vault-factory.js');
+    const {createSync}=await import('/js/core/sync-factory.js');
+    const {validateCryptotrackerPayload}=await import('/js/payload-validation.js');
+    const {createLegacyStorageAdapter,splitLegacySnapshot}=await import('/js/core/legacy-adapter.js');
+    const opts={kdfIterations:600000,validatePayload:validateCryptotrackerPayload};
+    const A=createVault({...opts,storagePrefix:'kt-a'}),B=createVault({...opts,storagePrefix:'kt-b'});
+    const sa=createSync({vault:A,appName:'KT'}),sb=createSync({vault:B,appName:'KT'});
+    const settings={owner:'kt',repo:'test',branch:'main',path:'vault.json',token:'fake'};
+    const syncOpts={settings,merge,migrate:d=>d,schemaVersion:1};
+    const pw='Test password only';
+    const buy={id:'buy',type:'buy',coinId:'bitcoin',qty:1,price:100,date:'2026-10-02',mod:now-3000};
+    const deposit={id:'deposit',type:'deposit',amount:100,date:'2026-10-01',mod:now-1000};
+    const snapshot=data=>({data,settings:{},prices:{}});
+    const old={txs:[buy],deleted:[],updated:now-3000,adminUpdated:now-3000};
+    const conflicts=d=>cashFundingDiagnostics(d.txs,now,{includeImplicit:true}).reduce((n,x)=>n+x.conflicts.length,0);
+    try{
+      await A.create(pw,splitLegacySnapshot(snapshot(old)).payload);
+      await sa.syncNow(syncOpts);
+      await B.importEnvelope(A.getEnvelope(),pw);
+      B.setSyncMeta({sha:A.getSyncMeta().sha,dirty:false});
+      const before=conflicts(B.getData());
+      await createLegacyStorageAdapter(A).save(snapshot({...old,txs:[buy,deposit],updated:now-1000,adminUpdated:now-1000}),{merge});
+      await sa.syncNow(syncOpts);
+      await sb.syncNow(syncOpts);
+      const adapter=createLegacyStorageAdapter(B);
+      await adapter.save(snapshot(old),{dataChanged:false});
+      await adapter.save(snapshot({...old,updated:now}),{merge});
+      await sb.syncNow(syncOpts);
+      await sa.syncNow(syncOpts);
+      await B.flush();B.lock();await B.unlockWithPassword(pw);
+      return {before,after:conflicts(B.getData()),other:conflicts(A.getData()),ids:B.getData().txs.map(t=>t.id).sort(),admin:administrativeTimestamp(B.getData()),otherAdmin:administrativeTimestamp(A.getData())};
+    }finally{await A.dispose();await B.dispose()}
+  },NOW);
+  expect(result).toEqual({before:1,after:0,other:0,ids:['buy','deposit'],admin:NOW-1000,otherAdmin:NOW-1000});
+});
