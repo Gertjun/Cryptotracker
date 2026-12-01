@@ -420,8 +420,8 @@ async function refreshPrices(force){
     if(!r.ok)throw new Error(r.status===429?BUSY:r.status===401?'CoinGecko-sleutel ongeldig':'Koersen ophalen mislukt ('+r.status+')');
     const arr=await r.json();if(locked)return;
     // koers + marktinformatie (zelfde aanvraag, dus geen extra verzoeken)
-    const received=new Set();
-    for(const c of arr){if(!ids.includes(c.id)||!Number.isFinite(c.current_price)||c.current_price<=0)continue;received.add(c.id);prices[c.id]={price:c.current_price,sourceTs:Date.parse(c.last_updated)||null,ch24:c.price_change_percentage_24h,image:c.image,ts:Date.now(),
+    const received=new Set(),requested=new Set(ids);
+    for(const c of arr){if(!requested.has(c.id)||!Number.isFinite(c.current_price)||c.current_price<=0)continue;received.add(c.id);prices[c.id]={price:c.current_price,sourceTs:Date.parse(c.last_updated)||null,ch24:c.price_change_percentage_24h,image:c.image,ts:Date.now(),
       m:{ch1h:c.price_change_percentage_1h_in_currency,ch7:c.price_change_percentage_7d_in_currency,ch30:c.price_change_percentage_30d_in_currency,ch1y:c.price_change_percentage_1y_in_currency,cap:c.market_cap,rank:c.market_cap_rank,vol:c.total_volume,
          hi:c.high_24h,lo:c.low_24h,ath:c.ath,athPct:c.ath_change_percentage,athDate:c.ath_date,atl:c.atl,atlDate:c.atl_date,circ:c.circulating_supply,max:c.max_supply}}}
     for(const id of ids)if(!received.has(id)&&prices[id])prices[id]={...prices[id],unavailable:true};
