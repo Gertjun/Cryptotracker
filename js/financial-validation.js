@@ -86,7 +86,7 @@ function backupValidationError(j){
       if(ids.has(v.id))return k+' · dubbel ID';
       ids.add(v.id);
       if(v.del)continue;
-      if(k==='alerts'&&!validAlert(v))return k;
+      if(k==='alerts'&&(!validAlert(v)||(v.kind&&v.kind!=='price'&&j.v!==2)))return k;
       if(k==='goals'&&!backupPositive(v.target))return k;
       if(k==='plans'&&(!backupKey(v.coinId)||!backupPositive(v.amount)||(v.done!==undefined&&!backupObject(v.done))))return k;
       if(k==='allocs'&&(!backupObject(v.items)||Object.entries(v.items).some(([id,p])=>!backupKey(id)||!backupNonnegative(p)||p>100)))return k;

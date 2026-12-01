@@ -12,3 +12,6 @@ W69 blijft eerste herstelprioriteit. Deze bundel bouwt uitsluitend pure rekenreg
 
 ## Integratiebundel
 Side-effect-free extendedAlertValue gebruikt expliciete bestaande portefeuille (geen terugval naar main), EUR ongeacht weergave-eenheid, actuele koersen en bestaande FIFO/kasdiagnose. 24h blokkeert bij iedere transactie in de periode en vereist een daadwerkelijk koerspunt maximaal één uur vóór de peildatum. Oude checkAlerts slaat getypeerde niet-prijsalerts expliciet over; nieuwe alertopslag/evaluatietrigger nog niet vrijgegeven. Legacy v5.4.0 validator vereist coinId en positieve price voor elk alertrecord; geen dummykoersen of verborgen opslagconstructies. Compatibiliteitsbesluit en synchronisatietests nodig vóór activering.
+
+## Overgangscontrole
+Expliciete, gedeelde gegevensversie v2, geen Core-schemawijziging. Normale v1-save blijft v1. Activatie via Instellingen > Synchronisatie vereist expliciete bevestiging dat alle installaties bijgewerkt zijn. Geen automatische apparaatversiedetectie. Oude validator weigert v2; dit is een veilige blokkade, geen garantie dat oude clients probleemloos blijven werken. Nieuwe actieve typed records alleen in v2. V2 blijft na verwijderen laatste alert; geen automatische downgrade. Nieuwe alertbediening nog open. Activatie nog niet gepubliceerd, tests open. 

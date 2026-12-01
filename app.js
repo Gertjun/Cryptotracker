@@ -57,12 +57,15 @@ function persist(){
 }
 // Gegevensversie: verhoog DATA_V als een nieuwe app-versie gegevens bewaart die een oudere versie niet begrijpt
 // (bijvoorbeeld een nieuwe lijst). Een oudere app ziet dan een hogere versie en stopt met synchroniseren.
-const DATA_V=1;
+const DATA_V=2;
+// Keep v1 on ordinary saves; only explicit activation or a v2 import raises the floor.
+const extendedAlertsEnabled=()=>data.v===2;
+const requiredDataVersion=d=>d.v===2||live(d.alerts).some(a=>a.kind&&a.kind!=='price')?2:1;
 let tooNew=false;
 const isTooNew=d=>(d?.v||0)>DATA_V;
 let estPts={},estRevision=0,estCacheRevision=-1;
 function invalidateEstPts(){estRevision++;estPts={}}
-function saveData(sync=true){invalidateEstPts();data.updated=Date.now();if(!isTooNew(data))data.v=DATA_V;persist();if(sync)scheduleSync()}
+function saveData(sync=true){invalidateEstPts();data.updated=Date.now();if(!isTooNew(data))data.v=requiredDataVersion(data);persist();if(sync)scheduleSync()}
 function saveSettings(){persist()}
 function savePrices(){persist()}
 
@@ -2326,6 +2329,11 @@ function notify(title,body){
   }}catch(e){}
 }
 // Typed alert evaluation is side-effect free; callers must explicitly opt in to persistence.
+function activateExtendedAlerts(){
+  if(locked||settings.privacy||isTooNew(data)||extendedAlertsEnabled()||transactionIntegrityError())return;
+  if(!confirm('Heb je ALLE apparaten en browser-/PWA-installaties bijgewerkt naar de nieuwe versie? Activering verhoogt de gegevensversie naar 2. Oudere versies kunnen daarna niet meer veilig synchroniseren. Dit is niet automatisch gecontroleerd. Doorgaan?'))return;
+  data.v=2;saveData();render();toast('Uitgebreide alerts geactiveerd');
+}
 function alertScopeExists(pf){return pf==='__all'?multiPf():pfList().some(p=>p.id===pf)}
 function extendedAlertValue(a,now=Date.now()){
   const A=globalThis.CptFinancialAlerts,V=globalThis.CptFinancialValidation;
@@ -3047,7 +3055,7 @@ function renderSettings(){
   </section>
   <section class="card" aria-labelledby="st_dev"><h2 class="h3" id="st_dev">Apparaten en versies</h2>
   ${(coreMode?settings.gh.token&&settings.gh.repo:settings.gh.token&&settings.gh.repo&&settings.gh.pass)?'<p class="mt-0 hint">Koppel een ander apparaat met '+(coreMode?'een QR-code of geheime koppelcode':'een koppelcode')+', of zet je gegevens terug naar een eerdere Core-versie.</p><button type="button" class="btn sec" data-act="pairout">Ander apparaat koppelen</button><button type="button" class="btn sec" data-act="versions">Eerdere versie terugzetten</button>':coreMode?'<p class="mt-0 hint">Activeer synchronisatie om een ander apparaat te koppelen. Een bestaande lokale kluis wordt niet vervangen door een koppelcode.</p>':'<p class="mt-0 hint">Heb je de synchronisatie al op een ander apparaat ingesteld? Maak daar een koppelcode en vul die hier in.</p><button type="button" class="btn sec" data-act="pairopen">Koppelcode invoeren</button>'}
-  </section>`)}
+  </section><section class="card" aria-labelledby="st_alertupgrade"><h2 class="h3" id="st_alertupgrade">Uitgebreide alerts</h2>${extendedAlertsEnabled()?'<p class="hint">Geactiveerd voor deze administratie (gegevensversie 2).</p>':'<p class="hint">Werk eerst alle apparaten en browser-/PWA-installaties bij. De gewone app-update verandert de gegevensversie niet. Na activering kunnen oudere versies niet meer synchroniseren. De app kan niet automatisch vaststellen of elk apparaat is bijgewerkt.</p><button type="button" class="btn sec" data-act="activatealerts">Uitgebreide alerts activeren</button>'}</section>`)}
   ${pane('view',`<section class="card" aria-labelledby="st_view"><h2 class="h3" id="st_view">Thema</h2>
   <fieldset class="seg theme-seg"><legend class="sr-only">Thema</legend>${[['auto','Automatisch','linear-gradient(135deg,#f4f6f9 50%,#101722 50%)'],...THEMES.map(([v,l,bg,ac])=>[v,l,`linear-gradient(135deg,${bg} 55%,${ac} 55%)`])].map(([v,l,sw])=>`<button type="button" data-theme="${v}" class="${(settings.theme||'auto')===v?'on all':'all'}"><span class="theme-sw" style="background:${sw}" aria-hidden="true"></span>${l}</button>`).join('')}</fieldset>
   <div id="themeAuto" class="two"${(settings.theme||'auto')==='auto'?'':' hidden'}>
@@ -3587,6 +3595,7 @@ document.addEventListener('click',e=>{
     fetchPrice(c.id).then(p=>{const el=$('#f_price');if(p&&form&&form.coin?.id===c.id&&el&&form.edits.length<2){form.price=el.value=plainNum(p);recalc('price')}});return}
   if(a.type==='submit'){if(a._busy)return;a._busy=true;setTimeout(()=>{a._busy=false},1000)}   // dubbel tikken telt niet dubbel
   switch(a.dataset.act){
+    case 'activatealerts':activateExtendedAlerts();break;
     case 'lock':lockNow();break;
     case 'sinceclose':sinceDismissed=true;render();break;
     case 'issues':openIssues();break;

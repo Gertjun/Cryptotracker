@@ -26,7 +26,9 @@ test('alerts trigger at inclusive thresholds, never on null or invalid direction
 test('legacy alerts and explicitly typed alerts share validation',()=>{
   const legacy={id:'a',coinId:'bitcoin',price:100,dir:'above'};
   const typed={id:'b',kind:'position',coinId:'bitcoin',pf:'main',dir:'below',threshold:-20};
-  assert.equal(V.backupValidationError({txs:[],alerts:[legacy,typed]}),null);
-  for(const bad of [{threshold:-101},{pf:undefined},{kind:'other'},{dir:'other'},{threshold:NaN}])assert.equal(V.backupValidationError({txs:[],alerts:[{...typed,...bad}]}),'alerts');
+  assert.equal(V.backupValidationError({v:2,txs:[],alerts:[legacy,typed]}),null);
+  for(const bad of [{threshold:-101},{pf:undefined},{kind:'other'},{dir:'other'},{threshold:NaN}])assert.equal(V.backupValidationError({v:2,txs:[],alerts:[{...typed,...bad}]}),'alerts');
   assert.equal(V.validAlert({kind:'portfolio-value',pf:'main',dir:'above',threshold:5000}),true);
 });
+
+test('new alerts cannot enter a v1 payload',()=>{const a={id:'a',kind:'movement',coinId:'bitcoin',dir:'above',threshold:5};assert.equal(V.backupValidationError({v:1,txs:[],alerts:[a]}),'alerts');assert.equal(V.backupValidationError({v:2,txs:[],alerts:[a]}),null)});
