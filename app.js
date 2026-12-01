@@ -39,11 +39,11 @@ let DEK=null,dekRaw=null,locked=!!lockCfg,vaultQ=Promise.resolve();
 let coreMode=false,coreGateActive=true,coreHandoffPending=false,coreRuntime=null;
 
 // Met vergrendeling aan staan transacties, koersen en GitHub-gegevens alleen versleuteld in de 'vault'.
-function persist(){
+function persist(dataChanged=true){
   if(!locked&&transactionIntegrityError())return;
   if(coreMode){
     const snapshot={data:structuredClone(data),settings:structuredClone(settings),prices:structuredClone(prices),visit:settings.visit??null,chartCache:structuredClone(chartCache)};
-    coreRuntime?.save(snapshot).catch(e=>setSync('err',e.message||'Opslaan in Core mislukt'));
+    coreRuntime?.save(snapshot,{dataChanged}).catch(e=>setSync('err',e.message||'Opslaan in Core mislukt'));
     return;
   }
   if(lockCfg){
@@ -65,9 +65,9 @@ let tooNew=false;
 const isTooNew=d=>(d?.v||0)>DATA_V;
 let estPts={},estRevision=0,estCacheRevision=-1;
 function invalidateEstPts(){estRevision++;estPts={}}
-function saveData(sync=true){invalidateEstPts();data.updated=Date.now();if(!isTooNew(data))data.v=requiredDataVersion(data);persist();if(sync)scheduleSync()}
-function saveSettings(){persist()}
-function savePrices(){persist()}
+function saveData(sync=true,administrative=true){invalidateEstPts();data.updated=Math.max(Date.now(),data.updated||0);if(administrative)data.adminUpdated=Math.max(data.updated,administrativeTimestamp(data));if(!isTooNew(data))data.v=requiredDataVersion(data);persist();if(sync)scheduleSync()}
+function saveSettings(){persist(false)}
+function savePrices(){persist(false)}
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -535,7 +535,7 @@ function saveCharts(){clearTimeout(chartSaveT);chartSaveT=setTimeout(()=>{
 // de 365 dagen die de gratis CoinGecko-API teruggeeft.
 const DAY=864e5;
 let histT=null;
-function histDirty(){clearTimeout(histT);histT=setTimeout(()=>{if(!locked)saveData()},3000)}
+function histDirty(){clearTimeout(histT);histT=setTimeout(()=>{if(!locked)saveData(true,false)},3000)}
 // Eerder dagpunt wint; bij gelijke tijdstippen wint de laagste koers als vaste tie-break.
 // De tie-break is geen oordeel over de werkelijke marktkoers.
 function preferHistoryPoint(candidate,current){
@@ -903,6 +903,10 @@ function tm(v,text,withTime){const iso=withTime?isoDT(v):isoD(v);return iso?`<ti
 function pTime(u,ts,long){const d=new Date(ts),z=n=>String(n).padStart(2,'0');
   const iso=u==='year'?String(d.getFullYear()):u==='month'?`${d.getFullYear()}-${z(d.getMonth()+1)}`:u==='week'?`${d.getFullYear()}-W${z(isoWeek(d))}`:isoD(d);
   return `<time datetime="${iso}">${pLabel(u,ts,long)}</time>`}
+function administrativeTimestamp(d){return (d.txs||[]).reduce((n,t)=>Math.max(n,Number(t.mod)||0),Math.max(0,Number(d.adminUpdated)||0))}
+function syncTimestamp(ts){return Number.isFinite(ts)&&ts>0?esc(new Date(ts).toLocaleString('nl-NL',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})):'Onbekend'}
+function syncDetailsHTML(){const info=coreMode?coreRuntime?.getSyncInfo?.():null;const status=coreMode?coreSyncStatus().label:syncState.s==='busy'?'Synchroniseren…':syncState.s==='err'?'Synchronisatie mislukt':settings.lastGh?'Gesynchroniseerd':'Nog niet gesynchroniseerd';const conflicts=cashFundingDiagnostics(data.txs,Date.now(),{includeImplicit:true}).reduce((n,x)=>n+x.conflicts.length,0);return `<p class="hint">Status: <b>${esc(status)}</b>${syncState.s==='err'?'<br>'+esc(syncState.msg):''}</p><div class="kv"><div><span>Laatste geslaagde synchronisatie</span><b>${syncTimestamp(coreMode?info?.lastSyncAt:settings.lastGh)}</b></div><div><span>Laatste bekende administratieve wijziging</span><b>${syncTimestamp(administrativeTimestamp(data))}</b></div><div><span>Laatste gegevenswijziging (incl. koersarchief)</span><b>${syncTimestamp(data.updated)}</b></div><div><span>Transacties (alle portefeuilles)</span><b>${data.txs.length}</b></div><div><span>Kasconflicten (alle portefeuilles)</span><b>${conflicts}</b></div></div><p class="hint">De tijdstippen beschrijven de lokale gegevens. Oudere verwijderingen hebben mogelijk geen afzonderlijk administratief tijdstip.</p>`}
+function openSyncDetails(){openSheet(`<h2 class="h3">Synchronisatie</h2><div id="syncDetails">${syncDetailsHTML()}</div><button type="button" class="btn" data-act="syncmanual">Nu synchroniseren</button>`)}
 function fmtTs(ts){const d=new Date(ts);return d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}
 const lastCgTs=()=>Math.max(0,...Object.values(prices).map(x=>x?.ts||0));
 function syncBadge(){
@@ -915,7 +919,7 @@ function syncBadge(){
   if(!navigator.onLine)return `<button type="button" class="sync" data-act="syncinfo" title="Geen internet. Je ziet de laatst bekende koersen${cgT?' ('+fmtTs(cgT)+')':''}; wijzigingen worden gesynchroniseerd zodra je weer online bent.">${line('Offline','err',cgT?'koersen '+tm(cgT,fmtTs(cgT),true):'')}</button>`;
   return `<button type="button" class="sync" data-act="syncinfo" title="${esc(tip)}"><span class="sr-only">Nu synchroniseren. </span>${ghOn?line('GitHub',syncState.s,settings.lastGh?tm(settings.lastGh,ghTxt,true):ghTxt):''}${coinIds().length?line('Koersen',cgSt,cgT?tm(cgT,cgTxt,true):cgTxt):''}</button>`;
 }
-function updBadges(){const si=$('#setSync');if(si){si.outerHTML=syncInfoHTML();updSetNav()}document.querySelectorAll('.sync').forEach((el,i)=>{const f=el===document.activeElement;el.outerHTML=syncBadge();if(f)document.querySelectorAll('.sync')[i]?.focus()});document.querySelectorAll('.header-sync').forEach(el=>{const f=el===document.activeElement;el.outerHTML=headerSyncHTML();if(f)document.querySelector('.header-sync')?.focus()})}   // status en focus in de hoofdbalk en instellingen bijwerken
+function updBadges(){const details=$('#syncDetails');if(details)details.innerHTML=syncDetailsHTML();const si=$('#setSync');if(si){si.outerHTML=syncInfoHTML();updSetNav()}document.querySelectorAll('.sync').forEach((el,i)=>{const f=el===document.activeElement;el.outerHTML=syncBadge();if(f)document.querySelectorAll('.sync')[i]?.focus()});document.querySelectorAll('.header-sync').forEach(el=>{const f=el===document.activeElement;el.outerHTML=headerSyncHTML();if(f)document.querySelector('.header-sync')?.focus()})}   // status en focus in de hoofdbalk en instellingen bijwerken
 window.addEventListener('offline',()=>{updBadges();if(!locked)toast('Geen internet: je ziet de laatst bekende koersen')});
 window.addEventListener('online',()=>{updBadges();if(locked)return;toast('Weer online');refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true)});
 /* ---------- Overzicht zelf indelen (wens W34) ---------- */
@@ -3419,7 +3423,7 @@ function merge(a,b){
   const hist={};   // koersarchief: alle dagen van beide kanten samenvoegen
   for(const src of [a.hist,b.hist])if(src)for(const id in src){const h=hist[id]||(hist[id]={});
     for(const d in src[id]){const p=preferHistoryPoint(src[id][d],h[d]);if(p)h[d]=p}}
-  return{...a,...b,v:Math.max(a.v||0,b.v||0),txs:[...m.values()],deleted,updated:Math.max(a.updated||0,b.updated||0),...(cfg.mod?{cfg}:{}),hist,watch:mergeList(a.watch,b.watch),alerts:mergeList(a.alerts,b.alerts),goals:mergeList(a.goals,b.goals),plans:mergeList(a.plans,b.plans),portfolios:mergeList(a.portfolios,b.portfolios),allocs:mergeList(a.allocs,b.allocs)};
+  return{...a,...b,v:Math.max(a.v||0,b.v||0),txs:[...m.values()],deleted,updated:Math.max(a.updated||0,b.updated||0),adminUpdated:Math.max(administrativeTimestamp(a),administrativeTimestamp(b)),...(cfg.mod?{cfg}:{}),hist,watch:mergeList(a.watch,b.watch),alerts:mergeList(a.alerts,b.alerts),goals:mergeList(a.goals,b.goals),plans:mergeList(a.plans,b.plans),portfolios:mergeList(a.portfolios,b.portfolios),allocs:mergeList(a.allocs,b.allocs)};
 }
 const sig=d=>JSON.stringify([[...d.txs].sort((x,y)=>x.id<y.id?-1:1).map(t=>[t.id,t.mod]),[...(d.deleted||[])].sort(),canonicalValue(d.cfg||{}),[...(d.watch||[]),...(d.alerts||[]),...(d.goals||[]),...(d.plans||[]),...(d.portfolios||[]),...(d.allocs||[])].map(x=>x.id+':'+x.mod).sort().join(),Object.keys(d.hist||{}).sort().map(id=>[id,Object.keys(d.hist[id]||{}).sort().map(day=>[day,d.hist[id][day]])])] );
 // 20 s wachten, zodat meerdere wijzigingen samen één versie op GitHub worden; bij het verlaten van de app direct (flushSync).
@@ -3840,7 +3844,8 @@ document.addEventListener('click',e=>{
     case 'returnhistory':recoverReturnHistory();break;
     case 'cashrecover':{if(settings.privacy)break;const t=TX().find(x=>x.id===a.dataset.id);if(t)openTx({type:'deposit',pf:pfOf(t),acct:t.acct||''});break}
     case 'cashtx':txf.type='cash';txf.coin='all';if(location.hash==='#transacties'){lastView=null;render()}else location.hash='#transacties';break;
-    case 'syncinfo':syncNow(false);refreshPrices(true);break;
+    case 'syncinfo':openSyncDetails();break;
+    case 'syncmanual':syncNow(false);break;
     case 'savecg':(async()=>{const nk=$('#s_cg').value.trim();if(nk!==(data.cfg?.cgKey||'')){data.cfg=updateConfigField(data.cfg,'cgKey',nk);saveData()}
       try{const r=await cg('/ping');toast(r.ok?(nk?'Sleutel werkt':'Sleutel verwijderd'):r.status===401||r.status===400?'Sleutel ongeldig':'CoinGecko gaf fout '+r.status)}catch(e){toast(e.message)}
       refreshPrices()})();break;
