@@ -1381,6 +1381,15 @@ function repDetails(id,label,html){
   return `<details class="rep-details" data-rep-detail="${id}" data-calm="${calm?'yes':'no'}"${!calm||repDetailOpen.get(id)?' open':''}><summary>${label}</summary>${html}</details>`;
 }
 // Performance uses the existing FIFO and cash basis; never rewrites source records.
+function cashFundingDiagnostics(txs,now=Date.now()){
+  const active=txs.filter(t=>txTime(t)<=now),effect=fixedCashEffect(now),cashPf=new Set(active.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map(),issues=new Map();
+  for(const t of active.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
+    const pf=pfOf(t);if(!cashPf.has(pf))continue;
+    const c=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,c);
+    if(!Number.isFinite(c)||c<-.005){const old=issues.get(pf);if(!old)issues.set(pf,{pf,tx:t,minimum:Number.isFinite(c)?c:null});else if(Number.isFinite(c)&&old.minimum!==null)old.minimum=Math.min(old.minimum,c)}
+  }
+  return [...issues.values()];
+}
 function performanceBasis(p,now){
   const api=globalThis.CptFinancialPerformance,txs=TX().filter(t=>txTime(t)<=now);
   const flows=api.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
@@ -1390,12 +1399,7 @@ function performanceBasis(p,now){
   if(cashOpeningIssues(txs,now).length)return bad('opening-cash');
   const hc=p.hasCash,effect=fixedCashEffect(now);
   // Check cash separately per portfolio: aggregate cash can conceal an unfunded account.
-  const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map();
-  for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
-    const pf=pfOf(t);if(!cashPf.has(pf))continue;
-    const c=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,c);
-    if(c<-.005)return bad('opening-cash');
-  }
+  if(cashFundingDiagnostics(txs,now).length)return bad('opening-cash');
   const terminal=hc?p.total:p.value;
   return {flows,txs,hc,effect,terminal,reason:null};
 }
@@ -1422,6 +1426,13 @@ function performanceReport(S,p,now){
   const twr=api.linkedReturn(points);
   return {xirr,twr,draw:api.drawdown(twr.index),flows,first};
 }
+function cashRecoveryHTML(now){
+  if(settings.privacy)return '';
+  const issues=cashFundingDiagnostics(TX(),now),early=cashOpeningIssues(TX(),now);
+  if(!issues.length&&!early.length)return '';
+  const fmt=t=>esc(fmtDate(new Date(txTime(t)).toISOString()));
+  return `<section class="cash-recovery"><h3>Kasadministratie herstellen</h3><p class="hint">Vergelijk met je bank- of brokerafschriften. Vul uitsluitend echte ontbrekende stortingen of opnames in. De getoonde grootste negatieve stand is een aanwijzing, geen voorgesteld stortingsbedrag.</p>${early.map(x=>`<p class="hint">${esc(pfName(x.pf))}: eerste koop/verkoop ${fmt(x.trade)}, eerste kasboeking ${fmt(x.cash)}. <button type="button" class="link" data-tx="${esc(x.trade.id)}">Bekijk transactie</button></p>`).join('')}${issues.map(x=>`<p class="hint">${esc(pfName(x.pf))}: eerste ongedekte kaspositie ${fmt(x.tx)}; laagste geregistreerde stand ${money(x.minimum,2)}. <button type="button" class="link" data-tx="${esc(x.tx.id)}">Bekijk transactie</button> <button type="button" class="link" data-act="cashrecover" data-id="${esc(x.tx.id)}">Ontbrekende storting invoeren</button></p>`).join('')}<p class="hint">Het formulier begint leeg; datum en bedrag moeten overeenkomen met het werkelijke afschrift. Geen automatische boeking.</p></section>`;
+}
 function performanceCard(S,p,now){
   const heading='<div class="card rep-performance"><h2 class="h3">Rendementsmethoden</h2>';
   if(settings.privacy)return heading+'<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
@@ -1433,6 +1444,7 @@ function performanceCard(S,p,now){
   ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
   ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
   </div>${r.xirr.reason==='opening-cash'?`<p class="hint">${issues.length?issues.map(x=>esc(pfName(x.pf))+': eerste trade '+esc(fmtDate(new Date(txTime(x.trade)).toISOString()))+', eerste kasboeking '+esc(fmtDate(new Date(txTime(x.cash)).toISOString()))).join(' · '):'Een geregistreerd kassaldo wordt onderweg negatief.'} Controleer de echte stortingen en openingskas in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  ${cashRecoveryHTML(now)}
   ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
   <p class="hint">TWR en drawdown zijn benaderingen; geen intradaywaardering. ${r.twr.estimated?'De reeks bevat geschatte of verouderde koersen.':''}</p></div>`;
 }
@@ -1503,14 +1515,9 @@ function reportingBasis(now){
   const txs=TX().filter(t=>txTime(t)<=now),S={};
   coinIds().forEach(id=>S[id]=coinStates(id));
   const hc=txs.some(t=>isCash(t.type)),flows=globalThis.CptFinancialPerformance.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
-  const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map(),effect=fixedCashEffect(now);
   let invalidAt=Infinity;
   for(const issue of cashOpeningIssues(txs,now))invalidAt=Math.min(invalidAt,txTime(issue.trade));
-  for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
-    const pf=pfOf(t);if(!cashPf.has(pf))continue;
-    const balance=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,balance);
-    if(!Number.isFinite(balance)||balance<-.005)invalidAt=Math.min(invalidAt,txTime(t));
-  }
+  for(const issue of cashFundingDiagnostics(txs,now))invalidAt=Math.min(invalidAt,txTime(issue.tx));
   return {S,hc,flows,invalidAt,rows:txs.map(t=>({ts:txTime(t),fee:t.fee??0,type:t.type,feeQty:t.feeQty}))};
 }
 function reportingPeriod(start,limit,now=Date.now(),basis=reportingBasis(now),includeContributions=true){
@@ -3579,6 +3586,7 @@ document.addEventListener('click',e=>{
     case 'delalert':{const x=(data.alerts||[]).find(z=>z.id===a.dataset.id);if(x){x.del=true;x.mod=Date.now();saveData();render()}break}
     case 'notifperm':Notification.requestPermission().then(()=>openAlert(alertForm.c));break;
     case 'addcash':openTx({type:'deposit'});break;
+    case 'cashrecover':{if(settings.privacy)break;const t=TX().find(x=>x.id===a.dataset.id);if(t)openTx({type:'deposit',pf:pfOf(t),acct:t.acct||''});break}
     case 'cashtx':txf.type='cash';txf.coin='all';if(location.hash==='#transacties'){lastView=null;render()}else location.hash='#transacties';break;
     case 'syncinfo':syncNow(false);refreshPrices(true);break;
     case 'savecg':(async()=>{const nk=$('#s_cg').value.trim();if(nk!==(data.cfg?.cgKey||'')){data.cfg=updateConfigField(data.cfg,'cgKey',nk);saveData()}
