@@ -24,6 +24,7 @@ test('W67 indexed valuation matches full cache at all reference points',async({p
     return results;
   });
   for(const row of rows){expect(row.equal).toBe(true);expect(row.keys).toBe(row.n)}
+  console.log('W67 timings '+info.project.name+' '+JSON.stringify(rows));
   await info.attach('valuation-timings',{body:JSON.stringify(rows),contentType:'application/json'});
 });
 

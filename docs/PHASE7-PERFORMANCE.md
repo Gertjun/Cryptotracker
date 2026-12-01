@@ -8,3 +8,8 @@ Basis: main e410414, v5.3.0, Core v1.5.0. Concept-PR #96.
 - W50: promotie bestaande achtergrondaanvraag, individuele opgeslagen grafiek direct zichtbaar, offline en lege respons behouden cache. Koude start en portfoliografiek blijven afhankelijk van netwerk/cache; geen externe dienst.
 
 Acceptatie: volledige Tests en Core op actuele bronhead; timingbijlagen beoordelen; releasekandidaat apart opnieuw valideren. Fysieke iPhone/iPad/Windows nog open. Geen merge/publicatie zonder toestemming.
+
+## Bronvalidatie
+Bronvalidatie op 009f0256e100bf152c3896b9e63c5bcce2d42774: Tests 46631465775 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald); Core 46631465757 geslaagd. Alle 14 nieuwe browseruitvoeringen groen. Fysieke acceptatie en releasevalidatie open. Tijdmetingen in testrapport 15478208446 nog niet uitgelezen.
+Correctie legacy-cleanup: bestaande versleutelde herstelbestanden en gemigreerde cache blijven gecontroleerd; lege nieuwe respons mag geen cache-item opleveren.
+Releasekandidaat v5.4.0; volledige CI opnieuw vereist.
