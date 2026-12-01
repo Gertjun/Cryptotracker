@@ -23,4 +23,9 @@ FIFO-lots hergebruiken, overdracht tussen wallets verandert leeftijd niet behalv
 ## Bundel E – acceptatie
 Privacy inclusief exports en automatische maandkaart; telefoon/laptop, ontbrekende koersen, grensmomenten, gemengde portefeuilles, FIFO-tekorten, staking versus airdrop, nulbezit, transferfee, offline shell en Core-pin. Node-referentietests; volledige browserregressie en Core-validatie op actuele releasehead vóór acceptatie. Geen merge/publicatie zonder apart akkoord.
 
-Status: ontwerp; implementatie en tests nog open.
+## Implementatiestand
+- A: gedeelde module financial-reporting.js en negen Node-referentietests; acht losse rekencontroles geslaagd, permanente suite nog niet uitgevoerd.
+- B: periodekaart, CSV, gedeelde PDF-resultaatberekening en sluitbare maandkaart toegevoegd; regressie open.
+- C: expliciete classificatie via herkenbare notitieprefix om compatibiliteit met oudere clients en CSV te behouden. Geen automatische classificatie. Stakingrendement niet beschikbaar: gestakete blootstelling ontbreekt. W4 dus gedeeltelijk gerealiseerd.
+- D: FIFO-houdtijdkaart toegevoegd (schrikkeldag: verjaardag op laatste dag van februari); per munt aantalgewogen, portefeuille waardegewogen. Regressie open.
+- E: review, syntaxcontrole, Node-suite, browserreferenties, privacy en volledige CI nog open. Geen merge of publicatie.
