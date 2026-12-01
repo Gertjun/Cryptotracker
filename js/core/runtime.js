@@ -642,7 +642,7 @@ async function save(snapshot, {dataChanged = true} = {}) {
         branch: deviceSettings.github?.branch || 'main',
         path: 'crypto-portfolio.pwa-core-v1.json',
       } },
-    }, {dataChanged});
+    }, {dataChanged, merge: (local, incoming) => window.CryptoPortfolioLegacy.merge(local, incoming)});
   } catch (error) {
     window.CryptoPortfolioLegacy.setSyncError(error?.message || 'Opslaan in de Core-kluis mislukt');
     throw error;
