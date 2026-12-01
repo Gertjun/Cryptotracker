@@ -2,6 +2,13 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.3.0 – 1 december 2026 (releasekandidaat)
+- Periodeafsluitingen (wens W66): lokale halfopen perioden, gedeelde rekenbasis voor rendement en afsluiting, CSV en PDF, expliciete koerskwaliteit en afzonderlijke kosten.
+- Maandkaart (wens W10): voorgaande maand, sluitbaar per portefeuille, huidige doelstand expliciet, privacy.
+- Staking (wens W4, gedeeltelijk): expliciete ontvangstclassificatie via notitieprefix, historische eurowaardering en jaaroverzicht per munt; geen automatische classificatie of rendement zonder gestakete blootstelling.
+- Houdtijd (wens W22): resterende FIFO-lots, aandeel minstens één kalenderjaar, aantalgewogen per munt en waardegewogen samen; onbekende waarderingen niet als nul.
+- Bronvalidatie ed02fec02745717f2c3908e761d8ec3c90321747: Tests 46624076533 en Core 46624076698 geslaagd. Releasehead opnieuw valideren; fysieke acceptatie open. Geen merge/publicatie zonder akkoord. Geen Core-pin, schema, opslagprefix of syncpad gewijzigd.
+
 ## 5.2.1 – 1 december 2026 (releasekandidaat)
 - Praktijkbevinding: uitsluitend thema Donker krijgt verzadigder groen, rood en blauw, behoud donkerblauwe achtergrond en overige vijf thema’s. Leesbare donkere tekst op betrokken accentknoppen. Themaswatch bijgewerkt. Geen financiële of Core-wijziging; regressie en fysieke controle open.
 

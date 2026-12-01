@@ -29,3 +29,6 @@ Privacy inclusief exports en automatische maandkaart; telefoon/laptop, ontbreken
 - C: expliciete classificatie via herkenbare notitieprefix om compatibiliteit met oudere clients en CSV te behouden. Geen automatische classificatie. Stakingrendement niet beschikbaar: gestakete blootstelling ontbreekt. W4 dus gedeeltelijk gerealiseerd.
 - D: FIFO-houdtijdkaart toegevoegd (schrikkeldag: verjaardag op laatste dag van februari); per munt aantalgewogen, portefeuille waardegewogen. Regressie open.
 - E: review, syntaxcontrole, Node-suite, browserreferenties, privacy en volledige CI nog open. Geen merge of publicatie.
+
+## Bronvalidatie
+Bronvalidatie ed02fec02745717f2c3908e761d8ec3c90321747: Tests 46624076533 en Core 46624076698 geslaagd. Releasehead opnieuw valideren; fysieke acceptatie open. Geen merge/publicatie zonder akkoord.

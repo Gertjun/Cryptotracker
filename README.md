@@ -15,7 +15,7 @@ De app werkt in de browser en is te installeren op het beginscherm van je iPhone
 - **Transacties:** aankopen, verkopen, stortingen, opnames, ontvangsten en overboekingen. Exporteren naar CSV.
 - **Weergave in €, $ of ₿:** in bitcoin zie je of je beter had gedaan door alleen bitcoin te houden. De administratie blijft altijd in euro.
 - **Meerdere portefeuilles**, los te bekijken of samen.
-- **Analyse** in vijf tabbladen: Rendement, Vergelijken, Risico, Plannen en Administratie.
+- **Analyse** in vijf tabbladen: Rendement, Vergelijken, Risico, Plannen en Administratie. Maand- en jaarafsluiting, CSV/PDF, stakingontvangsten en FIFO-houdtijd; sluitbare maandsamenvatting op Overzicht.
 - **Hulpmiddelen:** doelen, vaste inleg, doelverdeling, wat-als, risico, gemiddelde-prijs-calculator en verkoopsimulator.
 - **Licht en donker thema**, of automatisch volgens je apparaat.
 
@@ -54,7 +54,7 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 1 december 2026 · releasekandidaat v5.2.1, main v5.2.0 (dacc43c), Core v1.5.0. v5.2.0 geaccepteerd op 60ee21d042d094cbde298796408cf476007df415 (Tests 46599150336: 75/75 Node, 284 browser geslaagd, 44 overgeslagen; Core 46599150039 groen), fysieke praktijkacceptatie overgeslagen met expliciet akkoord; PR #93 gemerged op dacc43c. Pages-publicatie niet onafhankelijk geverifieerd. Releasehead e642141e4ecfaf5890faafac08a78e188fea0c85: Tests 46524098156 (63/63 Node, 278 browser geslaagd, 44 overgeslagen), Core 46524098160 groen. Gebruiker accepteerde expliciet beperkingen en overslaan fysieke praktijkacceptatie; PR #92 gemerged op ea5f170. Pages-publicatie niet onafhankelijk geverifieerd; geen release/tag aangemaakt.
+Bijgewerkt: 1 december 2026 · releasekandidaat v5.3.0, main v5.2.1 (6c033328), Core v1.5.0. PR #95. Bronvalidatie ed02fec02745717f2c3908e761d8ec3c90321747: Tests 46624076533 en Core 46624076698 geslaagd. Releasehead opnieuw valideren; fysieke acceptatie open. Geen merge/publicatie zonder akkoord. W4 gedeeltelijk: geen rendement zonder gestakete blootstelling. Pages-publicatie v5.2.1 niet onafhankelijk geverifieerd.
 
 - Fasen 0–3 doorlopen met geregistreerde beperkingen; W63 en W37 technisch geaccepteerd op `8c2060643ec105e225dbfd3f182abdf86c662b1f`: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 groen. Releaseversie vereist nieuwe CI op actuele head.
 - Betrouwbaardere FIFO, koerskwaliteit, validatie van back-ups en Core-payload, modulaire rekenkern, vernieuwde mobile-first schermen en grafieken, instelbare dichtheid, uitleg op aanvraag. Core 1.5.0, bestaande kluis, opslagprefix, datapad, schema en passkeys behouden.
