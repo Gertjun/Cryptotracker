@@ -2,7 +2,9 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.4.0 – 1 december 2026 (releasekandidaat)
+## 5.4.0 – 1 december 2026
+- v5.4.0 geaccepteerd op 5595c05bfaa2fa1b0bbdf606054c3bf174187b90; Tests 46632425905 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46632425935 groen. Expliciet akkoord op beperkingen en overslaan fysieke praktijkacceptatie. PR #96 gemerged op 713d3f536baa60603b9b5170e1f4e5ef01a75a12 (identieke Git-tree); main Tests 46643789063, Core 46643789138, Pages 46643785568 geslaagd. Live browserversie niet onafhankelijk geverifieerd.
+- W67, 500 tijdpunten en vier cacheperioden per munt, 10/25/50 munten: telefoonprofiel 26→8, 144→13, 595→35 ms; laptopprofiel 35→7, 157→13, 608→32 ms. Alle waarderingen exact gelijk; eenmalige synthetische CI-metingen, geen fysieke apparaattest of totale laadtijd.
 - Transactie herhalen (wens W33): nieuw concept met huidige datum, geen automatische opslag of oude referentie.
 - Jonge munten (wens W6): fijnere koershistorie bij 1J/Max waar beschikbaar; veilige terugval en begindatum.
 - Prestatie (wens W67): tijdelijke koerscache-index per munt, gelijkwaardige financiële waardering; minder cache-inspecties, geen claim over totale laadtijd.

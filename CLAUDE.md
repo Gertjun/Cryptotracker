@@ -11,12 +11,12 @@
 - **Antwoord:** in het Nederlands, kort en zonder vakjargon, want Geert heeft geen IT-achtergrond.
 - **Vraagt hij "hoe zou je …" of "implementeer het nog niet":** leg het uit en **wacht op akkoord**. Bouw pas als hij "bouw het in" of iets dergelijks zegt.
 - **Ontwikkelbundels en fasevalidatie (D75):** afzonderlijke traceerbare commits binnen dezelfde concept-PR; lichte syntax/Node-controles tijdens ontwikkeling, volledige regressie en Core-validatie bij ready for review of handmatige workflowstart. Voor risicovolle wijzigingen zo nodig eerder volledige validatie. Alleen documentatie vereist geen afzonderlijke functionele acceptatierun; bundel die met de fase. Een overgeslagen job is nooit bewijs van geslaagde regressie. Controleer de daadwerkelijk uitgevoerde volledige jobs op de actuele PR-head vóór merge. Bij nieuwe commits na acceptatie opnieuw volledig valideren. Main-pushcontrole blijft voorlopig als vangnet; geen branchprotectie aanpassen zonder verificatie. Geen merge of release zonder expliciet akkoord.
-- **Versie- en releaseprocedure per afgeronde bundel:**
-  1. code aanpassen en passende gerichte tests draaien;
-  2. wijzigingen op een eigen featurebranch vastleggen en als PR aanbieden;
-  3. volledige GitHub Actions op de actuele PR-head controleren bij acceptatie;
-  4. **niet mergen, releasen of deployen zonder afzonderlijk expliciet akkoord**;
-  5. na akkoord de afgesproken versie-/releaseprocedure volgen (`tools/release.py`). Een gebouwd roadmappunt haal je weg met `python3 tools/wish.py W3` en noteer je in de changelog als "(wens W3)".
+- **Versie- en releaseprocedure (D85):**
+  1. ontwikkel op eigen featurebranch/concept-PR; voer passende gerichte tests uit;
+  2. bundel definitieve code, documentatie, testregistratie en versie/cache via `tools/release.py` vóór volledige CI;
+  3. zet PR ready for review; controleer één volledige Tests en Core op exacte releasehead; herhaal bij falen of relevante wijziging;
+  4. **niet mergen, releasen of deployen zonder expliciet akkoord** op die head;
+  5. na merge main-controles en Pages verifiëren; acceptatiedocumentatie apart zonder nieuwe appversie. Verwijder afgeronde wensen met `tools/wish.py`; gedeeltelijke wensen blijven open.
 - **Een wijziging alleen aan de documenten** (README, ROADMAP, ARCHITECTUUR, DECISIONS, CLAUDE.md) krijgt geen nieuwe appversie.
 - **Vóór iedere codecommit:** controleer de syntaxis van de daadwerkelijk te committen JavaScript-bestanden (voor `app.js` en `sw.js`: `cd tests && npm run test:syntax`; voor gewijzigde JS/MJS-bestanden ook `node --check <bestand>`). Bij een geautomatiseerde tekstvervanging moet vervangende code letterlijk worden ingevoegd, bijvoorbeeld via een vervangingsfunctie in plaats van een vervangingsstring. Stop bij een syntaxisfout; start geen volledige browserregressie voordat de controle slaagt.
 - **Bij een nieuw bestand of een nieuwe map:** noem het in de samenvatting.
