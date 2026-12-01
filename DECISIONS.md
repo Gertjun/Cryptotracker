@@ -481,3 +481,9 @@ Technische bronvalidatie op 3461e66e74fff4c9abda0a4ccae57effa7fd01ef: Tests 4659
 ### D82 – Patch 5.2.1, thema Donker (1 december 2026)
 v5.2.0 geaccepteerd op 60ee21d042d094cbde298796408cf476007df415 (Tests 46599150336: 75/75 Node, 284 browser geslaagd, 44 overgeslagen; Core 46599150039 groen), fysieke praktijkacceptatie overgeslagen met expliciet akkoord; PR #93 gemerged op dacc43c. Pages-publicatie niet onafhankelijk geverifieerd.
 Gebruiker heeft alle thema’s op laptop gecontroleerd; uitsluitend Donker te flets. Screenshot toont blauwe/grijze oppervlakken, gedempte semantische kleuren. Oorzaak in Donker-tokens, geen bewijs voor desktop-CSS-probleem. Alleen Donker-kleuren groen #22d483, rood #ff6a70, accent #6da8ff; behoud oppervlakken, neutrale tekst, overige thema’s en financiële logica. Accentknoppen donkere tekst voor contrast; themaswatch bijgewerkt. Uniform per thema op alle apparaten, ook telefoon indien Donker gekozen. Test exacte paletten en 4,5:1 contrast, volledige regressie; praktijkcontrole en afzonderlijk merge/publicatieakkoord open. Fase 6 nog niet gestart.
+
+
+### D83 – Rapportageperioden, ontvangstclassificatie en houdtijd (1 dec 2026, v5.3.0 kandidaat)
+- **Besluit:** lokale halfopen perioden met gedeelde resultaatberekening; stakingclassificatie via herkenbare notitieprefix; houdtijd uit resterende FIFO-lots.
+- **Waarom:** aansluiting rapporten, behoud bestaand schema en oude clients, geen fictieve waardering of gestakete blootstelling.
+- **Niet gekozen:** automatische classificatie, contractuele APY op basis van totaal bezit, nieuwe opslagstructuur. Bij ontbrekende blootstelling blijft W4 gedeeltelijk open.

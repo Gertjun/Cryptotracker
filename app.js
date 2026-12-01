@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.2.1 (1 dec 2026)';
+const APP_VERSION='5.3.0 (1 dec 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -598,7 +598,7 @@ function renderInner(){
     else{renderTxs();bar()}
     lastView='tx';
   }else{
-    if(cid)renderCoin(cid);else{renderHome();bar()}
+    if(cid)renderCoin(cid);else{renderHome();const closing=inEUR(monthlyClosingCard);if(closing)$('#view').insertAdjacentHTML('afterbegin',closing);bar()}
     lastView=cid?'coin':'home';
   }
   syncCoreNav(isSet?'settings':isRep?'reps':isTx?'txs':'home');
@@ -1042,10 +1042,11 @@ function pLabel(u,ts,long){const d=new Date(ts);
   return String(d.getFullYear())}
 // rendementsreeks per periode (los van het rapportscherm, ook gebruikt door het vergrote scherm)
 function retSeries(u,n){
-  const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const hc=hasCashTx(),now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
-  const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
-  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),end:hc?o.total:o.crypto,miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
+  const now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),basis=reportingBasis(now);
+  return pList(u,first,now).slice(-n).map(a=>{
+    const r=reportingPeriod(a,pNext(u,a),now,basis,false),q=r.summary;
+    return {ts:a,v:q.result===null?NaN:q.result,end:q.closing===null?NaN:q.closing,miss:q.quality==='estimated'};
+  });
 }
 const ZN={day:90,week:52,month:36,year:99};
 function renderRetZoom(){
@@ -1473,6 +1474,106 @@ function portfolioComparisonCard(){
   const rows=portfolioComparisonRows(),fmt=v=>Number.isFinite(v)?money(v,2):'–';
   return head+'<p class="hint">Alle afzonderlijke portefeuilles, ongeacht de selectie hierboven. Netto-inleg = externe stortingen min opnames, of netto aankopen min verkopen zonder kasregistratie. Resultaat = waarde min netto-inleg. Jaarrendement is XIRR en houdt rekening met de timing van kasstromen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Financiële vergelijking per portefeuille</caption><tr><th scope="col">Portefeuille</th><th scope="col">Netto-inleg</th><th scope="col">Waarde</th><th scope="col">Resultaat</th><th scope="col">XIRR/jaar</th></tr>'+rows.map(r=>`<tr><th scope="row">${esc(r.name)}${r.status?'<div class="hint">'+esc(r.status)+'</div>':''}</th><td class="m">${fmt(r.net)}</td><td class="m">${fmt(r.value)}</td><td class="m ${cls(r.result)}">${Number.isFinite(r.result)?signed(r.result):'–'}</td><td>${pct1(r.annual==null?null:r.annual*100)}</td></tr>`).join('')+'</table></div><p class="hint">Geen rangschikking of beleggingsadvies. Ontbrekende of verouderde koersen en onvolledige openingskas blokkeren resultaat en rendement; netto-inleg kan wel bekend zijn. Een streepje betekent niet beschikbaar.</p></div>';
 }
+function reportingBasis(now){
+  const txs=TX().filter(t=>txTime(t)<=now),S={};
+  coinIds().forEach(id=>S[id]=coinStates(id));
+  const hc=txs.some(t=>isCash(t.type)),flows=globalThis.CptFinancialPerformance.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
+  const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map(),effect=fixedCashEffect(now);
+  let invalidAt=Infinity;
+  for(const issue of cashOpeningIssues(txs,now))invalidAt=Math.min(invalidAt,txTime(issue.trade));
+  for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
+    const pf=pfOf(t);if(!cashPf.has(pf))continue;
+    const balance=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,balance);
+    if(!Number.isFinite(balance)||balance<-.005)invalidAt=Math.min(invalidAt,txTime(t));
+  }
+  return {S,hc,flows,invalidAt,rows:txs.map(t=>({ts:txTime(t),fee:t.fee??0,type:t.type,feeQty:t.feeQty}))};
+}
+function reportingPeriod(start,limit,now=Date.now(),basis=reportingBasis(now),includeContributions=true){
+  const end=Math.min(limit,now+1);
+  if(end<=start)return null;
+  const {S,hc,flows,rows,invalidAt}=basis,o1=snapshot(start-1,S,now),o2=snapshot(end-1,S,now);
+  const quality=o=>o.unknown.length?'unknown':o.missing.length?'estimated':'observed';
+  const summary=globalThis.CptFinancialReporting.periodSummary({start,end,opening:{value:hc?o1.total:o1.crypto,status:quality(o1)},closing:{value:hc?o2.total:o2.crypto,status:quality(o2)},flows,rows,cashBasisKnown:invalidAt>=end});
+  return {summary,o1,o2,hc,now,provisional:end<limit,contributions:includeContributions?coinContrib(start-1,end-1,now):[]};
+}
+
+function monthlyClosingCard(){
+  if(settings.privacy)return '';
+  const now=Date.now(),end=pStart('month',now),start=pStart('month',end-1),pf=curPf(),key=JSON.stringify([pf,end]);
+  if(Array.isArray(settings.closingSeen)&&settings.closingSeen.includes(key))return '';
+  if(!TX().some(t=>txTime(t)<end))return '';
+  const r=reportingPeriod(start,end,now);if(!r)return '';
+  const v=r.summary,fmt=(n,sign=false)=>n===null?'Onbekend':(sign?signed(n):money(n,2)),known=r.contributions.every(x=>x.v!==null&&!x.est);
+  const best=known?r.contributions.find(x=>x.v>0):null,worst=known?[...r.contributions].reverse().find(x=>x.v<0):null;
+  const goals=goalsHTML(true);
+  return `<section class="card monthly-closing"><div class="row-between"><h2 class="h3">Maandafsluiting · ${esc(pLabel('month',start,true))}</h2><button type="button" class="link" data-act="closingdismiss">Sluiten</button></div>
+  <p class="hint">${v.quality==='unknown'?'Onvolledige gegevens':v.quality==='estimated'?'Geschatte waardering':'Waargenomen koersen'}</p>
+  <table class="rt"><caption class="sr-only">Samenvatting afgelopen maand</caption><tr><th scope="row">Resultaat</th><td class="m">${v.quality==='estimated'?'≈ ':''}${fmt(v.result,true)}</td></tr><tr><th scope="row">Netto-inleg</th><td class="m">${fmt(v.net,true)}</td></tr><tr><th scope="row">Kosten in euro</th><td class="m">${fmt(v.fees)}</td></tr></table>
+  ${v.networkFees?'<p class="hint">Netwerkkosten in munten niet inbegrepen.</p>':''}${best?`<p class="hint">Beste bijdrage: ${esc(best.sym)} ${signed(best.v)}</p>`:''}${worst?`<p class="hint">Slechtste bijdrage: ${esc(worst.sym)} ${signed(worst.v)}</p>`:''}
+  ${goals?'<h3>Doelen – huidige stand</h3>'+goals:''}<button type="button" class="btn sec" data-act="closingdetails">Volledige afsluiting</button></section>`;
+}
+function reportPeriodSelection(now=Date.now()){
+  const unit=settings.closingUnit==='year'?'year':'month',current=pStart(unit,now);
+  const previous=pStart(unit,current-1),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
+  const min=Math.min(previous,pStart(unit,first));
+  const at=Math.max(min,Math.min(current,Number.isFinite(+settings.closingAt)&&+settings.closingAt>0?pStart(unit,+settings.closingAt):previous));
+  return {unit,at,min,current,end:pNext(unit,at)};
+}
+
+function closingCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Periodeafsluiting</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  const now=Date.now(),sel=reportPeriodSelection(now),r=reportingPeriod(sel.at,sel.end,now);
+  if(!r)return '';
+  const s=r.summary,fmt=(v,sign=false)=>v===null?'Onbekend':(s.quality==='estimated'?'≈ ':'')+(sign?signed(v):money(v,2));
+  const known=r.contributions.every(x=>x.v!==null&&!x.est),best=known?r.contributions.find(x=>x.v>0):null,worst=known?[...r.contributions].reverse().find(x=>x.v<0):null;
+  return `<div class="card period-closing"><h2 class="h3">Periodeafsluiting</h2>
+  <fieldset class="seg mini"><legend class="sr-only">Periode afsluiting</legend>${[['month','Maand'],['year','Jaar']].map(([k,label])=>`<button type="button" data-act="closingunit" data-u="${k}" aria-pressed="${sel.unit===k}" class="${sel.unit===k?'on':''}">${label}</button>`).join('')}</fieldset>
+  <div class="cal-nav"><button type="button" data-act="closingnav" data-d="-1" ${sel.at<=sel.min?'disabled':''} aria-label="Vorige periode">‹</button><b>${esc(pLabel(sel.unit,sel.at,true))}${r.provisional?' (voorlopig)':''}</b><button type="button" data-act="closingnav" data-d="1" ${sel.at>=sel.current?'disabled':''} aria-label="Volgende periode">›</button></div>
+  <p class="hint">Portefeuille: ${esc(pfName(curPf()))} · ${s.count} transacties · ${s.quality==='unknown'?'Onvolledige gegevens':s.quality==='estimated'?'Geschatte waardering':'Waargenomen koersen'}</p>
+  <table class="rt"><caption class="sr-only">Financiële afsluiting</caption>${[['Beginwaarde',fmt(s.opening)],['Eindwaarde',fmt(s.closing)],['Netto-inleg',s.net===null?'Onbekend':signed(s.net)],['Resultaat',fmt(s.result,true)],['Kosten in euro',s.fees===null?'Onbekend':money(s.fees,2)]].map(([label,v])=>`<tr><th scope="row">${label}</th><td class="m">${v}</td></tr>`).join('')}</table>
+  ${s.networkFees?`<p class="hint">${s.networkFees} overboekingen met netwerkkosten in munten; niet inbegrepen in eurokosten.</p>`:''}
+  ${best||worst?`<p class="hint">${best?'Beste bijdrage: '+esc(best.sym)+' '+signed(best.v)+'. ':''}${worst?'Slechtste bijdrage: '+esc(worst.sym)+' '+signed(worst.v)+'.':''}</p>`:''}
+  <p class="hint">Resultaat = eindwaarde − beginwaarde − netto-inleg. Kosten worden niet opnieuw afgetrokken. Historische afsluiting is een reconstructie, geen vastgezette boeking.</p>
+  <button type="button" class="btn sec" data-act="closingcsv">Afsluiting (CSV)</button></div>`;
+}
+
+function exportClosing(){
+  if(settings.privacy)return;
+  const sel=reportPeriodSelection(),r=reportingPeriod(sel.at,sel.end);if(!r)return;
+  const s=r.summary,dec=v=>v===null?'':String(+v.toPrecision(15)).replace('.',',');
+  const date=t=>new Date(t).toLocaleDateString('nl-NL');
+  const quote=v=>{let x=String(v??'');if(/^[\s]*[=+@-]/.test(x)&&!/^[-+]?\d+(?:,\d+)?(?:e[-+]?\d+)?$/i.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+  const rows=[['Portefeuille','Begin inclusief','Einde exclusief','Voorlopig','Beginwaarde EUR','Eindwaarde EUR','Netto-inleg EUR','Resultaat EUR','Kosten EUR','Overboekingen met netwerkkosten','Transacties','Gegevenskwaliteit'],[pfName(curPf()),date(s.start),r.provisional?new Date(s.end).toISOString():date(s.end),r.provisional?'Ja':'Nee',dec(s.opening),dec(s.closing),dec(s.net),dec(s.result),dec(s.fees),s.networkFees,s.count,s.quality]];
+  download('crypto-afsluiting-'+sel.unit+'-'+sel.at+'.csv','\ufeff'+rows.map(row=>row.map(quote).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
+function receiveClassification(note){const m=/^\[(staking|airdrop|other)\](?:\s|$)/.exec(note||'');return m?m[1]:''}
+function receiveNote(kind,note){const clean=(note||'').replace(/^\[(staking|airdrop|other)\](?:\s+|$)/,'').trim();return ['staking','airdrop','other'].includes(kind)?'['+kind+']'+(clean?' '+clean:''):clean}
+function stakingCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Staking-overzicht</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  const now=Date.now(),received=TX().filter(t=>t.type==='receive'&&txTime(t)<=now),unclassified=received.filter(t=>!receiveClassification(t.note)),rows=received.map(t=>{
+    const ts=txTime(t),q=chartValuation(t.coinId,ts,now);
+    return {type:t.type,classification:receiveClassification(t.note),coinId:t.coinId,year:new Date(ts).getFullYear(),qty:t.qty,price:q.price,status:q.status};
+  });
+  const result=globalThis.CptFinancialReporting.stakingSummary(rows);
+  const label=id=>{const t=received.find(t=>t.coinId===id);return (t?.symbol||id).toUpperCase()};
+  return `<div class="card staking-report"><h2 class="h3">Staking-overzicht</h2><p class="hint">Alleen expliciet als staking aangeduide ontvangsten. Eurowaarde op ontvangstdatum; geen wijziging van de FIFO-kostprijs.</p>
+  ${result?.length?`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Stakingbeloningen per munt en jaar</caption><tr><th scope="col">Jaar</th><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Waarde bij ontvangst</th></tr>${result.sort((a,b)=>b.year-a.year||a.coinId.localeCompare(b.coinId)).map(r=>`<tr><td>${r.year}</td><th scope="row">${esc(label(r.coinId))}</th><td class="m">${qtyf(r.qty)}</td><td class="m">${r.value===null?'Onbekend':(r.quality==='estimated'?'≈ ':'')+money(r.value,2)}</td></tr>`).join('')}</table></div>`:'<p class="hint">Nog geen expliciet geregistreerde stakingbeloningen.</p>'}
+  ${unclassified.length?`<details><summary>${unclassified.length} niet-ingedeelde ontvangsten</summary><p class="hint">Controleer de soort ontvangst. Bestaande notities worden niet automatisch geclassificeerd.</p>${unclassified.map(t=>`<p><button type="button" class="link" data-act="classifyreceive" data-id="${esc(t.id)}">${esc(label(t.coinId))} · ${esc(fmtDate(t.date))} · ${qtyf(t.qty)}</button> ${esc(t.note||'')}</p>`).join('')}</details>`:''}
+  <p class="hint">Stakingrendement onbekend: de administratie bevat geen afzonderlijke historie van het daadwerkelijk gestakete aantal.</p></div>`;
+}
+function holdingAgeCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Houdtijd</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  const now=Date.now(),api=globalThis.CptFinancialReporting;
+  const anniversary=ts=>{const d=new Date(ts),month=d.getMonth();d.setFullYear(d.getFullYear()+1);if(d.getMonth()!==month)d.setDate(0);return d.getTime()};
+  const rows=coinIds().map(id=>{
+    const c=computeCoin(id);
+    return {id,sym:symOf(c),qty:c.qty,incomplete:c.incomplete,value:c.value,status:c.quote.status,age:api.holdingAge(Object.values(c.lotMap),{now,txTime,anniversary,incomplete:c.incomplete})};
+  }).filter(r=>r.qty>1e-12||r.incomplete).sort((a,b)=>a.sym.localeCompare(b.sym));
+  const total=api.portfolioAge(rows),days=x=>x==null?'Onbekend':new Intl.NumberFormat('nl-NL',{maximumFractionDigits:0}).format(x)+' dagen',share=x=>x==null?'Onbekend':pctTxt(x*100);
+  return `<div class="card holding-age"><h2 class="h3">Houdtijd</h2><p class="hint">Leeftijd van je resterende FIFO-posities. Verkochte munten tellen niet mee; interne overboekingen behouden de oorspronkelijke leeftijd.</p>
+  ${rows.length?`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Gemiddelde houdtijd en aandeel minimaal één jaar</caption><tr><th scope="col">Munt</th><th scope="col">Gemiddeld</th><th scope="col">Minimaal 1 jaar</th></tr>${rows.map(r=>`<tr><th scope="row">${esc(r.sym)}</th><td>${days(r.age?.days)}</td><td>${share(r.age?.oldShare)}</td></tr>`).join('')}<tr><th scope="row">Samen</th><td>${days(total?.days)}</td><td>${share(total?.oldShare)}</td></tr></table></div>`:'<p class="hint">Geen open posities.</p>'}
+  <p class="hint">Per munt gewogen naar aantal; samen gewogen naar actuele eurowaarde, exclusief cash. Bij ontbrekende of verouderde koersen of onvolledige FIFO blijft het gezamenlijke resultaat onbekend. Geen fiscaal overzicht.</p></div>`;
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1488,15 +1589,14 @@ function renderReports(){
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
   if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3)+ord0(portfolioComparisonCard(),5));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
   if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
-  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
+  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(closingCard(),1)+ord0(repAccCard(),3)+ord0(holdingAgeCard(),5)+ord0(checkCard(),7),ord0(repJanCard(),2)+ord0(stakingCard(),4)+ord0(exportCard(),6));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
   const metric=o=>hasCash?o.total-o.dep:o.crypto-o.inv+o.real;   // resultaat tot dan toe (stortingen/aankopen tellen niet als winst)
 
   // 2. rendement per dag/week/maand/jaar
   const ru=PU[settings.repRet]?settings.repRet:'month',[RL,rl,RN]=PU[ru];
-  const resFor=(u,n)=>{const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
-    return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r})};
+  const resFor=(u,n)=>retSeries(u,n);
   const res=resFor(ru,RN),yrs=ru==='year'?null:resFor('year',99);
   const lblEvery=ru==='day'?5:1;
   const retCard=`<div class="card rep-return"><button type="button" class="zoom-hint" data-act="zoomret">Vergroten <span aria-hidden="true">⤢</span></button><h2 class="h3">Rendement per ${rl}</h2>${pSeg('repRet',ru)}<p class="hint">Koerswinst/-verlies plus gerealiseerde winst, min kosten. ${hasCash?'Stortingen':'Aankopen'} tellen niet als winst.${ru==='day'?' Per dag rekent de app met de dagkoers uit het archief.':''}</p>
@@ -1664,9 +1764,8 @@ function exportCSV(list,name){
 }
 // Jaaroverzicht: opgemaakt om af te drukken of als PDF op te slaan (via het printvenster)
 function printYear(Y){
-  const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now,b=isCur?now:bEnd;
-  const o1=snapshot(a,S,now),o2=snapshot(b,S,now),hc=hasCashTx(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
+  const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now;
+  const report=reportingPeriod(a,bEnd,now);if(!report)return;const {o1,o2,hc,summary}=report;
   const inY=TX().filter(t=>{const tt=txTime(t);return tt>=a&&tt<bEnd&&tt<=now}).sort((x,y)=>x.date.localeCompare(y.date));
   let real=0,fees=0,dep=0,wd=0,buy=0,sell=0;
   for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs){const tt=txTime(t);if(tt<a||tt>=bEnd||tt>now)continue;const si=c.sellInfo[t.id];if(si?.pl!=null)real+=si.pl}}
@@ -1678,14 +1777,17 @@ function printYear(Y){
     <tr class="tot"><td>Totaal</td><td></td><td></td><td>${money(hc?o.total:o.crypto,2)}</td></tr></table>${o.missing.length?`<p class="sm">≈ Geen dagkoers bewaard voor ${o.missing.join(', ')}; geschat uit de dichtstbijzijnde bekende koersen.</p>`:''}${o.unknown.length?`<p class="sm">Waarde onbekend: ${o.unknown.map(esc).join(', ')}.</p>`:''}`;
   let el=$('#print');if(!el){el=document.createElement('div');el.id='print';document.body.appendChild(el)}
   el.innerHTML=`<h1>Crypto Portfolio · Jaaroverzicht ${Y}</h1><div class="sm">Gemaakt op ${dl(now)}${isCur?' · lopend jaar, eindstand is vandaag':''}</div>
-  ${snapT(o1,`Stand op 1 januari ${Y} (peildatum)`)}
-  ${snapT(o2,isCur?`Stand vandaag (${dl(now)})`:`Stand op 1 januari ${Y+1}`)}
+  ${snapT(o1,`Beginstand direct vóór 1 januari ${Y}`)}
+  ${snapT(o2,isCur?`Stand vandaag (${dl(now)})`:`Eindstand direct vóór 1 januari ${Y+1}`)}
   <h2>Samenvatting ${Y}</h2><table><caption class="sr-only">Samenvatting ${Y}</caption>
     ${hc?`<tr><td>Gestort</td><td>${money(dep,2)}</td></tr><tr><td>Opgenomen</td><td>${money(wd,2)}</td></tr>`:''}
     <tr><td>Gekocht (incl. kosten)</td><td>${money(buy,2)}</td></tr><tr><td>Verkocht (na kosten)</td><td>${money(sell,2)}</td></tr>
-    <tr><td>Betaalde transactiekosten</td><td>${money(fees,2)}</td></tr>
+    <tr><td>Netto-inleg</td><td>${summary.net===null?'Onbekend':signed(summary.net)}</td></tr>
+    <tr><td>Betaalde transactiekosten in euro</td><td>${summary.fees===null?'Onbekend':money(summary.fees,2)}</td></tr>
+    <tr><td>Overboekingen met netwerkkosten</td><td>${summary.networkFees}</td></tr>
+    <tr><td>Gegevenskwaliteit</td><td>${summary.quality==='unknown'?'Onvolledig':summary.quality==='estimated'?'Geschat':'Waargenomen'}</td></tr>
     <tr><td>Gerealiseerde winst/verlies (FIFO)</td><td>${signed(real)}</td></tr>
-    <tr class="tot"><td>Rendement ${Y}${isCur?' (tot nu)':''}</td><td>${signed(metric(o2)-metric(o1))}</td></tr></table>
+    <tr class="tot"><td>Rendement ${Y}${isCur?' (tot nu)':''}</td><td>${summary.result===null?'Onbekend':(summary.quality==='estimated'?'≈ ':'')+signed(summary.result)}</td></tr></table>
   <h2>Transacties ${Y} (${inY.length})</h2><table><caption class="sr-only">Alle transacties in ${Y}</caption><tr><th scope="col">Datum</th><th scope="col">Type</th><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Koers</th><th scope="col">Totaal</th><th scope="col">Kosten</th><th scope="col">Broker/wallet</th></tr>
     ${inY.map(t=>`<tr><td>${new Date(t.date).toLocaleDateString('nl-NL')}</td><td>${TYPE_L[t.type]}</td><td>${isCash(t.type)?'Cash':esc((t.symbol||'').toUpperCase())}</td><td>${isCash(t.type)?'':qtyf(t.qty)}</td><td>${isCash(t.type)||isOther(t.type)?'':priceH(t.price)}</td><td>${isCash(t.type)?money(t.amount,2):isOther(t.type)?'':money(txTotal(t),2)}</td><td>${t.type==='transfer'?(t.feeQty?qtyf(t.feeQty)+' '+esc((t.symbol||'').toUpperCase()):''):t.fee?money(t.fee,2):''}</td><td>${esc(t.type==='transfer'?`${t.acct||''} → ${t.to||''}`:t.acct||'')}</td></tr>`).join('')}</table>
   <p class="print-foot sm">Waarden op basis van dagkoersen (CoinGecko) uit het koersarchief van de app. Dit overzicht is een hulpmiddel, geen fiscaal advies; controleer de regels van de Belastingdienst.</p>`;
@@ -2617,7 +2719,7 @@ function openTx(opts={}){
   else if(opts.coinId){const c=computeCoin(opts.coinId);coin={id:opts.coinId,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image}}
   form={id:t?.id,coin,type:t?.type||opts.type||'buy',amount:t?.amount!=null?plainNum(t.amount):'',qty:t?.qty!=null?plainNum(t.qty):'',price:t&&!isOther(t.type)&&t.price!=null?plainNum(t.price):'',
     total:t&&t.qty&&!isOther(t.type)?plainNum(Math.round(txTotal(t)*100)/100):'',fee:t?.fee?plainNum(t.fee):opts.fee>0?plainNum(Math.round(opts.fee*100)/100):'',feeQty:t?.feeQty?plainNum(t.feeQty):'',
-    acct:t?(t.acct||''):(opts.acct||settings.lastAcct||topAcct()),to:t?.to||'',date:t?.date||opts.date||nowLocal(),plan:opts.plan||null,note:t?.note||'',pf:t?pfOf(t):(opts.pf||pfNew()),edits:t?['qty','price']:[]};
+    acct:t?(t.acct||''):(opts.acct||settings.lastAcct||topAcct()),to:t?.to||'',date:t?.date||opts.date||nowLocal(),plan:opts.plan||null,note:t?.type==='receive'?receiveNote('',t.note):t?.note||'',receiveKind:t?.type==='receive'?receiveClassification(t.note):'',pf:t?pfOf(t):(opts.pf||pfNew()),edits:t?['qty','price']:[]};
   if(coin&&!t&&prices[coin.id]?.price){form.price=plainNum(prices[coin.id].price);form.edits=['price']}
   if(opts.price>0){form.price=plainNum(+(+opts.price).toPrecision(10));form.edits=['price']}
   if(opts.total){form.total=(Math.round(opts.total*100)/100).toFixed(2).replace('.',',');form.edits=['total',...form.edits]}
@@ -2639,7 +2741,7 @@ function renderTxSheet(){
     <p class="hint">${f.type==='deposit'?'Geld dat je naar je broker hebt overgemaakt.':'Geld dat je van je broker terug naar je bank hebt gehaald.'} Eventuele kosten gaan van je cash af.</p>
     <div class="two">${dateF}${feeF}</div>${acctF('f_acct','Broker / wallet',f.acct)}`;
   else if(f.type==='receive')body=`${coinPick}<div class="field"><label for="f_qty">Aantal ontvangen</label><input type="text" id="f_qty" inputmode="decimal" value="${esc(f.qty)}" placeholder="0"></div>
-    <p class="hint">Voor staking-beloningen, airdrops en andere munten die je zonder te betalen krijgt. Ze tellen mee in je bezit met een aankoopprijs van € 0.</p>
+    <div class="field"><label for="f_receive_kind">Soort ontvangst</label><select id="f_receive_kind">${[['','Niet ingedeeld'],['staking','Stakingbeloning'],['airdrop','Airdrop'],['other','Andere ontvangst']].map(([k,label])=>`<option value="${k}"${f.receiveKind===k?' selected':''}>${label}</option>`).join('')}</select></div><p class="hint">Ontvangen munten behouden een aankoopprijs van € 0. De soort ontvangst wordt als herkenbare code in de notitie bewaard.</p>
     ${dateF}${acctF('f_acct','Broker / wallet',f.acct)}`;
   else if(f.type==='transfer')body=`${coinPick}<div class="two"><div class="field"><label for="f_qty">Aantal verstuurd</label><input type="text" id="f_qty" inputmode="decimal" value="${esc(f.qty)}" placeholder="0"></div>
     <div class="field"><label for="f_feeq">Netwerkkosten (${sym||'munt'})</label><input type="text" id="f_feeq" inputmode="decimal" value="${esc(f.feeQty)}" placeholder="0"></div></div>
@@ -2690,7 +2792,7 @@ async function searchCoins(q,attr='pick'){
 }
 function readForm(){
   const v=(id,k)=>{const el=$('#'+id);if(el)form[k]=el.value};v('f_pf','pf');
-  v('f_qty','qty');v('f_price','price');v('f_total','total');v('f_amount','amount');v('f_fee','fee');v('f_feeq','feeQty');v('f_acct','acct');v('f_to','to');v('f_date','date');v('f_note','note');
+  v('f_qty','qty');v('f_price','price');v('f_total','total');v('f_amount','amount');v('f_fee','fee');v('f_feeq','feeQty');v('f_acct','acct');v('f_to','to');v('f_date','date');v('f_note','note');v('f_receive_kind','receiveKind');
 }
 function saveTx(){
   readForm();const f=form;
@@ -2708,7 +2810,7 @@ function saveTx(){
     if(!f.coin)return fieldErr('f_search','Kies eerst een munt');
     const coin={coinId:f.coin.id,name:f.coin.name,symbol:f.coin.symbol,image:f.coin.image},qty=num(f.qty);
     if(!(qty>0))return fieldErr('f_qty','Vul een aantal in');
-    if(f.type==='receive')tx={...base,...coin,qty,price:0,fee:0};
+    if(f.type==='receive')tx={...base,...coin,qty,price:0,fee:0,note:receiveNote(f.receiveKind,f.note)};
     else if(f.type==='transfer'){
       const feeQty=f.feeQty?num(f.feeQty):0,to=(f.to||'').trim();
       if(!(feeQty>=0)||feeQty>=qty)return fieldErr('f_feeq','Netwerkkosten zijn ongeldig');
@@ -3337,7 +3439,12 @@ document.addEventListener('click',e=>{
     case 'issues':openIssues();break;
     case 'csvall':if(confirmPlainExport('Het CSV-bestand'))exportCSV(TX());break;
     case 'csvfiltered':{if(!confirmPlainExport('Het CSV-bestand'))break;const ids=new Set([...document.querySelectorAll('#txOut .only-m [data-tx]')].map(e=>e.dataset.tx));exportCSV(data.txs.filter(t=>ids.has(t.id)));break}
-    case 'printyear':if(confirmPlainExport('Het jaaroverzicht (PDF)'))printYear(+($('#py')?.value||new Date().getFullYear()));break;
+    case 'printyear':if(!settings.privacy&&confirmPlainExport('Het jaaroverzicht (PDF)'))inEUR(()=>printYear(+($('#py')?.value||new Date().getFullYear())));break;
+    case 'closingunit':settings.closingUnit=a.dataset.u==='year'?'year':'month';delete settings.closingAt;saveSettings();render();break;
+    case 'closingnav':{const q=reportPeriodSelection();settings.closingAt=+a.dataset.d<0?Math.max(q.min,pStart(q.unit,q.at-1)):Math.min(q.current,pNext(q.unit,q.at));saveSettings();render();break}
+    case 'closingcsv':if(!settings.privacy&&confirmPlainExport('De periodeafsluiting (CSV)'))inEUR(exportClosing);break;
+    case 'closingdismiss':{const k=JSON.stringify([curPf(),pStart('month',Date.now())]);settings.closingSeen=[...(Array.isArray(settings.closingSeen)?settings.closingSeen.filter(x=>typeof x==='string'&&x!==k):[]),k].slice(-100);saveSettings();render();break}
+    case 'closingdetails':settings.closingUnit='month';settings.closingAt=pStart('month',pStart('month',Date.now())-1);saveSettings();location.hash='#analyse/administratie';break;
     case 'reload':location.reload();break;
     case 'addgoal':openGoal();break;
     case 'savegoal':saveGoal(a.dataset.id);break;
@@ -3411,6 +3518,7 @@ document.addEventListener('click',e=>{
     case 'plmode':settings.plMode=settings.plMode==='24h'?'total':'24h';saveSettings();render();break;
     case 'changecoin':readForm();form.coin=null;renderTxSheet();break;
     case 'savetx':saveTx();break;
+    case 'classifyreceive':if(!settings.privacy){const t=TX().find(x=>x.id===a.dataset.id&&x.type==='receive');if(t)openTx({txId:t.id})}break;
     case 'txreset':{txf={q:'',type:'all',coin:'all',year:'all',acct:'all'};txLimit=100;for(const key of ['q','coin','year','acct']){const el=$('#tf_'+key);if(el)el.value=txf[key]}fillTxs();$('#tf_q')?.focus();break}
     case 'txmore':txLimit+=100;fillTxs();break;
     case 'deltx':deleteTx();break;
