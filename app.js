@@ -1424,7 +1424,8 @@ function cashFundingDiagnostics(txs,now=Date.now(),{includeImplicit=false}={}){
       let issue=issues.get(pf);if(!issue){issue={pf,tx:t,minimum:Number.isFinite(c)?c:null,implicit:!cashPf.has(pf),conflicts:[]};issues.set(pf,issue)}
       if(Number.isFinite(c)&&issue.minimum!==null)issue.minimum=Math.min(issue.minimum,c);
       if(!Number.isFinite(c)||delta<0||!issue.conflicts.length)issue.conflicts.push({tx:t,before,delta,after:c});
-    }
+      issue.recoveredAt=null;
+    }else if(issues.has(pf)&&issues.get(pf).recoveredAt==null){issues.get(pf).recoveredAt=txTime(t)}
   }
   return [...issues.values()];
 }
@@ -1441,6 +1442,33 @@ function performanceBasis(p,now){
   const terminal=hc?p.total:p.value;
   return {flows,txs,hc,effect,terminal,reason:null};
 }
+// A separately labelled partial index starts from a measured positive
+// portfolio value, after every explicit cash portfolio has recovered.
+// This baseline is a computational normalization, never a stored cash flow.
+function partialPerformanceAfterConflict(S,now){
+  const api=globalThis.CptFinancialPerformance,txs=TX().filter(t=>txTime(t)<=now),issues=cashFundingDiagnostics(txs,now);
+  if(!issues.length||issues.some(i=>!Number.isFinite(i.recoveredAt)))return null;
+  const recovered=Math.max(...issues.map(i=>i.recoveredAt)),first=(Math.floor(recovered/DAY)+1)*DAY;
+  if(first>=now||now-first>5000*DAY)return null;
+  const flows=api.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});if(!flows)return null;
+  const effect=fixedCashEffect(now),cash=globalThis.CptFinancialCash.cashTimeline(txs,{at:now,txTime,effect}),flowMap=new Map(),cache=indexChartCache(chartCache);
+  for(const f of flows)if(f.ts>first)flowMap.set(f.ts,(flowMap.get(f.ts)||0)+f.amount);
+  const grid=new Set([first,now,...txs.map(txTime).filter(t=>t>first)]);
+  for(let t=first+DAY;t<now;t+=DAY)grid.add(t);
+  const points=[...grid].sort((a,b)=>a-b).map(ts=>{
+    let value=cash(ts).cash,unknown=false,estimated=false;
+    for(const id in S){const st=S[id],i=lastAtOrBefore(st,ts);if(i<0)continue;const [,qty,,,incomplete]=st[i];if(incomplete){unknown=true;continue}if(qty<=1e-12)continue;
+      const q=chartValuation(id,ts,now,[],cache[id]||{});if(q.status==='unknown'){unknown=true;continue}
+      value+=qty*q.price;estimated=estimated||q.status!=='observed';
+    }
+    return {ts,value,flow:flowMap.get(ts)||0,unknown,estimated};
+  });
+  const opening=points[0];if(opening.unknown||opening.estimated||!Number.isFinite(opening.value)||opening.value<=0)return null;
+  // Normalize at the actual opening valuation; all subsequent flows remain unchanged.
+  const twr=api.linkedReturn([{...opening,flow:opening.value},...points.slice(1)]);
+  if(twr.rate===null)return null;
+  return {first,recovered,twr,draw:api.drawdown(twr.index)};
+}
 function performanceReport(S,p,now){
   const api=globalThis.CptFinancialPerformance,b=performanceBasis(p,now),{flows,txs,hc,effect,terminal}=b;
   if(b.reason){
@@ -1454,7 +1482,7 @@ function performanceReport(S,p,now){
         if(provisional.rate!==null)xirr={...provisional,provisional:true};
       }
     }
-    return {xirr,twr:{rate:null,index:[],reason:b.reason},draw:null,flows,cashConflict:b.reason==='opening-cash'};
+    return {xirr,twr:{rate:null,index:[],reason:b.reason},draw:null,flows,cashConflict:b.reason==='opening-cash',partial:b.reason==='opening-cash'?partialPerformanceAfterConflict(S,now):null};
   }
   const xirr=api.xirr(flows,terminal,now);
   const first=Math.min(...txs.map(txTime)),flowMap=new Map();
@@ -1495,6 +1523,7 @@ function performanceCard(S,p,now){
   ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
   ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
   </div>${r.cashConflict?`<p class="hint">${issues.length?issues.map(x=>esc(pfName(x.pf))+': eerste trade '+esc(fmtDate(new Date(txTime(x.trade)).toISOString()))+', eerste kasboeking '+esc(fmtDate(new Date(txTime(x.cash)).toISOString()))).join(' · '):'Een geregistreerd kassaldo wordt onderweg negatief.'} Het beginsaldo is € 0,00. Controleer de betrokken transacties in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  ${r.partial?`<section class="partial-performance"><h3>Rendement na kasconflict (voorlopig)</h3><p class="hint">Vanaf ${esc(fmtDate(new Date(r.partial.first).toISOString()))}, na herstel van de geregistreerde kasstanden. De eerdere historie blijft in conflict; dit is geen rendement sinds de eerste transactie. Geen kasboeking toegevoegd. ${r.partial.twr.estimated?'De deelperiode bevat geschatte koersen.':''}</p><div class="kv">${row('TWR · deelperiode',r.partial.twr.rate,null,true)}${row('Onder hoogste index · deelperiode',r.partial.draw?.current,null,true)}${row('Grootste daling · deelperiode',r.partial.draw?.max,null,true)}</div></section>`:''}
   ${cashRecoveryHTML(now)}
   ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
   <p class="hint">TWR en drawdown zijn benaderingen; geen intradaywaardering. ${r.twr.estimated?'De reeks bevat geschatte of verouderde koersen.':''}</p></div>`;

@@ -91,3 +91,17 @@ test('historical cash conflict permits only explicitly provisional XIRR after ca
  });
  expect(x.rate).toBeCloseTo(Math.pow(1.1,365/8)-1,5);expect(x.provisional).toBe(true);expect(x.twr).toBeNull();expect(x.draw).toBeNull();expect(x.conflict).toBe(true);expect(x.html).toContain('XIRR · per jaar (voorlopig)');expect(x.unchanged).toBe(true);expect(x.blocked).toBeNull();expect(errors).toEqual([]);
 });
+
+test('partial TWR begins after final cash recovery without modifying recorded flows',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.pf='main';settings.privacy=false;UNIT_ON=false;const now=Date.now(),day=Math.floor(now/DAY)*DAY,first=day-3*DAY;
+  data.txs=[{id:'buy',type:'buy',coinId:'bitcoin',symbol:'BTC',name:'Bitcoin',qty:1,price:50,fee:0,date:new Date(first-2*DAY).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(first-DAY/2).toISOString()}];
+  data.hist={bitcoin:{}};for(let ts=first;ts<=day;ts+=DAY)data.hist.bitcoin[Math.floor(ts/DAY)]=[ts,50];
+  chartCache={};prices.bitcoin={price:60,ts:now};invalidateEstPts();
+  const before=JSON.stringify(data),S={bitcoin:coinStates('bitcoin')},p=portfolio(),r=performanceReport(S,p,now),html=performanceCard(S,p,now),unchanged=before===JSON.stringify(data);
+  data.txs[1].amount=20;invalidateEstPts();const blocked=partialPerformanceAfterConflict({bitcoin:coinStates('bitcoin')},now);
+  return {first,actual:r.partial?.first,rate:r.partial?.twr.rate,full:r.twr.rate,html,unchanged,blocked};
+ });
+ expect(x.actual).toBe(x.first);expect(x.rate).toBeCloseTo(.1,8);expect(x.full).toBeNull();expect(x.html).toContain('Rendement na kasconflict (voorlopig)');expect(x.unchanged).toBe(true);expect(x.blocked).toBeNull();expect(errors).toEqual([]);
+});
