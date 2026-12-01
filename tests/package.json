@@ -7,8 +7,8 @@
     "test": "playwright test",
     "test:html": "html-validate ../index.html",
     "test:all": "npm run test:syntax && npm run test:unit && npm run test:html && npm test",
-    "test:unit": "node --test valuation.test.mjs payload-validation.test.mjs performance.test.mjs",
-    "test:syntax": "node --check ../app.js && node --check ../sw.js && node --check ../js/financial-performance.js"
+    "test:unit": "node --test valuation.test.mjs payload-validation.test.mjs performance.test.mjs risk.test.mjs",
+    "test:syntax": "node --check ../app.js && node --check ../sw.js && node --check ../js/financial-performance.js && node --check ../js/financial-risk.js && node --check risk.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

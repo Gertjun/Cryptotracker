@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 30 november 2026 · releasekandidaat v5.1.0 na fase 4
+Bijgewerkt: 1 december 2026 · fase 5 vanaf v5.1.0
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W69.
@@ -21,8 +21,8 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 1 – Betrouwbaarheid | W57–W61 | Technisch geaccepteerd met beperking; historische kasbasis naar W62; fysieke acceptatie open |
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
 | 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie geslaagd op cdd8ac7; gemerged op ab318cd |
-| 4 – Rendement | W64, W39, W20, W21, W5, W40 | Technische bronvalidatie groen op 9dfff26; release-CI, formele acceptatie en publicatie open |
-| 5 – Risico en plannen | W65, W46, W43, W23 | Gepland |
+| 4 – Rendement | W64, W39, W20, W21, W5, W40 | Geaccepteerd op e642141; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op ea5f170; Pages niet geverifieerd |
+| 5 – Risico en plannen | W65, W46, W43, W23 | In uitvoering; bundel A pure risicomodule en referenties, UI/CI open |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Gepland |
 | 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | Afzonderlijk prioriteren |
@@ -67,7 +67,7 @@ Meetbare render- en cacheprestaties, koerswachtrij, API-limieten en offline-regr
 
 ## Open punten en praktijktests
 
-**Fase 4:** gebouwde wensen zijn beschreven in CHANGELOG 5.1.0; releaseacceptatie blijft open (zie fasetabel). Beperkingen: volledige historische koersdekking, openingskas, muntnetwerkkosten in euro en fysieke acceptatie zijn niet bewezen.
+**Fase 4:** gebouwde wensen zijn beschreven in CHANGELOG 5.1.0; releaseacceptatie afgerond (zie fasetabel). Beperkingen: volledige historische koersdekking, openingskas, muntnetwerkkosten in euro en fysieke acceptatie zijn niet bewezen.
 
 ### W55 – Fysieke acceptatie PWA-Core v1.4.0/v1.5.0
 Test op iPhone/iPad (Safari en geïnstalleerde PWA) en Windows: bestaande kluis/passkeys, QR of tekstcode op nieuw apparaat, weigering bij bestaande kluis, v2-fallback, synchronisatie, vergrendelen, offline en service-worker-update. Nog niet afgevinkt.
