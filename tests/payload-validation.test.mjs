@@ -18,7 +18,7 @@ test('EA06 current and legacy valid snapshots',()=>{
  assert.equal(valid({...base,__pwaSync:{version:1,deletions:{'txs:old':1},devices:{dev:{createdAt:1,lastSeenAt:2,acknowledged:{}}}}}),true);
 });
 test('EA06 reject malformed, future and duplicate records',()=>{
- for(const bad of [null,{}, {...base,v:2},{...base,schema:2},{...base,txs:[tx,tx]},{...base,txs:[{...tx,qty:-1}]},{...base,txs:[{...tx,date:'not a date'}]},{...base,hist:{bitcoin:{'1':[864e5,0]}}},{...base,__pwaSync:{version:1,deletions:{x:-1},devices:{}}}])assert.equal(valid(bad),false);
+ for(const bad of [null,{}, {...base,v:3},{...base,schema:2},{...base,txs:[tx,tx]},{...base,txs:[{...tx,qty:-1}]},{...base,txs:[{...tx,date:'not a date'}]},{...base,hist:{bitcoin:{'1':[864e5,0]}}},{...base,__pwaSync:{version:1,deletions:{x:-1},devices:{}}}])assert.equal(valid(bad),false);
 });
 test('EA06 pure validation preserves unknown fields and does not mutate',()=>{
  const data={...base,unknown:{future:'keep'}};const before=structuredClone(data);assert.equal(valid(data),true);assert.deepEqual(data,before);
@@ -37,3 +37,5 @@ test('W59 manual backup boundary rejects duplicate transaction and collection id
  assert.equal(backup({...base,watch:[{id:'a'},{id:'a',del:true}]}),'watch · dubbel ID');
  assert.equal(backup({...base,txs:[tx],watch:[{id:'a'}]}),null);
 });
+
+test('v2 is explicit and v1 cannot contain extended alerts',()=>{const a={id:'extended',kind:'movement',coinId:'bitcoin',dir:'above',threshold:10};assert.equal(valid({...base,v:2}),true);assert.equal(valid({...base,v:2,alerts:[a]}),true);assert.equal(valid({...base,alerts:[a]}),false)});

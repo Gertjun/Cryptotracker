@@ -51,6 +51,17 @@ function isValidBackupTransaction(t){return backupTransactionError(t)===null}
 function validConfigClocks(clocks){
   return backupObject(clocks)&&Object.entries(clocks).every(([k,v])=>backupKey(k)&&k!=='mod'&&k!=='_fieldMod'&&Number.isSafeInteger(v)&&v>=0&&v<Number.MAX_SAFE_INTEGER);
 }
+// Legacy price alerts retain their existing contract. Extended types require explicit kind and scope.
+function validAlert(a){
+  if(!backupObject(a))return false;
+  if(a.kind===undefined||a.kind==='price')return backupKey(a.coinId)&&backupPositive(a.price);
+  if(!['position','movement','portfolio-value','portfolio-change'].includes(a.kind)||!['above','below'].includes(a.dir)||!backupNumber(a.threshold))return false;
+  if(a.hit!==undefined&&!backupNonnegative(a.hit))return false;
+  if(a.kind==='position')return backupKey(a.coinId)&&backupKey(a.pf)&&a.threshold>=-100;
+  if(a.kind==='movement')return backupKey(a.coinId)&&a.threshold>=-100;
+  if(!backupKey(a.pf))return false;
+  return a.kind==='portfolio-value'?a.threshold>0:a.threshold>=-100;
+}
 function backupValidationError(j){
   if(!backupObject(j)||!Array.isArray(j.txs))return 'bestand';
   if(j.app!==undefined&&j.app!=='crypto-portfolio')return 'app';
@@ -75,7 +86,7 @@ function backupValidationError(j){
       if(ids.has(v.id))return k+' · dubbel ID';
       ids.add(v.id);
       if(v.del)continue;
-      if(k==='alerts'&&(!backupKey(v.coinId)||!backupPositive(v.price)))return k;
+      if(k==='alerts'&&(!validAlert(v)||(v.kind&&v.kind!=='price'&&j.v!==2)))return k;
       if(k==='goals'&&!backupPositive(v.target))return k;
       if(k==='plans'&&(!backupKey(v.coinId)||!backupPositive(v.amount)||(v.done!==undefined&&!backupObject(v.done))))return k;
       if(k==='allocs'&&(!backupObject(v.items)||Object.entries(v.items).some(([id,p])=>!backupKey(id)||!backupNonnegative(p)||p>100)))return k;
@@ -93,5 +104,5 @@ function backupValidationError(j){
   return null;
 }
 
-  root.CptFinancialValidation=Object.freeze({validSaleFee,backupObject,backupKey,backupNumber,backupPositive,backupNonnegative,isValidBackupDate,backupTransactionError,isValidBackupTransaction,validConfigClocks,backupValidationError});
+  root.CptFinancialValidation=Object.freeze({validSaleFee,backupObject,backupKey,backupNumber,backupPositive,backupNonnegative,isValidBackupDate,backupTransactionError,isValidBackupTransaction,validConfigClocks,validAlert,backupValidationError});
 })(globalThis);

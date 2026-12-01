@@ -11,7 +11,8 @@ function validSyncMetadata(state){
 export function validateCryptotrackerPayload(data){
   if(backupValidationError(data)!==null)return false;
   if(data.schema!==undefined&&data.schema!==1)return false;
-  if(data.v!==undefined&&data.v>1)return false;
+  if(data.v!==undefined&&data.v>2)return false;
+  if((data.alerts||[]).some(a=>!a.del&&a.kind&&a.kind!=='price')&&data.v!==2)return false;
   if(!uniqueIds(data.txs))return false;
   for(const key of ['watch','alerts','goals','plans','portfolios','allocs']){
     if(data[key]!==undefined&&!uniqueIds(data[key]))return false;

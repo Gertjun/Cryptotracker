@@ -54,6 +54,8 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
+**Ontwikkelbranch:** v5.5.0 releasekandidaat (fase 8A, W69/W8/W16/W28); automatische releasevalidatie en praktijkacceptatie W69 open. Uitgebreide alerts vereisen expliciete activering na bijwerken van alle installaties. Gegevensversie 1 blijft bij gewone opslag behouden. Zie [fase 8A](docs/PHASE8A-ALERTS.md) en [W69](docs/W69-RETURN-RECOVERY.md).
+
 Bijgewerkt: 1 december 2026. v5.4.0 geaccepteerd op 5595c05bfaa2fa1b0bbdf606054c3bf174187b90; Tests 46632425905 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46632425935 groen. Expliciet akkoord op beperkingen en overslaan fysieke praktijkacceptatie. PR #96 gemerged op 713d3f536baa60603b9b5170e1f4e5ef01a75a12 (identieke Git-tree); main Tests 46643789063, Core 46643789138, Pages 46643785568 geslaagd. Live browserversie niet onafhankelijk geverifieerd. Fasen 0–7 geaccepteerd met geregistreerde beperkingen; fase 8 optioneel. W4/W50 gedeeltelijk open.
 
 - Fasen 0–3 doorlopen met geregistreerde beperkingen; W63 en W37 technisch geaccepteerd op `8c2060643ec105e225dbfd3f182abdf86c662b1f`: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 groen. Releaseversie vereist nieuwe CI op actuele head.

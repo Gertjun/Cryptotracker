@@ -1,0 +1,65 @@
+import {test,expect} from '@playwright/test';
+import {openApp} from './helpers.mjs';
+
+test('W69 missing opening cash does not hide independent FIFO crypto result',async({page})=>{
+  const errors=await openApp(page);
+  const x=await page.evaluate(()=>{
+    const now=Date.now(),end=pStart('month',now),start=pStart('month',end-1);
+    settings.pf='main';settings.privacy=false;UNIT_ON=false;
+    data.txs=[{id:'early-buy',type:'buy',coinId:'bitcoin',symbol:'BTC',name:'Bitcoin',qty:1,price:100,fee:0,date:new Date(start+DAY).toISOString()},{id:'late-cash',type:'deposit',amount:50,fee:0,date:new Date(start+2*DAY).toISOString()}];
+    data.hist={bitcoin:{[Math.floor((end-1)/DAY)]:[end-1,150]}};chartCache={};prices.bitcoin={price:150,ts:now};
+    const before=JSON.stringify(data),series=retSeries('month',3),row=series.find(r=>r.ts===start),box=document.createElement('div');
+    box.innerHTML=returnRecoveryHTML(series,'month')+cashRecoveryHTML(now);
+    const html=box.textContent,buttons=box.querySelectorAll('[data-act=cashrecover]').length;
+    const issues=cashFundingDiagnostics(TX(),now),basis=performanceBasis(portfolio(),now);
+    settings.privacy=true;const hidden=returnRecoveryHTML(series,'month')+cashRecoveryHTML(now);
+    return {row,html,buttons,minimum:issues[0]?.minimum,reason:basis.reason,hidden,unchanged:before===JSON.stringify(data)};
+  });
+  expect(x.row.v).toBeNaN();expect(x.row.crypto).toBe(50);expect(x.row.cashUnknown).toBe(true);
+  expect(x.reason).toBe('opening-cash');expect(x.minimum).toBe(-100);expect(x.buttons).toBe(1);
+  expect(x.html).toContain('Resultaat op crypto (exclusief cash)');expect(x.html).toContain('geen voorgesteld stortingsbedrag');expect(x.hidden).toBe('');expect(x.unchanged).toBe(true);expect(errors).toEqual([]);
+});
+
+test('W69 known periods remain visible without false cumulative return',async({page})=>{
+  const errors=await openApp(page);
+  const x=await page.evaluate(()=>{
+    settings.privacy=false;
+    const box=document.createElement('div');box.innerHTML=retChart([{v:10,label:'A',title:'A: 10'},{v:NaN,label:'B',title:'B: onbekend'},{v:-5,label:'C',title:'C: -5'}]);
+    const partial={bars:box.querySelectorAll('.cb i').length,line:box.querySelectorAll('.cc-line').length,text:box.textContent,finite:!box.innerHTML.includes('NaN')};
+    box.innerHTML=retChart([{v:NaN,label:'A'}]);const none=box.textContent;
+    box.innerHTML=retChart([{v:10,label:'A'},{v:-5,label:'B'}]);const complete=box.querySelectorAll('.cc-line').length;
+    return {partial,none,complete};
+  });
+  expect(x.partial.bars).toBe(2);expect(x.partial.line).toBe(0);expect(x.partial.finite).toBe(true);expect(x.partial.text).toContain('2 van 3');expect(x.none).toContain('Geen berekenbare perioden');expect(x.complete).toBe(1);expect(errors).toEqual([]);
+});
+
+test('W69 history recovery targets only held coins with missing recent boundary quotes',async({page})=>{
+  const errors=await openApp(page);
+  const x=await page.evaluate(()=>{
+    const now=Date.now(),start=pStart('month',now),before=start-10*DAY;
+    settings.pf='main';settings.privacy=false;UNIT_ON=false;
+    data.txs=['bitcoin','ethereum'].map(id=>({id:'buy-'+id,type:'buy',coinId:id,symbol:id,qty:1,price:100,fee:0,date:new Date(before).toISOString()}));
+    data.hist={bitcoin:{[Math.floor((start-1)/DAY)]:[start-1,150]}};chartCache={};
+    invalidateEstPts();
+    const targets=returnHistoryTargets([{ts:start}],'month',now);
+    return {targets};
+  });
+  expect(x.targets).toEqual(['ethereum']);expect(errors).toEqual([]);
+});
+
+test('W69 late history response cannot write into another active vault',async({page})=>{
+  const errors=await openApp(page);
+  const x=await page.evaluate(async()=>{
+    const oldCg=cg,oldData=data,oldCache=chartCache,oldLocked=locked;
+    let resolve;cg=()=>new Promise(r=>resolve=r);
+    try{
+      locked=false;data={txs:[],hist:{},updated:0};chartCache={};
+      const pending=fetchChart0('w69-late','365',true).then(()=>false,()=>true);
+      data={txs:[],hist:{},updated:0};chartCache={};
+      resolve({ok:true,json:async()=>({prices:[[Date.now()-DAY,42]]})});
+      const rejected=await pending;
+      return {rejected,hist:Object.keys(data.hist),cache:Object.keys(chartCache)};
+    }finally{cg=oldCg;data=oldData;chartCache=oldCache;locked=oldLocked;}
+  });
+  expect(x.rejected).toBe(true);expect(x.hist).toEqual([]);expect(x.cache).toEqual([]);expect(errors).toEqual([]);
+});
