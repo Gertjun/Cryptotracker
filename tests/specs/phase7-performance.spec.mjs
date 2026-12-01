@@ -44,3 +44,28 @@ test('W50 foreground joins and promotes an existing background chart request',as
   });
   expect(result).toEqual({calls:1,before:true,after:false,equal:true,clean:true});
 });
+
+test('W50 expired cached coin chart renders without waiting for network',async({page})=>{
+  await openApp(page);
+  const x=await page.evaluate(async()=>{
+    settings.range='7';settings.privacy=false;settings.unit='EUR';
+    const id='w50-cache',now=Date.now();
+    data.txs=[{id:'cached-buy',type:'buy',coinId:id,name:'Cachetest',symbol:'CT',qty:1,price:10,fee:0,date:new Date(now-3*DAY).toISOString()}];
+    prices[id]={price:12,ts:now};
+    chartCache[id+'|7']={ts:now-DAY,pts:[[now-3*DAY,10],[now-DAY,11]]};
+    const original=fetchChart;let release,calls=0;
+    try{
+      fetchChart=()=>{calls++;return new Promise(r=>release=r)};
+      location.hash='#coin/'+id;
+      renderCoin(id);
+      // renderCoin starts drawChart synchronously; do not wait for the pending request.
+      const cached=!!document.querySelector('#chart .pc-plot');
+      const notice=document.querySelector('#chart')?.textContent.includes('Opgeslagen grafiek');
+      const pending=calls>0;
+      chartToken++;
+      if(release)release([[now-DAY,11],[now,12]]);
+      return {cached,notice,pending};
+    }finally{fetchChart=original}
+  });
+  expect(x).toEqual({cached:true,notice:true,pending:true});
+});
