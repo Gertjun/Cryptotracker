@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.5.0 (1 dec 2026)';
+const APP_VERSION='5.5.1 (1 dec 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -1420,7 +1420,7 @@ function cashFundingDiagnostics(txs,now=Date.now(),{includeImplicit=false}={}){
   const effect=t=>globalThis.CptFinancialCash.cashEffect(t,{noCashPf:()=>false,txTotal,isOther});
   for(const t of active.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
     const pf=pfOf(t);if(!includeImplicit&&!cashPf.has(pf))continue;
-    const before=balances.get(pf)||0,delta=effect(t)[0],c=before+delta;balances.set(pf,c);
+    const before=balances.get(pf)??0,delta=effect(t)[0],c=before+delta;balances.set(pf,c);
     if(!Number.isFinite(c)||c<-.005){
       let issue=issues.get(pf);if(!issue){issue={pf,tx:t,minimum:Number.isFinite(c)?c:null,implicit:!cashPf.has(pf),conflicts:[]};issues.set(pf,issue)}
       if(Number.isFinite(c)&&issue.minimum!==null)issue.minimum=Math.min(issue.minimum,c);
@@ -1436,7 +1436,6 @@ function performanceBasis(p,now){
   const bad=reason=>({reason,flows});
   if(!flows||!flows.length)return bad('insufficient');
   if(p.incomplete||p.missing||p.stale.length)return bad('unknown');
-  if(cashOpeningIssues(txs,now).length)return bad('opening-cash');
   const hc=p.hasCash,effect=fixedCashEffect(now);
   // Check cash separately per portfolio: aggregate cash can conceal an unfunded account.
   if(cashFundingDiagnostics(txs,now).length)return bad('opening-cash');
@@ -1510,12 +1509,12 @@ function cashRecoveryHTML(now){
   const issues=cashFundingDiagnostics(TX(),now,{includeImplicit:true});
   if(!issues.length)return '';
   const fmt=t=>esc(fmtDate(new Date(txTime(t)).toISOString()));
-  return `<section class="cash-recovery"><h3>Kasconflicten</h3><p class="hint">Beginsaldo per portefeuille: € 0,00. Hieronder staan transacties die een negatieve kasstand veroorzaken of vergroten. Controleer datum, tijd, bedrag en kosten tegen het echte afschrift. Laagste stand is geen voorgesteld stortingsbedrag.</p>${issues.map(x=>`<p class="hint"><b>${esc(pfName(x.pf))}</b> · laagste geregistreerde stand <span class="m down">${money(x.minimum,2)}</span>.${x.implicit?' Geen kasboekingen aanwezig; bestaande crypto-only berekening gebruikt aankopen/verkopen als externe kasstromen.':''}</p><div class="tbl-scroll"><table class="rt cash-conflicts"><caption class="sr-only">Kasconflicten ${esc(pfName(x.pf))}</caption><tr><th>Transactie</th><th>Vóór</th><th>Mutatie</th><th>Na</th></tr>${x.conflicts.map(c=>`<tr><th scope="row"><button type="button" class="link" data-tx="${esc(c.tx.id)}">${fmt(c.tx)} · ${esc(TYPE_L[c.tx.type]||c.tx.type)}</button></th><td class="m ${cls(c.before)}">${money(c.before,2)}</td><td class="m ${cls(c.delta)}">${signed(c.delta)}</td><td class="m down">${money(c.after,2)}</td></tr>`).join('')}</table></div><button type="button" class="link" data-act="cashrecover" data-id="${esc(x.tx.id)}">Ontbrekende storting invoeren</button>`).join('')}<p class="hint">Het formulier begint leeg; datum en bedrag moeten overeenkomen met het werkelijke afschrift. Geen automatische boeking.</p></section>`;
+  return `<section class="cash-recovery"><h3>Kasconflicten</h3><p class="hint">Beginsaldo per portefeuille: € 0,00. Hieronder staan transacties die een negatieve kasstand veroorzaken of vergroten. Controleer datum, tijd, bedrag en kosten tegen het echte afschrift. De laagste stand is geen voorgesteld stortingsbedrag.</p>${issues.map(x=>`<p class="hint"><b>${esc(pfName(x.pf))}</b> · laagste geregistreerde stand <span class="m down">${money(x.minimum,2)}</span>.${x.implicit?' Geen kasboekingen aanwezig; bestaande crypto-only berekening gebruikt aankopen/verkopen als externe kasstromen.':''}</p><div class="tbl-scroll"><table class="rt cash-conflicts"><caption class="sr-only">Kasconflicten ${esc(pfName(x.pf))}</caption><tr><th>Transactie</th><th>Vóór</th><th>Mutatie</th><th>Na</th></tr>${x.conflicts.map(c=>`<tr><th scope="row"><button type="button" class="link" data-tx="${esc(c.tx.id)}">${fmt(c.tx)} · ${esc(TYPE_L[c.tx.type]||c.tx.type)}</button></th><td class="m ${cls(c.before)}">${money(c.before,2)}</td><td class="m ${cls(c.delta)}">${signed(c.delta)}</td><td class="m down">${money(c.after,2)}</td></tr>`).join('')}</table></div><button type="button" class="link" data-act="cashrecover" data-id="${esc(x.tx.id)}">Ontbrekende storting invoeren</button>`).join('')}<p class="hint">Het formulier begint leeg; datum en bedrag moeten overeenkomen met het werkelijke afschrift. Geen automatische boeking.</p></section>`;
 }
 function performanceCard(S,p,now){
   const heading='<div class="card rep-performance"><h2 class="h3">Rendementsmethoden</h2>';
   if(settings.privacy)return heading+'<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
-  const r=performanceReport(S,p,now),issues=r.cashConflict?cashOpeningIssues(TX(),now):[],reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Kasconflict: een geregistreerde transactie leidt tot een negatieve kasstand. Zie de betrokken transacties hieronder.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
+  const r=performanceReport(S,p,now),reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Kasconflict: een geregistreerde transactie leidt tot een negatieve kasstand. Zie de betrokken transacties hieronder.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
   const row=(label,v,why,approx=false)=>`<div><span class="label">${label}</span><b class="${cls(v)}">${v==null?'–':(approx?'≈ ':'')+pct(v*100)}</b></div>${v==null?`<p class="hint">${reason(why)}</p>`:''}`;
   return heading+`<p class="hint">Sinds de eerste geregistreerde transactie, in euro.</p><div class="kv">
   ${row(r.xirr.provisional?'XIRR · per jaar (voorlopig)':'XIRR · per jaar',r.xirr.rate,r.xirr.reason,!!r.xirr.provisional)}
@@ -1523,7 +1522,7 @@ function performanceCard(S,p,now){
   ${row('TWR · cumulatief',r.twr.rate,r.twr.reason,true)}
   ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
   ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
-  </div>${r.cashConflict?`<p class="hint">${issues.length?issues.map(x=>esc(pfName(x.pf))+': eerste trade '+esc(fmtDate(new Date(txTime(x.trade)).toISOString()))+', eerste kasboeking '+esc(fmtDate(new Date(txTime(x.cash)).toISOString()))).join(' · '):'Een geregistreerd kassaldo wordt onderweg negatief.'} Het beginsaldo is € 0,00. Controleer de betrokken transacties in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  </div>${r.cashConflict?`<p class="hint">Een geregistreerd kassaldo wordt onderweg negatief. Het beginsaldo is € 0,00. Controleer de betrokken transacties in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
   ${r.partial?`<section class="partial-performance"><h3>Rendement na kasconflict (voorlopig)</h3><p class="hint">Vanaf ${esc(fmtDate(new Date(r.partial.first).toISOString()))}, na herstel van de geregistreerde kasstanden. De eerdere historie blijft in conflict; dit is geen rendement sinds de eerste transactie. Geen kasboeking toegevoegd. ${r.partial.twr.estimated?'De deelperiode bevat geschatte koersen.':''}</p><div class="kv">${row('TWR · deelperiode',r.partial.twr.rate,null,true)}${row('Onder hoogste index · deelperiode',r.partial.draw?.current,null,true)}${row('Grootste daling · deelperiode',r.partial.draw?.max,null,true)}</div></section>`:''}
   ${cashRecoveryHTML(now)}
   ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
@@ -1581,7 +1580,7 @@ function portfolioComparisonRows(now=Date.now()){
     const value=known?(p.hasCash?p.total:p.value):null;
     const valid=!b.reason&&Number.isFinite(net)&&Number.isFinite(value);
     const irr=valid?api.xirr(flows,value,now):{rate:null,reason:b.reason};
-    const status=b.reason==='opening-cash'?'Openingskas onvolledig':p.missing||p.incomplete?'Waardering onvolledig':p.stale.length?'Koers verouderd':b.reason==='insufficient'?'Geen externe kasstromen':!valid?'Onvolledige kasbasis':irr.rate==null?'Jaarrendement niet beschikbaar':'';
+    const status=b.reason==='opening-cash'?'Historisch kasconflict':p.missing||p.incomplete?'Waardering onvolledig':p.stale.length?'Koers verouderd':b.reason==='insufficient'?'Geen externe kasstromen':!valid?'Onvolledige kasbasis':irr.rate==null?'Jaarrendement niet beschikbaar':'';
     return {id:pf.id,name:pf.name,value,net:Number.isFinite(net)&&b.reason!=='opening-cash'?net:null,result:valid?value-net:null,annual:irr.rate,status};
   }));
 }
@@ -1597,7 +1596,6 @@ function reportingBasis(now){
   coinIds().forEach(id=>S[id]=coinStates(id));
   const hc=txs.some(t=>isCash(t.type)),flows=globalThis.CptFinancialPerformance.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
   let invalidAt=Infinity;
-  for(const issue of cashOpeningIssues(txs,now))invalidAt=Math.min(invalidAt,txTime(issue.trade));
   for(const issue of cashFundingDiagnostics(txs,now))invalidAt=Math.min(invalidAt,txTime(issue.tx));
   return {S,hc,flows,invalidAt,rows:txs.map(t=>({ts:txTime(t),fee:t.fee??0,type:t.type,feeQty:t.feeQty}))};
 }
@@ -2428,7 +2426,7 @@ function extendedAlertValue(a,now=Date.now()){
     }
     const p=portfolio(),txs=TX().filter(t=>txTime(t)<=now);
     if(!txs.length)return null;
-    const cashKnown=!cashOpeningIssues(txs,now).length&&!cashFundingDiagnostics(txs,now).length;
+    const cashKnown=!cashFundingDiagnostics(txs,now).length;
     const closing=A.portfolioValue({value:p.hasCash?p.total:p.value,missing:p.missing,incomplete:p.incomplete,stale:p.stale.length>0,cashKnown});
     if(a.kind==='portfolio-value'||closing===null)return closing;
     const from=now-DAY;

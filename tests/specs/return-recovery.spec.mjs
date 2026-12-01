@@ -71,11 +71,11 @@ test('zero opening cash exposes each worsening transaction and restores result c
   data.txs=[{id:'buy1',type:'buy',coinId:'bitcoin',qty:1,price:50,fee:0,date:new Date(now-4*DAY).toISOString()},{id:'buy2',type:'buy',coinId:'bitcoin',qty:1,price:20,fee:0,date:new Date(now-3*DAY).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(now-2*DAY).toISOString()}];
   const before=JSON.stringify(data),issues=cashFundingDiagnostics(TX(),now),box=document.createElement('div');
   box.innerHTML=cashRecoveryHTML(now)+returnRecoveryHTML([{ts:start,v:NaN,crypto:10,cashUnknown:true,unknownCoins:[],estimatedCoins:[]},{ts:start+DAY,v:NaN,crypto:-5,cashUnknown:true,unknownCoins:[],estimatedCoins:[]}],'day');
-  document.body.append(box);const cells=[...box.querySelectorAll('.return-recovery td')],colors=cells.map(c=>getComputedStyle(c).color),classes=cells.map(c=>c.className);
+  document.body.append(box);const cells=[...box.querySelectorAll('.return-recovery td')],colors=cells.map(c=>getComputedStyle(c).color),classes=cells.map(c=>c.className);const refs=['down','up'].map(k=>{const e=document.createElement('span');e.className=k;box.append(e);return getComputedStyle(e).color});
   const links=[...box.querySelectorAll('.cash-conflicts [data-tx]')].map(e=>e.dataset.tx);box.remove();
-  return {conflicts:issues[0].conflicts.map(c=>[c.tx.id,c.before,c.delta,c.after]),links,colors,classes,unchanged:JSON.stringify(data)===before};
+  return {conflicts:issues[0].conflicts.map(c=>[c.tx.id,c.before,c.delta,c.after]),links,colors,classes,refs,unchanged:JSON.stringify(data)===before};
  });
- expect(x.conflicts).toEqual([['buy1',0,-50,-50],['buy2',-50,-20,-70]]);expect(x.links).toEqual(['buy1','buy2']);expect(x.classes).toEqual(['m down','m up']);expect(x.colors[0]).not.toBe(x.colors[1]);expect(x.unchanged).toBe(true);expect(errors).toEqual([]);
+ expect(x.conflicts).toEqual([['buy1',0,-50,-50],['buy2',-50,-20,-70]]);expect(x.links).toEqual(['buy1','buy2']);expect(x.classes).toEqual(['m down','m up']);expect(x.colors[0]).not.toBe(x.colors[1]);expect(x.colors).toEqual(x.refs);expect(x.unchanged).toBe(true);expect(errors).toEqual([]);
 });
 
 test('historical cash conflict permits only explicitly provisional XIRR after cash recovery',async({page})=>{
