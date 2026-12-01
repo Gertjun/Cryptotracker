@@ -1179,19 +1179,14 @@ function initWhatIf(){
   calc()}
 
 // Dagkoersen van het afgelopen jaar uit het koersarchief, met de koers van nu als laatste punt
-function dailySeries(id,days=365){const h=data.hist?.[id],d1=Math.floor(Date.now()/DAY),a=[];if(h)for(let d=d1-days;d<d1;d++)if(h[d]?.[1]>0)a.push([d,h[d][1]]);
-  const p=prices[id]?.price;if(p>0)a.push([d1,p]);return a}
+function dailySeries(id,days=365){const h=data.hist?.[id],now=Date.now(),d1=Math.floor(now/DAY),a=[];if(h)for(let d=d1-days;d<d1;d++)if(Number.isFinite(h[d]?.[1])&&h[d][1]>0)a.push([d,h[d][1]]);
+  const q=quoteQuality(prices[id],now);if(q.status==='observed'&&q.price>0)a.push([d1,q.price]);return a}
 function riskOf(a){
-  const r=[];for(let i=1;i<a.length;i++)if(a[i][0]-a[i-1][0]===1)r.push(Math.log(a[i][1]/a[i-1][1]));
-  let peak=0,mdd=0;for(const [,v] of a){if(v>peak)peak=v;mdd=Math.min(mdd,v/peak-1)}
-  const n=r.length,m=n?r.reduce((s,x)=>s+x,0)/n:0,sd=n>1?Math.sqrt(r.reduce((s,x)=>s+(x-m)**2,0)/(n-1)):0,hi=a.length?Math.max(...a.map(x=>x[1])):0;
-  return{n,vol:n>=30?sd*Math.sqrt(365)*100:null,mdd:a.length>=30?mdd*100:null,fromHi:a.length>=30?(a[a.length-1][1]/hi-1)*100:null}}
-// Je crypto als geheel, met de huidige verdeling teruggerekend over het afgelopen jaar
-function pfRiskSeries(W){
-  const S=W.map(x=>{const m=new Map(dailySeries(x.c.coinId));return{w:x.w,m}}),d1=Math.floor(Date.now()/DAY),a=[];let I=1,started=false;
-  for(let d=d1-364;d<=d1;d++){let s=0,ws=0;for(const x of S){const p0=x.m.get(d-1),p1=x.m.get(d);if(p0>0&&p1>0){s+=x.w*(p1/p0-1);ws+=x.w}}
-    if(ws>=0.5){if(!started){a.push([d-1,1]);started=true}I*=1+s/ws;a.push([d,I])}else if(started){a.push([d,I])}}
-  return a}
+  const api=globalThis.CptFinancialRisk,points=api.observations(a),r=[...api.returns(points).values()].map(x=>Math.log1p(x)),n=r.length,{sd}=api.moments(r);
+  let peak=0,mdd=0;for(const [,v] of points){peak=Math.max(peak,v);mdd=Math.min(mdd,v/peak-1)}
+  const last=points.at(-1),today=Math.floor(Date.now()/DAY);
+  return{n,vol:Number.isFinite(sd)?sd*Math.sqrt(365)*100:null,mdd:points.length>=30?mdd*100:null,fromHi:points.length>=30&&last?.[0]===today?(last[1]/peak-1)*100:null}}
+function pfRiskSeries(W){const api=globalThis.CptFinancialRisk;return api.indexFromReturns(api.weightedReturns(W.map(x=>({weight:x.w,points:dailySeries(x.c.coinId)}))))}
 let riskFetch={},riskQ=null;
 function riskLoad(ids){
   const need=ids.filter(id=>!riskFetch[id]&&dailySeries(id).length<300);if(!need.length||riskQ)return !!riskQ;
@@ -1202,7 +1197,7 @@ function riskCard(){
   const cs=openCoins(),tot=cs.reduce((s,c)=>s+c.value,0);if(!cs.length||!(tot>0))return '';
   const loading=riskLoad(cs.map(c=>c.coinId));
   const W=cs.map(c=>({c,w:c.value/tot,r:riskOf(dailySeries(c.coinId))}));
-  const top=W[0],top3=W.slice(0,3).reduce((s,x)=>s+x.w,0)*100,eff=1/W.reduce((s,x)=>s+x.w*x.w,0),P=riskOf(pfRiskSeries(W));
+  const top=W[0],con=globalThis.CptFinancialRisk.concentration(cs.map(c=>c.value)),top3=con.top3*100,eff=con.effective,P=riskOf(pfRiskSeries(W));
   const p=portfolio(),cashPct=p.hasCash&&p.total>0&&p.cash>0?p.cash/p.total*100:null,miss=W.some(x=>x.r.vol==null);
   const row=(name,share,r,b)=>`<tr><th scope="row">${b?`<b>${name}</b>`:name}</th><td class="m">${share}</td><td>${pct0(r.vol)}</td><td class="${r.mdd<0?'down':''}">${pct1(r.mdd)}</td><td>${pct1(r.fromHi)}</td></tr>`;
   return `<div class="card risk"><h2 class="h3">Risico</h2>
@@ -1213,17 +1208,12 @@ function riskCard(){
   <p class="hint">Je crypto samen: beweeglijkheid ${pct0(P.vol)}, grootste daling ${pct1(P.mdd)}, nu onder top ${pct1(P.fromHi)}.</p>
   ${repDetails('risk-table','Risico per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Risico per munt over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Aandeel</th><th scope="col">Beweeglijk­heid</th><th scope="col">Grootste daling</th><th scope="col">Nu onder top</th></tr>
   ${row('Je crypto samen','100%',P,true)}${W.map(x=>row(esc(symOf(x.c)),pct0(x.w*100),x.r)).join('')}</table></div>`)}
-  <p class="hint mb-0">Over het afgelopen jaar. <b>Beweeglijkheid</b>: hoe sterk de koers van dag tot dag schommelt, omgerekend naar een jaar (standaarddeviatie); hoger is onrustiger. <b>Grootste daling</b>: het grootste verlies van een top naar een later dal. <b>Nu onder top</b>: hoe ver de koers nu onder de hoogste koers van het jaar staat. "Je crypto samen" rekent met je huidige verdeling, alsof je die het hele jaar had gehad.${miss?' – = minder dan 30 dagen koersen bekend.':''}</p></div>`}
+  <p class="hint mb-0">Over het afgelopen jaar. <b>Beweeglijkheid</b>: hoe sterk de koers van dag tot dag schommelt, omgerekend naar een jaar (standaarddeviatie); hoger is onrustiger. <b>Grootste daling</b>: het grootste verlies van een top naar een later dal. <b>Nu onder top</b>: hoe ver de koers nu onder de hoogste koers van het jaar staat. "Je crypto samen" gebruikt je huidige verdeling, uitsluitend de laatste aaneengesloten reeks waarin alle munten koersen hebben. Geen ontbrekende dagen ingevuld.${miss?' – = onvoldoende waarnemingen.':''}</p></div>`}
 /* ---------- meebewegen met bitcoin (wens W44) ---------- */
 // Per munt en voor je crypto samen: hoeveel procent beweegt het gemiddeld als bitcoin 10% beweegt (bèta), en hoe vast
 // hangt dat samen (correlatie). Over de dagkoersen van het afgelopen jaar, dezelfde reeksen als het blok Risico.
-function btcBeta(a,B){const r=[],m=new Map(a);
-  for(const [d,v] of a){const v0=m.get(d-1),b0=B.get(d-1),b1=B.get(d);if(v0>0&&b0>0&&b1>0)r.push([v/v0-1,b1/b0-1])}
-  const n=r.length;if(n<30)return{n,beta:null,corr:null};
-  const mx=r.reduce((s,x)=>s+x[0],0)/n,mb=r.reduce((s,x)=>s+x[1],0)/n;let cv=0,vx=0,vb=0;
-  for(const [x,b] of r){cv+=(x-mx)*(b-mb);vx+=(x-mx)**2;vb+=(b-mb)**2}
-  return{n,beta:vb>0?cv/vb:null,corr:vx>0&&vb>0?cv/Math.sqrt(vx*vb):null}}
-const corrTxt=c=>c==null?'–':c>=0.8?'sterk':c>=0.5?'matig':c>=0.2?'zwak':'bijna geen';
+function btcBeta(a,B){return globalThis.CptFinancialRisk.correlation(a,[...B])}
+const corrTxt=c=>c==null?'–':c<=-.8?'sterk tegengesteld':c<=-.5?'matig tegengesteld':c<=-.2?'zwak tegengesteld':c>=.8?'sterk':c>=.5?'matig':c>=.2?'zwak':'bijna geen';
 function betaCard(){
   if(portfolio().missing||portfolio().incomplete)return '<div class="card"><h2 class="h3">Meebewegen met bitcoin</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
   const cs=openCoins(),tot=cs.reduce((s,c)=>s+c.value,0);if(!cs.length||!(tot>0))return '';
@@ -1232,13 +1222,35 @@ function betaCard(){
   const at10=x=>x.beta==null?'–':pct1(-x.beta*10),onlyBtc=cs.length===1&&cs[0].coinId==='bitcoin';
   const row=(name,r,b)=>`<tr><th scope="row">${b?`<b>${name}</b>`:name}</th><td class="${r.beta>0?'down':r.beta<0?'up':''}">${at10(r)}</td><td>${corrTxt(r.corr)}</td></tr>`;
   const lead=P.beta==null?'':onlyBtc?'<p class="risk-lead">Je hebt alleen bitcoin, dus je crypto beweegt precies mee.</p>'
-    :`<p class="risk-lead">Als bitcoin 10% daalt, daalt je crypto gemiddeld <b>${pct1(Math.abs(P.beta)*10).replace(/^[+−]/,'')}</b>${P.beta<0?' (en stijgt dan juist)':''}. ${P.corr>=0.8?'Je munten gaan vrijwel steeds samen met bitcoin op en neer: weinig spreiding.':P.corr>=0.5?'Je munten volgen bitcoin grotendeels, maar niet altijd.':'Je munten volgen bitcoin maar beperkt: dat geeft spreiding.'}</p>`;
+    :`<p class="risk-lead">Als bitcoin 10% daalt, ${P.beta<0?'stijgt':'daalt'} je crypto gemiddeld <b>${pct1(Math.abs(P.beta)*10).replace(/^[+−]/,'')}</b>. ${P.corr>=0.8?'Je munten gaan vrijwel steeds samen met bitcoin op en neer: weinig spreiding.':P.corr>=0.5?'Je munten volgen bitcoin grotendeels, maar niet altijd.':'Je munten volgen bitcoin maar beperkt: dat geeft spreiding.'}</p>`;
   return `<div class="card risk beta"><h2 class="h3">Meebewegen met bitcoin</h2>${lead}
   ${financeHelp('Correlatie en bèta','Correlatie meet hoe sterk dagelijkse koersbewegingen samenhangen. Bèta meet hoe gevoelig de koers gemiddeld is voor bewegingen van bitcoin. Beide zijn historische maatstaven, geen voorspellingen.')}
   ${loading?'<p class="hint">Koersen van het afgelopen jaar ophalen…</p>':''}
   ${repDetails('beta-table','Samenhang per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Hoe sterk je munten meebewegen met bitcoin, over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Als bitcoin −10%</th><th scope="col">Samenhang</th></tr>
   ${row('Je crypto samen',P,true)}${W.map(x=>row(esc(symOf(x.c))+(x.c.coinId==='bitcoin'?' <span class="label">(zelf)</span>':''),x.b)).join('')}</table></div>`)}
   <p class="hint mb-0">Over de dagkoersen van het afgelopen jaar. <b>Als bitcoin −10%</b>: hoeveel de munt gemiddeld meebeweegt op een dag dat bitcoin 10% daalt; bij een stijging werkt het andersom. <b>Samenhang</b>: hoe vast dat verband is. Bij <i>sterk</i> beweegt de munt bijna altijd mee; bij <i>zwak</i> gaat hij vaak zijn eigen gang en geeft hij meer spreiding. Dit is een gemiddelde uit het verleden, geen voorspelling.${W.some(x=>x.b.beta==null)?' – = minder dan 30 dagen koersen bekend.':''}</p></div>`}
+function riskExtraCard(){
+  const head='<div class="card risk-extra"><h2 class="h3">Samenhang en rendement tegenover risico</h2>';
+  if(settings.privacy)return head+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const p=portfolio();if(p.missing||p.incomplete||p.stale.length)return head+'<p class="hint">Niet beschikbaar: koersinformatie onvolledig of verouderd.</p></div>';
+  const cs=openCoins();if(!cs.length)return '';
+  const api=globalThis.CptFinancialRisk,end=Math.floor(Date.now()/DAY),series=cs.map(c=>({c,points:dailySeries(c.coinId)}));
+  const rows=series.map(x=>({...x,r:api.returnRisk(x.points,end)}));
+  const fmt=v=>Number.isFinite(v)?v.toFixed(2).replace('.',','):'–';
+  const pairs=[];for(let i=0;i<series.length;i++)for(let j=i+1;j<series.length;j++){const x=series[i],y=series[j];pairs.push({x,y,r:api.correlation(x.points,y.points)})}
+  const riskTable='<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Koersrendement tegenover beweeglijkheid</caption><tr><th scope="col">Munt</th><th scope="col">Koersrendement</th><th scope="col">Risico</th><th scope="col">Verhouding</th></tr>'+rows.map(x=>`<tr><th scope="row">${esc(symOf(x.c))}<div class="hint">${x.r.n}/365 dagen</div></th><td>${pct1(x.r.rate==null?null:x.r.rate*100)}</td><td>${pct0(x.r.vol==null?null:x.r.vol*100)}</td><td>${fmt(x.r.ratio)}</td></tr>`).join('')+'</table></div>';
+  const pairTable=pairs.length?'<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Onderlinge correlaties</caption><tr><th scope="col">Munten</th><th scope="col">Correlatie</th><th scope="col">Dagen</th></tr>'+pairs.map(x=>`<tr><th scope="row">${esc(symOf(x.x.c))} / ${esc(symOf(x.y.c))}</th><td>${fmt(x.r.corr)}</td><td>${x.r.n}</td></tr>`).join('')+'</table></div>':'<p class="hint">Minimaal twee munten nodig.</p>';
+  return head+'<p class="hint">Koersrendement en jaarlijkse beweeglijkheid over dezelfde 365 dagen. Verhouding = koersrendement gedeeld door beweeglijkheid, geen Sharpe-ratio of persoonlijk rendement. Minimaal 80% dagdekking en bekende begin- en eindkoers; bij nulrisico geen verhouding.</p>'+repDetails('risk-return','Rendement tegenover risico',riskTable)+ '<p class="hint">Correlatie: −1 tegengesteld, 0 geen lineaire samenhang, +1 gelijkgericht. Minimaal 30 gemeenschappelijke dagrendementen.</p>'+repDetails('risk-pairs','Onderlinge correlaties',pairTable)+'</div>';
+}
+function stressCard(){
+  const head='<div class="card stress-card"><h2 class="h3">Stressscenario’s</h2>';
+  if(settings.privacy)return head+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const p=portfolio();if(p.missing||p.incomplete||p.stale.length||p.cash<0)return head+'<p class="hint">Niet beschikbaar: waardering of kasbasis onvolledig.</p></div>';
+  const cs=openCoins();if(!cs.length)return '';
+  const api=globalThis.CptFinancialRisk,values=cs.map(c=>c.value),cash=p.hasCash?p.cash:0;
+  const cases=[['Alle munten −20%',cs.map(()=>-.2)],['Alle munten −50%',cs.map(()=>-.5)],['Grootste positie −50%',cs.map((_,i)=>i===0?-.5:0)]];
+  return head+'<p class="hint">Hypothetische directe koersschokken. Cash blijft gelijk; geen transacties, kosten of voorspellingen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Stressscenario’s</caption><tr><th scope="col">Scenario</th><th scope="col">Waarde daarna</th><th scope="col">Verandering</th></tr>'+cases.map(([label,shocks])=>{const r=api.stress(values,cash,shocks);return `<tr><th scope="row">${label}</th><td class="m">${r?money(r.after,2):'–'}</td><td class="m">${r?signed(r.change):'–'}<div class="hint">${pct1(r?.rate==null?null:r.rate*100)}</div></td></tr>`}).join('')+'</table></div></div>';
+}
 /* ---------- doelverdeling en herbalanceren (wens W3) ---------- */
 // Eén doelverdeling per portefeuille: {id:'alloc-<pf>', items:{coinId|'__cash': procent}}
 const allocOf=pf=>live(data.allocs).find(a=>a.id==='alloc-'+pf);
@@ -1438,7 +1450,7 @@ function renderReports(){
   if(tab==='plannen'){$('#view').innerHTML=cols(ord0(goalsCard(false),1)+ord0(allocCard(),3),ord0(plansCard(),2));initAlloc();return}
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
   if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
-  if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard();$('#view').innerHTML=risk||beta||scenario?cols(ord0(risk,1)+ord0(beta,2),ord0(scenario,3)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
+  if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
   if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
