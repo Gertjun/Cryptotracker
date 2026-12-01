@@ -2,7 +2,16 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.3.0 – 1 december 2026 (releasekandidaat)
+## 5.4.0 – 1 december 2026 (releasekandidaat)
+- Transactie herhalen (wens W33): nieuw concept met huidige datum, geen automatische opslag of oude referentie.
+- Jonge munten (wens W6): fijnere koershistorie bij 1J/Max waar beschikbaar; veilige terugval en begindatum.
+- Prestatie (wens W67): tijdelijke koerscache-index per munt, gelijkwaardige financiële waardering; minder cache-inspecties, geen claim over totale laadtijd.
+- Koersladen (wens W50): prioriteitsverhoging van gedeelde aanvragen, directe opgeslagen muntgrafiek met kwaliteitsmelding, lege antwoorden wissen bruikbare cache niet. Koude start zonder cache en portfoliografiek blijven afhankelijk van CoinGecko. W50 gedeeltelijk.
+- Bronvalidatie op 009f0256e100bf152c3896b9e63c5bcce2d42774: Tests 46631465775 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald); Core 46631465757 geslaagd. Alle 14 nieuwe browseruitvoeringen groen. Fysieke acceptatie en releasevalidatie open. Tijdmetingen in testrapport 15478208446 nog niet uitgelezen.
+- Geen wijziging in Core-pin, schema, opslagprefix of syncpad. Geen merge of publicatie zonder akkoord.
+
+## 5.3.0 – 1 december 2026
+- v5.3.0 geaccepteerd op 2d9ceaf62026199223342608b7f60e221b286eed (Tests 46625494534, Core 46625494650 groen); fysieke praktijkacceptatie overgeslagen met expliciet akkoord. PR #95 gemerged op e410414c21a0f325c2e8415642f88fd5afdfee31; main Tests 46626367808, Core 46626367711 en Pages-deployment 46626364986 geslaagd. Browserversie niet onafhankelijk gecontroleerd. W4 blijft gedeeltelijk open.
 - Periodeafsluitingen (wens W66): lokale halfopen perioden, gedeelde rekenbasis voor rendement en afsluiting, CSV en PDF, expliciete koerskwaliteit en afzonderlijke kosten.
 - Maandkaart (wens W10): voorgaande maand, sluitbaar per portefeuille, huidige doelstand expliciet, privacy.
 - Staking (wens W4, gedeeltelijk): expliciete ontvangstclassificatie via notitieprefix, historische eurowaardering en jaaroverzicht per munt; geen automatische classificatie of rendement zonder gestakete blootstelling.
