@@ -495,3 +495,13 @@ Gebruiker heeft alle thema’s op laptop gecontroleerd; uitsluitend Donker te fl
 
 ### D85 – Eén volledige regressie vóór releaseacceptatie (1 december 2026)
 Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op concept-PR; bij hoog risico zo nodig eerder volledige regressie. Bundel definitieve code, versie, serviceworker-cache, documentatie en testregistratie vóór ready for review. Eén volledige Tests en Core op exacte releasehead; bij falen of relevante wijziging opnieuw valideren. Geen acceptatie op oude commit of overgeslagen job. Main-vangnet en Pages-verificatie blijven; geen branchprotectie of workflowversoepeling zonder afzonderlijke beoordeling. Documentatie na publicatie apart, geen versieverhoging. Geen merge/publicatie zonder expliciet akkoord. Doel: dubbele volledige pre-release runs vermijden, niet testdekking verminderen.
+
+### D86 – Stabilisatie als regressiebasis (1 december 2026, v5.5.1)
+- **Besluit:** behoud bestaande functionaliteit en betekenis van financiële resultaten; beginsaldo bij expliciete kasadministratie nul, concrete chronologische kasconflicten zichtbaar; bestaande impliciete crypto-only basis blijft expliciet onderscheiden. Positieve/negatieve kleuren volgen bestaande thematokens. Gedeelde periodeberekening waar mogelijk; geen fictieve boekingen. Voorlopige XIRR en deel-TWR alleen onder gedocumenteerde voorwaarden. Nieuwe functies mogen geaccepteerde werking niet stilzwijgend vervangen.
+- **Waarom:** praktijkbevindingen v5.5.0; v5.5.1 technisch gevalideerd en door gebruiker functioneel geaccepteerd na publicatie.
+- **Niet gekozen:** ontbrekende gegevens invullen met aannames, ongedocumenteerde regressies, volledige fysieke acceptatie als uitgevoerd registreren. D85 blijft gelden.
+
+### D87 – Publieke marktdata en volglijstreferentie (1 december 2026, v5.6.0 kandidaat)
+- **Besluit:** W25 publieke CoinGecko-marktgegevens lokaal cachen, EUR-marktwaarde en expliciet USD-verandering. Dominantieverschil uitsluitend uit vergelijkbare tijdstempels. W26 vaste EUR-koersreferentie als optionele velden in watch-record; ontbrekende referentie niet afleiden uit mod, nieuwe meting expliciet. Alle clients bijwerken voor betrouwbare nieuwe meetsemantiek.
+- **Waarom:** behoud bestaande functionaliteit en dataformaat, begrensde belasting, geen verzonnen rendementen.
+- **Niet gekozen:** extra koersdienst, terugdatering zonder bewijs, automatische schema-upgrade, aangepaste financiële rekenregels. D85/D86 gelden.
