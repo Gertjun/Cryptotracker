@@ -2292,7 +2292,16 @@ function coinStates(id){
 }
 function lastAtOrBefore(arr,t){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m][0]<=t){r=m;lo=m+1}else hi=m-1}return r}
 // Historische waardering: nooit een actuele koers terugprojecteren of ontbrekende koers als nul boeken.
-function chartValuation(id,t,now=Date.now(),series=[]){return globalThis.CptFinancialValuation.chartValuation(id,t,now,series,{prices,hist:data.hist,chartCache,priceEst,DAY,lastAtOrBefore})}
+// W67: index the cache once per synchronous valuation grid, never retain an index across updates.
+function indexChartCache(cache){
+  const indexed=Object.create(null);
+  for(const key of Object.keys(cache)){
+    const i=key.lastIndexOf('|');if(i<0)continue;
+    const id=key.slice(0,i);(indexed[id]||(indexed[id]=Object.create(null)))[key]=cache[key];
+  }
+  return indexed;
+}
+function chartValuation(id,t,now=Date.now(),series=[],cache=chartCache){return globalThis.CptFinancialValuation.chartValuation(id,t,now,series,{prices,hist:data.hist,chartCache:cache,priceEst,DAY,lastAtOrBefore})}
 async function portfolioSeries(range,unit){
   const ids=coinIds(),now=Date.now();
   const first=Math.min(now,...TX().map(txTime).filter(t=>Number.isFinite(t)&&t<=now));
@@ -2320,10 +2329,11 @@ async function portfolioSeries(range,unit){
   {const tt=TX().map(txTime).filter(t=>t>t0&&t<now-60000);if(tt.length)grid=[...new Set([...grid,...tt])].sort((a,b)=>a-b)}
   // Met cash: totale waarde (crypto + cash) afgezet tegen netto gestort; anders crypto tegen geïnvesteerd.
   const withCash=hasCashTx(),cashTimeline=withCash?globalThis.CptFinancialCash.cashTimeline(TX(),{at:now,txTime,effect:fixedCashEffect(now),convert:K}):null;
+  const indexedCache=indexChartCache(chartCache),emptyCache=Object.create(null);
   const pts=grid.map(t=>{
     let value=0,inv=0,real=0;const coins={},pxs={},costs={},estimated=[],unknown=[];
     for(const id of ids){
-      const valuation=chartValuation(id,t,now,charts[id]),px=valuation.price;
+      const valuation=chartValuation(id,t,now,charts[id],indexedCache[id]||emptyCache),px=valuation.price;
       if(px>0)pxs[id]=px;   // koers, ook als je de munt (nog) niet had: voor de weergave '% per munt'
       const st=states[id],i=lastAtOrBefore(st,t);if(i<0)continue;
       const [,q,cost,r,incomplete]=st[i];inv+=cost;real+=r;if(incomplete){unknown.push(id);continue}if(q<=1e-12)continue;
