@@ -20,3 +20,6 @@ Optionele watchvelden blijven binnen huidige recordvorm en v1/v2-payload; Node-t
 
 ## Releasevoorbereiding
 Versiebump app/config/serviceworker/changelog conform release.py via GitHub API. Bij geslaagde koersaanvragen alleen referenties vastleggen voor daadwerkelijk ontvangen munten. Gerichte browsertests en payloadtest opgenomen. Geen nieuwe Core-versie of schema. Volledige validatie op de definitieve head conform D85. Geen merge/publicatie zonder toestemming.
+
+## Afsluiting 1 december 2026
+Releasehead f2357ffdfab7e82335f6097bf5b12d037258ffeb: Tests 46670112280 en Core 46670112577 geslaagd. Gebruiker accepteerde v5.6.0 expliciet inclusief beperkingen en overslaan fysieke praktijkacceptatie. PR #100 gemerged op f4b6b78ff98464a4c9d619c80a73213eb2a9a9ec; Pages-publicatie niet afzonderlijk geverifieerd. Fase 8 afgesloten met resterende wensen uitgesteld (D88).
