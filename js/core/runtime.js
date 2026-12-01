@@ -618,7 +618,7 @@ async function saveChartCache(chartCache) {
   }
 }
 
-async function save(snapshot) {
+async function save(snapshot, {dataChanged = true} = {}) {
   if (!active || !adapter) return;
   try {
     await adapter.save({
@@ -634,7 +634,7 @@ async function save(snapshot) {
         branch: deviceSettings.github?.branch || 'main',
         path: 'crypto-portfolio.pwa-core-v1.json',
       } },
-    });
+    }, {dataChanged});
   } catch (error) {
     window.CryptoPortfolioLegacy.setSyncError(error?.message || 'Opslaan in de Core-kluis mislukt');
     throw error;
