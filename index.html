@@ -962,6 +962,8 @@ html{scroll-padding-top:calc(69px + var(--safe-top))}
   #topbar .app-screen-title{all:revert-layer}
   .fab{display:none}
 }
+/* Dark theme only: keep readable labels on vivid filled accent controls. */
+:root:not(.light):not(.th-black):not(.th-navy):not(.th-soft):not(.th-contrast) :is(.seg button.on.deposit,.seg button.on.cash,#upd,#toonew button,.skip-link){color:var(--cpt-dark-on-accent)}
 </style>
   <link rel="stylesheet" href="css/design-tokens.css">
   <link rel="stylesheet" href="css/content-layout.css">

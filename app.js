@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.2.0 (1 dec 2026)';
+const APP_VERSION='5.2.1 (1 dec 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -13,7 +13,7 @@ let data=load(LS_DATA,{txs:[],deleted:[],updated:0});
 let settings=load(LS_SET,{privacy:false,plMode:'total',sort:'value',range:'30',pRange:'30',gh:{token:'',repo:'',path:'crypto-portfolio.enc.json',branch:'main',pass:''}});
 let prices=load(LS_PRICES,{});
 // weergave: thema. 'auto' volgt de lichte of donkere stand van het apparaat, met per stand een eigen thema (themeD/themeL)
-const THEMES=[['dark','Donker','#101722','#90b5e5'],['black','Zwart','#000000','#4f8cff'],['navy','Nachtblauw','#0a1020','#62a0ff'],['light','Licht','#f4f6f9','#38659b',1],['soft','Zacht','#f3ede3','#1d58c4',1],['contrast','Hoog contrast','#ffffff','#0035a0',1]];
+const THEMES=[['dark','Donker','#101722','#6da8ff'],['black','Zwart','#000000','#4f8cff'],['navy','Nachtblauw','#0a1020','#62a0ff'],['light','Licht','#f4f6f9','#38659b',1],['soft','Zacht','#f3ede3','#1d58c4',1],['contrast','Hoog contrast','#ffffff','#0035a0',1]];
 const themeOf=k=>THEMES.find(x=>x[0]===k);
 const mqLight=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
 function curTheme(){

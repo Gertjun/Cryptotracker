@@ -54,7 +54,7 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt: 1 december 2026 · releasekandidaat v5.2.0 op PR #93, main v5.1.0 (ea5f170), Core v1.5.0, cache crypto-portfolio-5.2.0-core1.5.0. Releasehead e642141e4ecfaf5890faafac08a78e188fea0c85: Tests 46524098156 (63/63 Node, 278 browser geslaagd, 44 overgeslagen), Core 46524098160 groen. Gebruiker accepteerde expliciet beperkingen en overslaan fysieke praktijkacceptatie; PR #92 gemerged op ea5f170. Pages-publicatie niet onafhankelijk geverifieerd; geen release/tag aangemaakt.
+Bijgewerkt: 1 december 2026 · releasekandidaat v5.2.1, main v5.2.0 (dacc43c), Core v1.5.0. v5.2.0 geaccepteerd op 60ee21d042d094cbde298796408cf476007df415 (Tests 46599150336: 75/75 Node, 284 browser geslaagd, 44 overgeslagen; Core 46599150039 groen), fysieke praktijkacceptatie overgeslagen met expliciet akkoord; PR #93 gemerged op dacc43c. Pages-publicatie niet onafhankelijk geverifieerd. Releasehead e642141e4ecfaf5890faafac08a78e188fea0c85: Tests 46524098156 (63/63 Node, 278 browser geslaagd, 44 overgeslagen), Core 46524098160 groen. Gebruiker accepteerde expliciet beperkingen en overslaan fysieke praktijkacceptatie; PR #92 gemerged op ea5f170. Pages-publicatie niet onafhankelijk geverifieerd; geen release/tag aangemaakt.
 
 - Fasen 0–3 doorlopen met geregistreerde beperkingen; W63 en W37 technisch geaccepteerd op `8c2060643ec105e225dbfd3f182abdf86c662b1f`: Tests 46505902546 (39 Node, 270 browser geslaagd, 44 overgeslagen), Core validation 46505902561 groen. Releaseversie vereist nieuwe CI op actuele head.
 - Betrouwbaardere FIFO, koerskwaliteit, validatie van back-ups en Core-payload, modulaire rekenkern, vernieuwde mobile-first schermen en grafieken, instelbare dichtheid, uitleg op aanvraag. Core 1.5.0, bestaande kluis, opslagprefix, datapad, schema en passkeys behouden.
@@ -96,3 +96,5 @@ De app is gewoon HTML, CSS en JavaScript, zonder framework of bouwstap. GitHub P
 
 Dit is een persoonlijk hulpmiddel, geen financieel of belastingadvies. Controleer belangrijke bedragen altijd bij je broker of exchange.
 
+
+**Patch 5.2.1:** praktijkbevinding thema Donker op laptop: alleen groen, rood en blauw van Donker krachtiger gemaakt, oppervlakken en vijf andere thema’s ongewijzigd. Donker gebruikt dezelfde kleuren op telefoon en laptop; geen aparte schermspecifieke instelling. CI en praktijkcontrole open.
