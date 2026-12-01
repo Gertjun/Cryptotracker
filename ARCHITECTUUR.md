@@ -186,3 +186,6 @@ Zoek op de functienaam; de volgorde in het bestand is ongeveer zoals hieronder.
 - `indexChartCache()` bouwt uitsluitend binnen één synchrone portfoliografiekberekening een index per munt; geen permanente financiële cache.
 - `fetchChart()` deelt lopende aanvragen en promoveert achtergrondwerk bij een voorgrondvraag. `drawChart()` toont verlopen bruikbare muntcache met melding en bewaakt element, periode en token bij verversing. Lege antwoorden overschrijven geen bruikbare cache.
 - `repeatTx()` opent een nieuw concept zonder ID, notitie, externe referentie of plankoppeling; geen opslag vóór bevestiging.
+
+## Onderhoud v5.6.1 – synchronisatiestatus
+`data.updated` omvat het gedeelde koersarchief; optioneel `adminUpdated` wordt bij overige gedeelde saves bijgewerkt en bij merge met max behouden, met transactie-mod als historische ondergrens. Lokale instellingen en actuele koerscache gebruiken een aparte save-optie zonder payloadwrite. De app-adapter combineert gedeelde snapshots met de actuele kluis via bestaande merge en verwijderledger; de runtime controleert tussentijdse saves en dirty-status vóór groen. Core-manifest en releasepin blijven ongewijzigd. De synchronisatiedetails tonen lokale stand, niet een garantie op gelijkheid met alle apparaten. KT-tests dekken synthetische situaties; fysieke acceptatie staat apart.

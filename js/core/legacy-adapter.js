@@ -1,6 +1,6 @@
 // Brug de PWA-Core-kluis achter de bestaande Cryptotracker-datalaag.
 // Deze adapter migreert niets vanzelf: de caller moet expliciet een snapshot aanbieden.
-import { SYSTEM_KEY, emptySyncState, mergeSyncStates } from './deletions.js';
+import { SYSTEM_KEY, emptySyncState, mergeSyncStates, reconcileData } from './deletions.js';
 
 export const LEGACY_KEYS = Object.freeze({
   data: 'cpt.data',
@@ -152,7 +152,7 @@ export function createLegacyStorageAdapter(vault) {
   let writeSequence = 0;
   const writeFailures = [];
 
-  function enqueue(job) {
+  function enqueue(job, fullSnapshot = true) {
     const sequence = ++writeSequence;
     const run = writes.then(job);
     // Houd de wachtrij bruikbaar na een fout, maar verlies de fout niet:
@@ -161,10 +161,10 @@ export function createLegacyStorageAdapter(vault) {
       () => {
         // Een latere volledige snapshot herstelt eerdere mislukte saves.
         for (let index = writeFailures.length - 1; index >= 0; index--) {
-          if (writeFailures[index].sequence < sequence) writeFailures.splice(index, 1);
+          if (writeFailures[index].sequence < sequence && (fullSnapshot || !writeFailures[index].fullSnapshot)) writeFailures.splice(index, 1);
         }
       },
-      (error) => { writeFailures.push({ sequence, error }); },
+      (error) => { writeFailures.push({ sequence, error, fullSnapshot }); },
     );
     return run;
   }
@@ -198,16 +198,19 @@ export function createLegacyStorageAdapter(vault) {
       });
     },
 
-    save(snapshot) {
+    save(snapshot, {dataChanged = true, merge = null} = {}) {
       const { payload, deviceSettings } = splitLegacySnapshot(snapshot);
       return enqueue(async () => {
-        await vault.setData(payload);
+        // Lees de actuele kluis pas bij uitvoering van de wachtrij. Een oudere UI-snapshot
+        // mag ondertussen opgehaalde transacties of verwijdermarkeringen niet verliezen.
+        const expected = dataChanged && merge ? reconcileData(clone(vault.getData()), payload, merge) : payload;
+        if (dataChanged) await vault.setData(expected);
         if (typeof vault.setDeviceSettings === 'function') {
           await vault.setDeviceSettings(deviceSettings);
         }
         await vault.flush();
         const stored = vault.getData();
-        if (JSON.stringify(stored) !== JSON.stringify(payload)) {
+        if (dataChanged && JSON.stringify(stored) !== JSON.stringify(expected)) {
           throw new Error('Controle na opslaan mislukt: Core-data wijken af van de aangeboden gegevens.');
         }
         if (typeof vault.getDeviceSettings === 'function') {
@@ -221,7 +224,7 @@ export function createLegacyStorageAdapter(vault) {
           throw new Error('Controle na opslaan mislukt: de Core-opslag is nog niet volledig bevestigd.');
         }
         return stored;
-      });
+      }, dataChanged);
     },
 
     saveChartCache(chartCache) {
@@ -242,7 +245,7 @@ export function createLegacyStorageAdapter(vault) {
           throw new Error('Controle na opslaan mislukt: de Core-opslag is nog niet volledig bevestigd.');
         }
         return stored.app.chartCache;
-      });
+      }, false);
     },
 
     load() {

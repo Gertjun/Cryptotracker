@@ -510,3 +510,8 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 - **Besluit:** op expliciet verzoek van de gebruiker eindigt de actieve functionele ontwikkeling na fase 8B. Fase 8 is afgesloten met uitgestelde wensen; de resterende wensen, technische beperkingen en openstaande fysieke acceptaties blijven geregistreerd. Geen actieve vervolgplanning.
 - **Waarom:** de gebruiker is tevreden met de huidige functionaliteit en wil de overige uitbreidingen op de wensenlijst laten staan.
 - **Niet gekozen:** resterende wensen als gerealiseerd markeren, fysieke tests als uitgevoerd registreren, nieuwe releases plannen of de repository archiveren. Eventuele toekomstige ontwikkeling vereist een nieuw besluit; bestaande release- en beveiligingsafspraken blijven gelden.
+
+### D89 – Afzonderlijk synchronisatieonderhoud (1 december 2026, v5.6.1 kandidaat)
+- **Besluit:** onderhoud buiten de afgesloten functionele roadmap. Toon lokale mutatietijdstippen en aantallen via wolkicoon; onderscheid lokale instellingen en gedeelde gegevens; behoud actuele kluis en verwijderledger bij administratieve saves. Laat openstaande wijzigingen en opslagfouten zichtbaar.
+- **Waarom:** praktijkmelding van terugkerend kasconflict na apparaatwissel; oorzaak nog niet definitief bewezen. Geen fictieve kasboekingen of onderdrukking van echte conflicten.
+- **Niet gekozen:** nieuwe Core-release, verplichte migratie, heropening roadmap, publicatie zonder acceptatie. D85 en D88 blijven gelden.

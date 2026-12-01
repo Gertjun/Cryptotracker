@@ -17,6 +17,7 @@ let sessionTask = null;
 let active = false;
 let syncPromise = null;
 let syncAgain = false;
+let dataSaveSequence = 0;
 let lastHiddenAt = 0;
 let lockTimer = null;
 let pendingMigration = null;
@@ -416,6 +417,7 @@ function getSyncInfo() {
     enabled: deviceSettings.syncEnabled === true,
     configured: Boolean(settings.owner && settings.repo && settings.token),
     lastSyncAt: Number.isFinite(meta?.lastSyncAt) ? meta.lastSyncAt : null,
+    dirty: meta?.dirty === true,
   };
 }
 
@@ -557,15 +559,22 @@ function syncNow(silent = true) {
         // Wacht ook op nog niet naar de vault doorgestuurde app-writes.
         // vault.flush() alleen ziet uitsluitend writes die al in de vault-wachtrij staan.
         await adapter.flush();
+        const sequenceBeforeSync = dataSaveSequence;
         await sync.syncNow({
           settings,
           merge: (local, remote) => window.CryptoPortfolioLegacy.merge(local, remote),
           migrate: (payload) => payload,
           schemaVersion: 1,
         });
+        await adapter.flush();
+        if (sequenceBeforeSync !== dataSaveSequence || vault.getSyncMeta().dirty) {
+          syncAgain = true;
+          continue;
+        }
         const next = vault.getData();
         window.CryptoPortfolioLegacy.applyCoreData(next);
         await vault.flush();
+        if (sequenceBeforeSync !== dataSaveSequence || vault.getSyncMeta().dirty) { syncAgain = true; continue; }
         window.CryptoPortfolioLegacy.setSyncStatus('ok', '');
         if (!silent) window.CryptoPortfolioLegacy.toast('Core-synchronisatie voltooid');
       } catch (error) {
@@ -618,8 +627,9 @@ async function saveChartCache(chartCache) {
   }
 }
 
-async function save(snapshot) {
+async function save(snapshot, {dataChanged = true} = {}) {
   if (!active || !adapter) return;
+  if (dataChanged) { dataSaveSequence++; if (syncPromise) syncAgain = true; else window.CryptoPortfolioLegacy.setSyncStatus('pending', 'Lokale wijzigingen nog niet gesynchroniseerd'); }
   try {
     await adapter.save({
       ...snapshot,
@@ -634,7 +644,7 @@ async function save(snapshot) {
         branch: deviceSettings.github?.branch || 'main',
         path: 'crypto-portfolio.pwa-core-v1.json',
       } },
-    });
+    }, {dataChanged, merge: (local, incoming) => window.CryptoPortfolioLegacy.merge(local, incoming)});
   } catch (error) {
     window.CryptoPortfolioLegacy.setSyncError(error?.message || 'Opslaan in de Core-kluis mislukt');
     throw error;

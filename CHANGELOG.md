@@ -2,6 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.6.1 – 1 december 2026
+- Onderhoud: wolkicoon opent synchronisatiedetails met laatste geslaagde synchronisatie, bekende administratieve mutatie, algemene gegevensmutatie en aantallen transacties/kasconflicten. Handmatige synchronisatie afzonderlijk; lokale mutaties zichtbaar als nog niet gesynchroniseerd.
+- Lokale instellingen en actuele koersen schrijven geen gedeelde momentopname terug. Administratieve saves voegen de actuele kluis en verwijderledger samen; tussentijdse saves leiden tot hercontrole vóór groene status. Administratieve opslagfouten blijven zichtbaar.
+- Optioneel adminUpdated-veld binnen bestaande payload; historische verwijderingen niet exact dateerbaar. Core 1.5.0, syncpad en kluis ongewijzigd. Geen automatische kasboeking. KT-regressies en fysieke acceptatie nog te bevestigen; oorzaak oorspronkelijke praktijkbevinding niet definitief bewezen.
+
 ## 5.6.0 – 1 december 2026
 - W25: verplaatsbaar marktinformatieblok op Overzicht, EUR-marktkapitalisatie, USD-marktverandering 24 uur en Bitcoin-dominantie. Dominantieverschil in procentpunten uitsluitend bij vergelijkbare lokale waarneming rond 24 uur eerder. Publieke cache, maximaal één refreshcyclus per uur via bestaande CoinGecko-wachtrij; bronmoment en offline/verouderde gegevens herkenbaar.
 - W26: vast EUR-meetpunt voor volglijst, procentuele koersverandering naast bestaande 24-uursinformatie op telefoon/laptop en muntdetail. Onbekend bij ontbrekende referentie of verouderde koers. Bestaande items kunnen expliciet een nieuwe meting starten; opnieuw volgen reset de meting. Geen terugdatering.
