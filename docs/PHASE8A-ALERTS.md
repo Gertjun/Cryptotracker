@@ -9,3 +9,6 @@ W69 blijft eerste herstelprioriteit. Deze bundel bouwt uitsluitend pure rekenreg
 - Bestaande prijsalerts behouden formaat. Nieuwe records krijgen expliciete kind/threshold/pf waar nodig. Oudere clients kunnen nieuwe records afwijzen; release vereist compatibiliteitsstrategie en tests voordat UI opslag toestaat. Geen schema- of Core-versiewijziging in deze bundel.
 - Nieuwe module in HTML en serviceworker-precache; cacheversie pas bij releasevoorbereiding wijzigen conform D85.
 - Vijf unit-tests toegevoegd; CI nog niet uitgevoerd.
+
+## Integratiebundel
+Side-effect-free extendedAlertValue gebruikt expliciete bestaande portefeuille (geen terugval naar main), EUR ongeacht weergave-eenheid, actuele koersen en bestaande FIFO/kasdiagnose. 24h blokkeert bij iedere transactie in de periode en vereist een daadwerkelijk koerspunt maximaal één uur vóór de peildatum. Oude checkAlerts slaat getypeerde niet-prijsalerts expliciet over; nieuwe alertopslag/evaluatietrigger nog niet vrijgegeven. Legacy v5.4.0 validator vereist coinId en positieve price voor elk alertrecord; geen dummykoersen of verborgen opslagconstructies. Compatibiliteitsbesluit en synchronisatietests nodig vóór activering.

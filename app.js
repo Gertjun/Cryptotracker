@@ -2325,10 +2325,43 @@ function notify(title,body){
     if(navigator.serviceWorker?.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,o));else new Notification(title,o);
   }}catch(e){}
 }
+// Typed alert evaluation is side-effect free; callers must explicitly opt in to persistence.
+function alertScopeExists(pf){return pf==='__all'?multiPf():pfList().some(p=>p.id===pf)}
+function extendedAlertValue(a,now=Date.now()){
+  const A=globalThis.CptFinancialAlerts,V=globalThis.CptFinancialValidation;
+  if(locked||!V.validAlert(a)||a.del||a.hit||transactionIntegrityError())return null;
+  if(a.kind==='movement'){
+    const q=quoteQuality(prices[a.coinId],now);
+    return A.movementPct({change:prices[a.coinId]?.ch24,quoteStatus:q.status});
+  }
+  if(!['position','portfolio-value','portfolio-change'].includes(a.kind)||!alertScopeExists(a.pf))return null;
+  return withPf(a.pf,()=>inEUR(()=>{
+    if(a.kind==='position'){
+      const c=computeCoin(a.coinId);
+      return A.positionPct({qty:c.qty,cost:c.cost,value:c.value,quoteStatus:quoteQuality(prices[a.coinId],now).status,incomplete:c.incomplete});
+    }
+    const p=portfolio(),txs=TX().filter(t=>txTime(t)<=now);
+    if(!txs.length)return null;
+    const cashKnown=!cashOpeningIssues(txs,now).length&&!cashFundingDiagnostics(txs,now).length;
+    const closing=A.portfolioValue({value:p.hasCash?p.total:p.value,missing:p.missing,incomplete:p.incomplete,stale:p.stale.length>0,cashKnown});
+    if(a.kind==='portfolio-value'||closing===null)return closing;
+    const from=now-DAY;
+    // Do not mistake external funding, trades, transfers or fees for market performance.
+    if(txs.some(t=>txTime(t)>from))return null;
+    const S={};coinIds().forEach(id=>S[id]=coinStates(id));
+    const o=snapshot(from,S,now),opening=p.hasCash?o.total:o.crypto;
+    // General historical valuation permits day-old quotes; for a 24h signal require
+    // an actual observation no more than one hour before the 24h boundary.
+    const complete=!o.unknown.length&&!o.missing.length&&o.coins.every(c=>{
+      const q=chartValuation(c.id,from,now);return q.status==='observed'&&Number.isFinite(q.ts)&&from-q.ts<=3600e3;
+    });
+    return A.portfolioChange({opening,closing,complete,unchanged:true});
+  }));
+}
 function checkAlerts(){
   let ch=false;
   for(const a of live(data.alerts)){
-    if(a.hit)continue;const q=quoteQuality(prices[a.coinId]),p=q.price;if(q.status!=='observed')continue;
+    if(a.hit||(a.kind!==undefined&&a.kind!=='price'))continue;const q=quoteQuality(prices[a.coinId]),p=q.price;if(q.status!=='observed')continue;
     if(a.dir==='above'?p>=a.price:p<=a.price){a.hit=a.mod=Date.now();ch=true;notify(`${a.name}: koers ${a.dir==='above'?'boven':'onder'} ${money(a.price)}`,`Huidige koers: ${money(p)}`)}
   }
   if(ch)saveData();
