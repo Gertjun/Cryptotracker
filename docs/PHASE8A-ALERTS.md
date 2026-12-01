@@ -21,3 +21,6 @@ Na v2-activatie: muntpagina + Uitgebreid (positie of marktbeweging); overzicht p
 
 ## Meldingsuitvoering
 Eenmalige hit/mod op inclusieve grens, uitsluitend op geldige actuele waarde, actieve v2 en uitgeschakelde privacy voor uitgebreide alerts. Generieke notificatie voor uitgebreide alerts en prijsalerts in privacy; details uitsluitend in app. Sinds vorige bezoek gebruikt getypeerde omschrijving en scopes. Geen achtergrondpush; gelijktijdige offline apparaten kunnen onafhankelijk melden vóór synchronisatie. Late actuele koersrespons na wijziging actieve data wordt verworpen. Browserregressie toegevoegd; uitvoering open.
+
+## Auditcorrecties
+Import bewaart v2 ook zonder typed records, vraagt bevestiging bij activatie uit back-up. Legacy restore behoudt hoogste versie. Core-herstel via UI blokkeert terugzetten van v1 nadat v2 actief is; v2-herstel vanuit v1 vereist bevestiging. Core-bestanden zelf ongewijzigd; concurrent herstel/sync nog te testen. W16 24h: reconstructie opening uit dezelfde CoinGecko marktrespons (actuele EUR-waarde / (1 + ch24/100)) bij ongewijzigde holdings/cash en volledige kasbasis. Geen afhankelijkheid van losse historische dagkoersen; uitkomst benadering, geen TWR. Ongeldige, ontbrekende of <= -100% beweging blokkeert; iedere transactie in 24h blokkeert. Tests nog open.

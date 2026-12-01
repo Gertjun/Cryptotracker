@@ -33,3 +33,18 @@ test('extended alerts trigger once, skip private mode and preserve legacy thresh
  });
  expect(x.privateHits).toEqual([false,false,true]);expect(x.all).toBe(true);expect(x.same).toBe(true);expect(x.notices).toHaveLength(3);expect(x.notices[0][0]).toBe('Prijsalert bereikt');expect(x.saves).toBe(2);expect(errors).toEqual([]);
 });
+
+test('W16 24h change uses matching EUR market quotes and rejects intervening funding',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  const now=Date.now();settings.pf='main';settings.privacy=false;UNIT_ON=false;
+  data.txs=[{id:'a',type:'buy',coinId:'bitcoin',symbol:'BTC',qty:1,price:100,fee:0,date:new Date(now-3*DAY).toISOString()}];
+  prices.bitcoin={price:110,ts:now,ch24:10};data.hist={};chartCache={};
+  const alert={kind:'portfolio-change',pf:'main',dir:'above',threshold:5};
+  const change=extendedAlertValue(alert,now);
+  prices.bitcoin.ch24=null;const missing=extendedAlertValue(alert,now);
+  prices.bitcoin.ch24=10;data.txs.push({id:'b',type:'buy',coinId:'bitcoin',qty:1,price:100,fee:0,date:new Date(now-DAY/2).toISOString()});
+  return {change,missing,withTrade:extendedAlertValue(alert,now)};
+ });
+ expect(x.change).toBeCloseTo(10,8);expect(x.missing).toBeNull();expect(x.withTrade).toBeNull();expect(errors).toEqual([]);
+});

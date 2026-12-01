@@ -2324,7 +2324,7 @@ function openExtendedAlert(c=null){
   <div class="field"><label for="a_threshold" id="a_threshold_label">Grens</label><input id="a_threshold" type="number" step="any" inputmode="decimal" required></div>
   <p class="hint" id="a_explain"></p><p class="hint">Eenmalige melding terwijl de app geopend en ontgrendeld is. Geen melding bij ontbrekende gegevens. Berekening in euro.</p>
   <button type="submit" class="btn" data-act="saveextalert">Alert opslaan</button></form>`);
-  const update=()=>{const k=$('#a_kind').value;$('#a_threshold_label').textContent=k==='portfolio-value'?'Grens (€)':'Grens (%)';$('#a_threshold').value='';$('#a_explain').textContent=k==='position'?'Ongerealiseerd resultaat tegenover resterende FIFO-kostprijs in '+pfName(pf)+'.':k==='movement'?'Koersverandering van de munt in 24 uur.':k==='portfolio-value'?'Totale waarde van '+pfName(pf)+', inclusief geregistreerde cash.':'Alleen bij betrouwbare koersen en geen transacties in de afgelopen 24 uur.';};
+  const update=()=>{const k=$('#a_kind').value;$('#a_threshold_label').textContent=k==='portfolio-value'?'Grens (€)':'Grens (%)';$('#a_threshold').value='';$('#a_explain').textContent=k==='position'?'Ongerealiseerd resultaat tegenover resterende FIFO-kostprijs in '+pfName(pf)+'.':k==='movement'?'Koersverandering van de munt in 24 uur.':k==='portfolio-value'?'Totale waarde van '+pfName(pf)+', inclusief geregistreerde cash.':'Geschat uit actuele EUR-koersen en hun 24-uursverandering; alleen zonder transacties in die periode.';};
   $('#a_kind').onchange=update;update();
 }
 function saveExtendedAlert(){
@@ -2388,13 +2388,14 @@ function extendedAlertValue(a,now=Date.now()){
     const from=now-DAY;
     // Do not mistake external funding, trades, transfers or fees for market performance.
     if(txs.some(t=>txTime(t)>from))return null;
-    const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-    const o=snapshot(from,S,now),opening=p.hasCash?o.total:o.crypto;
-    // General historical valuation permits day-old quotes; for a 24h signal require
-    // an actual observation no more than one hour before the 24h boundary.
-    const complete=!o.unknown.length&&!o.missing.length&&o.coins.every(c=>{
-      const q=chartValuation(c.id,from,now);return q.status==='observed'&&Number.isFinite(q.ts)&&from-q.ts<=3600e3;
-    });
+    // CoinGecko's EUR rolling 24h percentage and current quote share one market response.
+    // Reconstruct opening market value at unchanged holdings, not from stale daily archive.
+    let opening=p.hasCash?p.cash:0,complete=true;
+    for(const c of p.open){
+      const q=quoteQuality(prices[c.coinId],now),change=prices[c.coinId]?.ch24;
+      if(q.status!=='observed'||!Number.isFinite(change)||change<=-100||!Number.isFinite(c.value)){complete=false;break}
+      const prior=c.value/(1+change/100);if(!Number.isFinite(prior)||prior<0){complete=false;break}opening+=prior;
+    }
     return A.portfolioChange({opening,closing,complete,unchanged:true});
   }));
 }
@@ -3206,7 +3207,8 @@ async function importFile(e){
   const file=e.target.files[0];if(!file)return;
   try{const j=JSON.parse(await file.text()),err=backupValidationError(j);if(err){toast(err==='bestand'?'Ongeldig back-upbestand':'Ongeldig back-upbestand: '+err);return}
     if(isTooNew(j)){toast('Deze back-up is gemaakt met een nieuwere versie van de app. Vernieuw de app eerst.');return}
-    data=merge(data,{txs:j.txs,deleted:j.deleted||[],cfg:j.cfg,hist:j.hist,watch:j.watch,alerts:j.alerts,goals:j.goals,plans:j.plans,portfolios:j.portfolios,allocs:j.allocs});saveData();closeSheet();refreshPrices();render();toast(j.txs.length+' transacties geïmporteerd');
+    if(j.v===2&&!extendedAlertsEnabled()&&!confirm('Deze back-up gebruikt gegevensversie 2. Werk alle apparaten eerst bij. Doorgaan met importeren en activeren?'))return;
+    data=merge(data,{v:j.v||1,txs:j.txs,deleted:j.deleted||[],cfg:j.cfg,hist:j.hist,watch:j.watch,alerts:j.alerts,goals:j.goals,plans:j.plans,portfolios:j.portfolios,allocs:j.allocs});saveData();closeSheet();refreshPrices();render();toast(j.txs.length+' transacties geïmporteerd');
   }catch(err){toast('Ongeldig back-upbestand')}
 }
 
@@ -3395,7 +3397,7 @@ function restoreSnapshot(snap){
   const txs=keep.map((t,i)=>del.has(t.id)?{...t,id:t.id+'-r'+now.toString(36)+i,mod:now,created:t.created||now}:{...t,mod:now});
   const lists={};for(const k of ['watch','alerts','goals','plans','portfolios','allocs']){const sv=new Map((snap[k]||[]).map(x=>[x.id,x]));
     lists[k]=[...(snap[k]||[]).map(x=>({...x,mod:now})),...(data[k]||[]).filter(x=>!sv.has(x.id)).map(x=>({...x,del:true,mod:now}))]}
-  data={...data,txs,deleted:[...del],...lists,updated:now};
+  data={...data,v:Math.max(data.v||1,snap.v||1),txs,deleted:[...del],...lists,updated:now};
 }
 async function syncNow(silent){
   if(coreGateActive&&!coreMode)return;
@@ -3659,6 +3661,8 @@ document.addEventListener('click',e=>{
     case 'verpick':pickVersion(a.dataset.sha);break;
     case 'verrestore':
       if(coreMode&&verPick){
+        if(extendedAlertsEnabled()&&verPick.snap?.v!==2){toast('Deze oudere Core-versie gebruikt gegevensversie 1. Herstel is geblokkeerd om de versiegrens te behouden.');break}
+        if(!extendedAlertsEnabled()&&verPick.snap?.v===2&&!confirm('Deze versie activeert gegevensversie 2. Zijn alle apparaten bijgewerkt?'))break;
         const password=$('#core-ver-password')?.value||'';
         if(!password){toast('Vul het wachtwoord van deze versie in.');break}
         if(confirm('De Core-kluis terugzetten naar de versie van '+new Date(verPick.ts).toLocaleString('nl-NL',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'?')){
