@@ -542,15 +542,16 @@ function fetchChart(id,days,low){const key=id+'|'+days,c=chartCache[key];
   entry.promise=fetchChart0(id,days,low?()=>entry.low:false).finally(()=>{delete chartInflight[key]});
   return entry.promise}
 async function fetchChart0(id,days,low){
-  const key=id+'|'+days,c=chartCache[key];
+  const key=id+'|'+days,c=chartCache[key],owner=data,cacheOwner=chartCache;
   try{
     let r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=${days}`,low);
     if(!r.ok&&r.status!==429&&days==='max')r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=365`,low);
     if(!r.ok)throw new Error(r.status===429?BUSY:r.status===401?'CoinGecko-sleutel ongeldig':'Grafiek niet beschikbaar');
     const j=await r.json(),points=(Array.isArray(j.prices)?j.prices:[]).filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=Date.now()&&Number.isFinite(p[1])&&p[1]>0).sort((a,b)=>a[0]-b[0]);
     if(!points.length)throw new Error('Geen koersdata');
+    if(locked||data!==owner||chartCache!==cacheOwner)throw new Error('Actieve administratie gewijzigd');
     addHist(id,points);chartCache[key]={ts:Date.now(),pts:thin(points)};invalidateEstPts();saveCharts();return chartCache[key].pts;
-  }catch(e){if(c)return c.pts;throw e}   // bij een fout: laatst bekende grafiek tonen
+  }catch(e){if(!locked&&data===owner&&chartCache===cacheOwner&&c)return c.pts;throw e}   // bij een fout: laatst bekende grafiek tonen
 }
 
 /* ---------- weergave ---------- */
@@ -1082,10 +1083,10 @@ async function recoverReturnHistory(){
   if(!targets.length){toast('Geen aanvulbare historische koerspunten gevonden.');return}
   returnHistoryBusy=true;render();let completed=0;
   try{
-    for(const id of targets){if(locked||data!==originalData||!navigator.onLine)break;
-      try{await fetchChart(id,'365',true);completed++}catch(e){}
+    for(const id of targets){if(locked||settings.privacy||data!==originalData||!navigator.onLine)break;
+      try{await fetchChart(id,'365',true);if(!locked&&data===originalData)completed++}catch(e){}
     }
-  }finally{returnHistoryBusy=false;if(!locked&&data===originalData){render();toast('Koershistorie gecontroleerd: '+completed+' van '+targets.length+' aanvragen beschikbaar. Controleer resterende ontbrekende perioden.');}}
+  }finally{returnHistoryBusy=false;if(!locked){render();if(data===originalData&&!settings.privacy)toast('Koershistorie gecontroleerd: '+completed+' van '+targets.length+' aanvragen beschikbaar. Controleer resterende ontbrekende perioden.');}}
 }
 function returnRecoveryHTML(res,u){
   if(settings.privacy)return '';

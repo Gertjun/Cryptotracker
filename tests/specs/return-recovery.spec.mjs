@@ -46,3 +46,20 @@ test('W69 history recovery targets only held coins with missing recent boundary 
   });
   expect(x.targets).toEqual(['ethereum']);expect(errors).toEqual([]);
 });
+
+test('W69 late history response cannot write into another active vault',async({page})=>{
+  const errors=await openApp(page);
+  const x=await page.evaluate(async()=>{
+    const oldCg=cg,oldData=data,oldCache=chartCache,oldLocked=locked;
+    let resolve;cg=()=>new Promise(r=>resolve=r);
+    try{
+      locked=false;data={txs:[],hist:{},updated:0};chartCache={};
+      const pending=fetchChart0('w69-late','365',true).then(()=>false,()=>true);
+      data={txs:[],hist:{},updated:0};chartCache={};
+      resolve({ok:true,json:async()=>({prices:[[Date.now()-DAY,42]]})});
+      const rejected=await pending;
+      return {rejected,hist:Object.keys(data.hist),cache:Object.keys(chartCache)};
+    }finally{cg=oldCg;data=oldData;chartCache=oldCache;locked=oldLocked;}
+  });
+  expect(x.rejected).toBe(true);expect(x.hist).toEqual([]);expect(x.cache).toEqual([]);expect(errors).toEqual([]);
+});

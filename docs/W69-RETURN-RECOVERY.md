@@ -11,3 +11,5 @@ Tweede bundel: periodegegevens onderscheiden kasbasis, onbekende koers/bezit en 
 Derde bundel: gedeelde kasdiagnose per portefeuille (eerste ongedekte transactie, laagste geregistreerde stand); gebruikt door rapporten en rendementsmethoden. Herstelknop opent leeg stortingsconcept zonder vooraf ingevuld bedrag of automatische opslag. Twee browserregressies toegevoegd (kasbasis/FIFO en grafiekgaten). Werkelijke kasboekingen alleen uit afschriften. Tests nog niet uitgevoerd.
 
 Vierde bundel: handmatige historische koersaanvulling voor munten met niet-waargenomen periodegrenskoers binnen 365 dagen; alleen bestaande bezitsadministratie, unieke munt-ID's, bestaande fetchChart/queue/cache, geen hogere API-limieten. Geen gegarandeerd herstel van oude/ongeldige koersdata. Ook cumulatieve legenda en schaal gecorrigeerd. Browservalidatie open.
+
+Integratiecontrole: late grafiekrespons wordt verworpen als actieve data/cache-identiteit is veranderd of kluis vergrendeld. Herstelactie stopt ook bij privacy. Regressietest voor late respons toegevoegd; nog niet uitgevoerd.
