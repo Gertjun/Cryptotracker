@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.5.1 (1 dec 2026)';
+const APP_VERSION='5.6.0 (1 dec 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -430,7 +430,7 @@ async function refreshPrices(force){
       m:{ch1h:c.price_change_percentage_1h_in_currency,ch7:c.price_change_percentage_7d_in_currency,ch30:c.price_change_percentage_30d_in_currency,ch1y:c.price_change_percentage_1y_in_currency,cap:c.market_cap,rank:c.market_cap_rank,vol:c.total_volume,
          hi:c.high_24h,lo:c.low_24h,ath:c.ath,athPct:c.ath_change_percentage,athDate:c.ath_date,atl:c.atl,atlDate:c.atl_date,circ:c.circulating_supply,max:c.max_supply}}}
     for(const id of ids)if(!received.has(id)&&prices[id])prices[id]={...prices[id],unavailable:true};
-    cgState={s:received.size===ids.length?'ok':'err',msg:received.size===ids.length?'':'Niet alle koersen beschikbaar'};capturePendingWatchReferences();savePrices();checkAlerts();await refreshFx();render();saveVisit();
+    cgState={s:received.size===ids.length?'ok':'err',msg:received.size===ids.length?'':'Niet alle koersen beschikbaar'};capturePendingWatchReferences(Date.now(),received);savePrices();checkAlerts();await refreshFx();render();saveVisit();
   }catch(e){cgState={s:'err',msg:e.message||'Geen verbinding'};updBadges();if(force)toast(e.message||'Geen verbinding')}
   finally{priceBusy=false}
 }
@@ -506,7 +506,7 @@ function globalMarketCard(){
 }
 async function fetchPrice(id){
   const owner=data;if(locked)return null;
-  try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(locked||data!==owner)return null;if(r.ok&&Number.isFinite(j[id]?.[CUR])&&j[id][CUR]>0){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now(),sourceTs:null,unavailable:false});capturePendingWatchReferences();savePrices();return j[id][CUR]}}catch(e){}
+  try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(locked||data!==owner)return null;if(r.ok&&Number.isFinite(j[id]?.[CUR])&&j[id][CUR]>0){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now(),sourceTs:null,unavailable:false});capturePendingWatchReferences(Date.now(),new Set([id]));savePrices();return j[id][CUR]}}catch(e){}
   return null;
 }
 // Koersgeschiedenis wordt bewaard (versleuteld als de app-vergrendeling aan staat) en pas opnieuw
@@ -2239,9 +2239,9 @@ function captureWatchReference(w,now=Date.now()){
   Object.assign(w,{followPrice:q.price,followQuoteAt:q.ts,followMeasuredAt:now,mod:Math.max(now,(w.mod||0)+1)});
   return true;
 }
-function capturePendingWatchReferences(now=Date.now()){
+function capturePendingWatchReferences(now=Date.now(),ids=null){
   let changed=false;
-  for(const w of live(data.watch))if(w.followPending===true&&captureWatchReference(w,now)){delete w.followPending;changed=true}
+  for(const w of live(data.watch))if((!ids||ids.has(w.id))&&w.followPending===true&&captureWatchReference(w,now)){delete w.followPending;changed=true}
   if(changed)saveData();
 }
 function watchPerformance(w,now=Date.now()){

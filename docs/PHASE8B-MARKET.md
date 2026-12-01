@@ -7,7 +7,7 @@ Startbasis v5.5.1, main dd39f57f4052eb98aca381a4cbeecccb602d6249. Scope uit ROAD
 - W26: vast waarnemingsmoment en EUR-referentiekoers bij toevoegen; bestaande lijstitems zonder betrouwbare historische referentie niet stilzwijgend op nul zetten. Alleen een aantoonbare historische koers bij bekende toevoegdatum of expliciet nieuw meetmoment; compatibiliteit met bestaande gesynchroniseerde gegevens eerst controleren. Modificatietijd is geen bewezen toevoegdatum. Verwijderen/hernieuwd toevoegen expliciet afhandelen. Groen/rood en onbekend conform D86.
 - Geen wijziging aan Core-pin, productiegegevens, rendement of kaslogica. Eerst compatibiliteit en bestaande cache/synchronisatie inspecteren. Gerichte tests, vervolgens D85. Geen merge of publicatie zonder akkoord.
 
-Status: scope vastgesteld, implementatie open.
+Status: gebouwd, releasekandidaat v5.6.0; CI en acceptatie open.
 
 ## W25 implementatie
 CoinGecko /global via bestaande cg-queue, lage prioriteit, maximaal één refreshcyclus per uur (bestaande begrensde transportretries blijven). Publieke lokale cache maximaal 96 waarnemingen/3 dagen, bronmoment, oud/offline, valide waarden, geen vaultmutaties. EUR-marktwaarde; API levert 24h-marktverandering in USD, expliciet gelabeld (geen EUR-verandering geclaimd). Dominantieverschil in procentpunten bij bronmoment binnen 30 minuten van 24 uur geleden, werkelijke tijdafstand getoond. Overzichtblok verplaatsbaar/verbergbaar, ook bij lege portefeuille zichtbaar. Geen extra persoonlijke verzoekgegevens. Browsertest geschreven, nog niet uitgevoerd.
@@ -17,3 +17,6 @@ Optionele vlakke velden in bestaande watch-records (followedAt, followPending, f
 
 ## Compatibiliteit en regressies
 Optionele watchvelden blijven binnen huidige recordvorm en v1/v2-payload; Node-test voor pure validatie en JSON-roundtrip, browsergevallen voor vaste referentie, opnieuw volgen, ongeldige referentie, privacy en merge. Onbekende/malformed optionele referentie wordt niet gebruikt; geen blokkade van gehele kluis. Oude client die record wijzigt kan referentie verliezen of na opnieuw volgen oude referentie behouden (oude client kent meetsemantiek niet); daarom alle apparaten bijwerken voor gebruik van W26, geen gegevensversiemigratie of garantie van identieke mixed-version metingen. Bestaande fetchPrice-pad behouden met owner/lock-controle; mislukte publieke marktrefresh behoudt cache en wordt begrensd. Lege portefeuille heeft nu toegang tot Overzicht indelen. Syntaxis gecontroleerd; CI nog open.
+
+## Releasevoorbereiding
+Versiebump app/config/serviceworker/changelog conform release.py via GitHub API. Bij geslaagde koersaanvragen alleen referenties vastleggen voor daadwerkelijk ontvangen munten. Gerichte browsertests en payloadtest opgenomen. Geen nieuwe Core-versie of schema. Volledige validatie op de definitieve head conform D85. Geen merge/publicatie zonder toestemming.

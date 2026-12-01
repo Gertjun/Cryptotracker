@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 1 december 2026 · main v5.5.1 · fase 8B in ontwikkeling
+Bijgewerkt: 1 december 2026 · main v5.5.1 · releasekandidaat v5.6.0
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W70.
@@ -25,7 +25,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 5 – Risico en plannen | W65, W46, W43, W23 | Geaccepteerd op 60ee21d; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op dacc43c |
 | 6 – Rapportage | W66, W10, W4, W22 | Geaccepteerd op 2d9ceaf; fysieke acceptatie expliciet overgeslagen; main e410414 en Pages-deployment groen; W4 gedeeltelijk |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Geaccepteerd op 5595c05; main 713d3f5 en Pages groen; fysieke acceptatie expliciet overgeslagen; W50 gedeeltelijk |
-| 8 – Optioneel | W7, W18, W19, W25, W26, W29–W32, W35, W36, W38, W41, W42, W53 | 8A gepubliceerd; stabilisatie W69 functioneel geaccepteerd; 8B W25/W26 in ontwikkeling |
+| 8 – Optioneel | W7, W18, W19, W25, W26, W29–W32, W35, W36, W38, W41, W42, W53 | 8A gepubliceerd; stabilisatie W69 functioneel geaccepteerd; 8B W25/W26 gebouwd; releasevalidatie en acceptatie open |
 | Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
 
 ### W68 – Resultaatkleur portfoliografiek
