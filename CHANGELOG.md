@@ -2,12 +2,19 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.5.0 – 1 december 2026 (releasekandidaat)
+## 5.5.1 – 1 december 2026 (releasekandidaat)
+- Stabilisatie W69: groen/rood in FIFO-cryptoresultaattabel, stressscenario's en gemiddelde verkoopresultaten.
+- Beginsaldo €0 per portefeuille; chronologische negatieve kasconflicten per transactie met saldo vóór, mutatie, saldo na en directe bewerklink. Geen fictieve boekingen. Bestaande crypto-only kasstroombasis blijft behouden met expliciete waarschuwing.
+- Voorlopige XIRR bij historisch kasconflict en herstelde huidige kasstand; afzonderlijke voorlopige TWR/deel-drawdown vanaf daggrens na laatste kasherstel met betrouwbare openingswaardering. Volledige historie blijft geblokkeerd zolang conflict bestaat. Geen garantie op resultaat voor daadwerkelijke administratie.
+- Kalender en grafiek gebruiken gedeelde periodeberekening; expliciete FIFO-fallback bij kasconflict, onbekend en geschat onderscheiden. Geen verandering van Core, gegevensversie of syncpad.
+- Volledige CI en gebruikersacceptatie open. Fase 8B uitgesteld.
+
+## 5.5.0 – 1 december 2026
 - W69: bekende rendementsperioden zichtbaar bij ontbrekende gegevens; geen fictieve cumulatieve lijn. Afzonderlijk FIFO-cryptoresultaat exclusief cash; diagnose per portefeuille en handmatig herstel van echte kasboekingen. Gerichte aanvulling historische koersen binnen beschikbare API-dekking. Geen garantie op herstel van ontbrekende brondata; XIRR/TWR blijven onbekend bij ongeldige kasbasis.
 - W8/W16/W28: positie-, portefeuillewaarde-, portefeuillebeweging- en marktbewegingsalerts, eenmalig bij grensbereiking, EUR, betrouwbare koers en financiële basis vereist. 24h portefeuillebeweging is een benadering op basis van CoinGecko marktdata, uitsluitend zonder transacties in de periode.
 - Gegevensversie 2 uitsluitend na expliciete activering of geldige v2-gegevens; alle apparaten eerst bijwerken. Oudere versies kunnen v2 niet valideren. Geen automatische versieherkenning. Core 1.5.0, Core-schema 1 en syncpad ongewijzigd.
 - Geen achtergrondpush; gelijktijdige apparaten kunnen onafhankelijk melden. Uitgebreide alerts pauzeren in privacy; generieke notificaties.
-- Releasevalidatie en fysieke praktijkacceptatie W69 open. Geen merge/publicatie zonder akkoord.
+- Releasehead f98698d6ea5195a6604955fa3af0c567ceb309ff: Tests 46658211598 (91 Node, 320 browser geslaagd, 44 overgeslagen), Core 46658211599 groen. Gebruiker gaf toestemming voor merge/publicatie en eigen praktijktest achteraf; PR #98 gemerged op 3d08984d346b28079aa46e2159134c04319ae3d3. Praktijkbevindingen W69 en kleuren worden opgevolgd in 5.5.1.
 
 ## 5.4.0 – 1 december 2026
 - v5.4.0 geaccepteerd op 5595c05bfaa2fa1b0bbdf606054c3bf174187b90; Tests 46632425905 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46632425935 groen. Expliciet akkoord op beperkingen en overslaan fysieke praktijkacceptatie. PR #96 gemerged op 713d3f536baa60603b9b5170e1f4e5ef01a75a12 (identieke Git-tree); main Tests 46643789063, Core 46643789138, Pages 46643785568 geslaagd. Live browserversie niet onafhankelijk geverifieerd.

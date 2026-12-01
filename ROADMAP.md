@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 1 december 2026 · main v5.4.0 · releasekandidaat v5.5.0
+Bijgewerkt: 1 december 2026 · main v5.5.0 · releasekandidaat v5.5.1
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W70.
@@ -29,7 +29,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
 
 ### W69 – Herstel beschikbaarheid rendement
-Praktijkbevinding v5.4.0. Correcties gebouwd in v5.5.0; volledige automatische validatie en praktijkacceptatie vereist. Zie [W69](docs/W69-RETURN-RECOVERY.md). Geen fictieve openingskas.
+Praktijkbevinding v5.4.0; v5.5.0 technisch groen en gemerged, voorafgaande praktijkacceptatie expliciet overgeslagen. Gebruiker meldt ontbrekende resultaatkleuren en onvolledig herstel XIRR/TWR. Stabilisatie v5.5.1 eerst; fase 8B uitgesteld. Zie [W69](docs/W69-RETURN-RECOVERY.md). Geen fictieve openingskas.
 
 ### W68 – Resultaatkleur portfoliografiek
 Praktijkbevinding v5.0.0: waarde boven/onder inlegreferentie opnieuw herkenbaar in € Totaal en zoom, behoud gestippelde referentie, legenda en privacy. 5.0.1 technisch groen op 58dd9b9 en gemerged op 167ce3f. Vervolg 5.0.2: technisch groen op 8ac9b1b, Tests 46513979005 en Core 46513979039; gemerged op 755451e. Fysieke visuele controle niet onafhankelijk vastgesteld.

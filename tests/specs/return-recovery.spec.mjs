@@ -63,3 +63,57 @@ test('W69 late history response cannot write into another active vault',async({p
   });
   expect(x.rejected).toBe(true);expect(x.hist).toEqual([]);expect(x.cache).toEqual([]);expect(errors).toEqual([]);
 });
+
+test('zero opening cash exposes each worsening transaction and restores result colours',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.pf='main';settings.privacy=false;UNIT_ON=false;const now=Date.now(),start=pStart('month',now);
+  data.txs=[{id:'buy1',type:'buy',coinId:'bitcoin',qty:1,price:50,fee:0,date:new Date(now-4*DAY).toISOString()},{id:'buy2',type:'buy',coinId:'bitcoin',qty:1,price:20,fee:0,date:new Date(now-3*DAY).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(now-2*DAY).toISOString()}];
+  const before=JSON.stringify(data),issues=cashFundingDiagnostics(TX(),now),box=document.createElement('div');
+  box.innerHTML=cashRecoveryHTML(now)+returnRecoveryHTML([{ts:start,v:NaN,crypto:10,cashUnknown:true,unknownCoins:[],estimatedCoins:[]},{ts:start+DAY,v:NaN,crypto:-5,cashUnknown:true,unknownCoins:[],estimatedCoins:[]}],'day');
+  document.body.append(box);const cells=[...box.querySelectorAll('.return-recovery td')],colors=cells.map(c=>getComputedStyle(c).color),classes=cells.map(c=>c.className);const refs=['down','up'].map(k=>{const e=document.createElement('span');e.className=k;box.append(e);return getComputedStyle(e).color});
+  const links=[...box.querySelectorAll('.cash-conflicts [data-tx]')].map(e=>e.dataset.tx);box.remove();
+  return {conflicts:issues[0].conflicts.map(c=>[c.tx.id,c.before,c.delta,c.after]),links,colors,classes,refs,unchanged:JSON.stringify(data)===before};
+ });
+ expect(x.conflicts).toEqual([['buy1',0,-50,-50],['buy2',-50,-20,-70]]);expect(x.links).toEqual(['buy1','buy2']);expect(x.classes).toEqual(['m down','m up']);expect(x.colors[0]).not.toBe(x.colors[1]);expect(x.colors).toEqual(x.refs);expect(x.unchanged).toBe(true);expect(errors).toEqual([]);
+});
+
+test('historical cash conflict permits only explicitly provisional XIRR after cash recovery',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.pf='main';settings.privacy=false;UNIT_ON=false;const now=Date.now();
+  data.txs=[{id:'buy',type:'buy',coinId:'bitcoin',symbol:'BTC',name:'Bitcoin',qty:1,price:50,fee:0,date:new Date(now-10*DAY).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(now-8*DAY).toISOString()}];
+  prices.bitcoin={price:60,ts:now};invalidateEstPts();
+  const before=JSON.stringify(data),S={bitcoin:coinStates('bitcoin')},p=portfolio(),r=performanceReport(S,p,now),html=performanceCard(S,p,now),unchanged=before===JSON.stringify(data);
+  data.txs[1].amount=20;invalidateEstPts();
+  const blocked=performanceReport({bitcoin:coinStates('bitcoin')},portfolio(),now);
+  return {rate:r.xirr.rate,provisional:r.xirr.provisional,twr:r.twr.rate,draw:r.draw,conflict:r.cashConflict,html,unchanged,blocked:blocked.xirr.rate};
+ });
+ expect(x.rate).toBeCloseTo(Math.pow(1.1,365/8)-1,5);expect(x.provisional).toBe(true);expect(x.twr).toBeNull();expect(x.draw).toBeNull();expect(x.conflict).toBe(true);expect(x.html).toContain('XIRR · per jaar (voorlopig)');expect(x.unchanged).toBe(true);expect(x.blocked).toBeNull();expect(errors).toEqual([]);
+});
+
+test('partial TWR begins after final cash recovery without modifying recorded flows',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.pf='main';settings.privacy=false;UNIT_ON=false;const now=Date.now(),day=Math.floor(now/DAY)*DAY,first=day-3*DAY;
+  data.txs=[{id:'buy',type:'buy',coinId:'bitcoin',symbol:'BTC',name:'Bitcoin',qty:1,price:50,fee:0,date:new Date(first-2*DAY).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(first-DAY/2).toISOString()}];
+  data.hist={bitcoin:{}};for(let ts=first;ts<=day;ts+=DAY)data.hist.bitcoin[Math.floor(ts/DAY)]=[ts,50];
+  chartCache={};prices.bitcoin={price:60,ts:now};invalidateEstPts();
+  const before=JSON.stringify(data),S={bitcoin:coinStates('bitcoin')},p=portfolio(),r=performanceReport(S,p,now),html=performanceCard(S,p,now),unchanged=before===JSON.stringify(data);
+  data.txs[1].amount=20;invalidateEstPts();const blocked=partialPerformanceAfterConflict({bitcoin:coinStates('bitcoin')},now);
+  return {first,actual:r.partial?.first,rate:r.partial?.twr.rate,full:r.twr.rate,html,unchanged,blocked};
+ });
+ expect(x.actual).toBe(x.first);expect(x.rate).toBeCloseTo(.1,8);expect(x.full).toBeNull();expect(x.html).toContain('Rendement na kasconflict (voorlopig)');expect(x.unchanged).toBe(true);expect(x.blocked).toBeNull();expect(errors).toEqual([]);
+});
+
+test('calendar and period chart share half-open periods and keep crypto fallback explicitly separate',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.pf='main';settings.privacy=false;UNIT_ON=false;settings.calU='day';const now=Date.now(),day=pStart('day',now),before=pStart('day',day-1);
+  data.txs=[{id:'buy',type:'buy',coinId:'bitcoin',symbol:'BTC',name:'Bitcoin',qty:1,price:50,fee:0,date:new Date(before).toISOString()},{id:'deposit',type:'deposit',amount:100,fee:0,date:new Date(day).toISOString()}];
+  data.hist={bitcoin:{}};data.hist.bitcoin[Math.floor((day-1)/DAY)]=[day-1,55];prices.bitcoin={price:60,ts:now};chartCache={};invalidateEstPts();
+  const series=retSeries('day',2),range=retRange('day',before,day,now),box=document.createElement('div');box.innerHTML=calCard();
+  return {same:JSON.stringify(series)===JSON.stringify(range),values:range.map(r=>r.crypto),unknown:range.every(r=>!Number.isFinite(r.v)),text:box.textContent};
+ });
+ expect(x.same).toBe(true);expect(x.unknown).toBe(true);expect(x.values).toEqual([5,5]);expect(x.text).toContain('Cryptoresultaat exclusief cash (FIFO)');expect(errors).toEqual([]);
+});
