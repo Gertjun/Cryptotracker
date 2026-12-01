@@ -1062,7 +1062,7 @@ function retSeries(u,n){
 const ZN={day:90,week:52,month:36,year:99};
 function renderRetZoom(){
   const u=PU[settings.repRet]?settings.repRet:'month',[L,l]=PU[u],res=retSeries(u,ZN[u]),hc=hasCashTx();
-  const tot=res.reduce((s,r)=>s+r.v,0),best=res.reduce((a,r)=>r.v>a.v?r:a,res[0]),worst=res.reduce((a,r)=>r.v<a.v?r:a,res[0]),pos=res.filter(r=>r.v>0.005).length;
+  const complete=res.every(r=>Number.isFinite(r.v)),known=res.filter(r=>Number.isFinite(r.v)),tot=complete?res.reduce((s,r)=>s+r.v,0):NaN,best=known.reduce((a,r)=>!a||r.v>a.v?r:a,null),worst=known.reduce((a,r)=>!a||r.v<a.v?r:a,null),pos=known.filter(r=>r.v>0.005).length;
   const many=u==='day'?'dagen':u==='week'?'weken':u==='month'?'maanden':'jaar';
   let cum=0;const rows=res.map(r=>({...r,cum:cum+=r.v})).reverse();
   let z=$('#zoom'),fresh=!z;if(!z){z=document.createElement('dialog');z.id='zoom';z.className='zoom';z.setAttribute('aria-labelledby','zoomTitle');z.addEventListener('cancel',e=>{e.preventDefault();closeZoom()});document.body.appendChild(z);document.body.style.overflow='hidden';zoomReturn=rememberFocus()}
@@ -1071,9 +1071,9 @@ function renderRetZoom(){
   <div class="zstats">
     <div class="stat"><div class="label">Totaal (${res.length} ${many})</div><div class="val m ${cls(tot)}">${signed(tot)}</div></div>
     <div class="stat"><div class="label">Gemiddeld per ${l}</div><div class="val m ${cls(tot)}">${signed(tot/res.length)}</div></div>
-    <div class="stat"><div class="label">Beste ${l}</div><div class="val m up">${signed(best.v)}</div><div class="note-sm label">${pLabel(u,best.ts,true)}</div></div>
-    <div class="stat"><div class="label">Slechtste ${l}</div><div class="val m ${cls(worst.v)}">${signed(worst.v)}</div><div class="note-sm label">${pLabel(u,worst.ts,true)}</div></div>
-    <div class="stat"><div class="label">In de plus</div><div class="val">${pos} van ${res.length}</div><div class="note-sm label">${Math.round(pos/res.length*100)}% van de ${many}</div></div>
+    <div class="stat"><div class="label">Beste bekende ${l}</div><div class="val m up">${signed(best?.v)}</div><div class="note-sm label">${best?pLabel(u,best.ts,true):'Onbekend'}</div></div>
+    <div class="stat"><div class="label">Slechtste bekende ${l}</div><div class="val m ${cls(worst?.v)}">${signed(worst?.v)}</div><div class="note-sm label">${worst?pLabel(u,worst.ts,true):'Onbekend'}</div></div>
+    <div class="stat"><div class="label">In de plus</div><div class="val">${pos} van ${known.length} bekende</div><div class="note-sm label">${known.length?Math.round(pos/known.length*100)+'% van bekende '+many:'Onbekend'}</div></div>
   </div>
   <div class="card">${retChart(res.map((r,i)=>({v:r.v,label:(res.length-1-i)%(u==='day'?7:u==='week'?4:1)?'':pLabel(u,r.ts),title:`${pLabel(u,r.ts,true)}: ${signed(r.v)}`})),{h:360,id:'zchart',minW:res.length*(u==='day'?9:u==='week'?16:16)})}
   <div class="zlegend"><span><i></i>Resultaat per ${l}</span><span><i class="ln"></i>Cumulatief resultaat</span></div>
@@ -1088,21 +1088,22 @@ function niceStep(raw){const p=10**Math.floor(Math.log10(raw)),r=raw/p;return (r
 function retChart(items,o={}){
   const n=items.length;if(!n)return '';
   if(settings.privacy)return '<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p>';
-  if(items.some(i=>!Number.isFinite(i.v)))return '<p class="hint">Grafiek niet beschikbaar: koersinformatie onvolledig.</p>';
-  const H=o.h||200;let c=0;const cum=items.map(i=>c+=i.v);
-  let lo=Math.min(0,...items.map(i=>i.v),...cum),hi=Math.max(0,...items.map(i=>i.v),...cum);if(hi-lo<1e-9)hi=lo+1;
+  const known=items.filter(i=>Number.isFinite(i.v)),gaps=n-known.length;
+  if(!known.length)return '<p class="hint">Geen berekenbare perioden. Controleer koershistorie en openingskas bij Analyse → Administratie → Controle.</p>';
+  const H=o.h||200;let c=0;const cum=gaps?[]:items.map(i=>c+=i.v);
+  let lo=Math.min(0,...known.map(i=>i.v),...cum),hi=Math.max(0,...known.map(i=>i.v),...cum);if(hi-lo<1e-9)hi=lo+1;
   const pad=(hi-lo)*(n>6?0.28:0.14);if(hi>0)hi+=pad;if(lo<0)lo-=pad;   // ruimte voor de bedragen bij de staven
   const step=niceStep((hi-lo)/4),ticks=[];for(let t=Math.ceil(lo/step)*step;t<=hi+1e-9;t+=step)ticks.push(Math.abs(t)<step/1e6?0:t);
   lo=Math.min(lo,ticks[0]);hi=Math.max(hi,ticks[ticks.length-1]);
   const Y=v=>(hi-v)/(hi-lo)*100,y0=Y(0),w=100/n;
   const fmtT=v=>(v<0?'−':'')+'€ '+new Intl.NumberFormat('nl-NL',{maximumFractionDigits:step<1?2:0,minimumFractionDigits:step<1?2:0}).format(Math.abs(v));
-  const bars=items.map((it,i)=>{const v=it.v,a=Math.min(Y(v),y0),h=Math.abs(Y(v)-y0),lab=Math.abs(v)<0.005?'':cmp(v,true);
+  const bars=items.map((it,i)=>{const v=it.v;if(!Number.isFinite(v))return `<div class="cb" style="left:${(i*w).toFixed(4)}%;width:${w.toFixed(4)}%" title="${esc(it.title||'Onbekend')}"><span class="hint" style="position:absolute;top:45%;left:0;right:0;text-align:center">?</span></div>`;const a=Math.min(Y(v),y0),h=Math.abs(Y(v)-y0),lab=Math.abs(v)<0.005?'':cmp(v,true);
     return `<div class="cb" style="left:${(i*w).toFixed(4)}%;width:${w.toFixed(4)}%" title="${esc(it.title||'')}"><i class="${v>=0?'u':'d'}" style="top:${a.toFixed(3)}%;height:${Math.max(h,0.4).toFixed(3)}%"></i>
       ${lab?`<em class="m ${v>=0?'up':'down'}" style="${v>=0?`bottom:calc(${(100-a).toFixed(3)}% + 2px)`:`top:calc(${(a+h).toFixed(3)}% + 2px)`}">${lab}</em>`:''}</div>`}).join('');
   const pts=cum.map((v,i)=>`${((i+0.5)*w*10).toFixed(2)},${Y(v).toFixed(3)}`).join(' ');
-  const line=o.line===false?'':`<svg aria-hidden="true" focusable="false" class="cc-line" viewBox="0 0 1000 100" preserveAspectRatio="none"><polyline class="cpt-chart-primary" points="${pts}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  const line=o.line===false||gaps?'':`<svg aria-hidden="true" focusable="false" class="cc-line" viewBox="0 0 1000 100" preserveAspectRatio="none"><polyline class="cpt-chart-primary" points="${pts}" fill="none" stroke="var(--cpt-chart-primary)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <span class="cc-last m" style="top:${Y(cum[n-1]).toFixed(3)}%">${signed(cum[n-1])}</span>`;
-  return `<p class="sr-only">${esc(seriesAlt(items,o.alt||'Staafdiagram rendement met cumulatieve lijn'))}</p><div class="cc" style="--h:${H}px"><div class="cc-axis" aria-hidden="true">${ticks.map(t=>`<span class="m" style="top:${Y(t).toFixed(3)}%">${fmtT(t)}</span>`).join('')}</div>
+  return `${gaps?`<p class="hint">${known.length} van ${n} perioden berekenbaar. ? = onbekend; cumulatief resultaat niet beschikbaar.</p>`:''}<p class="sr-only">${esc(gaps?`${known.length} van ${n} perioden berekenbaar. Onbekende perioden zijn gemarkeerd; zie tabel.`:seriesAlt(items,o.alt||'Staafdiagram rendement met cumulatieve lijn'))}</p><div class="cc" style="--h:${H}px"><div class="cc-axis" aria-hidden="true">${ticks.map(t=>`<span class="m" style="top:${Y(t).toFixed(3)}%">${fmtT(t)}</span>`).join('')}</div>
   <div class="cc-scroll"${o.id?` id="${o.id}"`:''}><div style="min-width:${o.minW||0}px"><div class="cc-plot" aria-hidden="true">${ticks.map(t=>`<div class="cc-grid${t===0?' z':''}" style="top:${Y(t).toFixed(3)}%"></div>`).join('')}${bars}${line}</div>
   <div class="cc-x" aria-hidden="true">${items.map((it,i)=>it.label?`<span style="left:${((i+0.5)*w).toFixed(3)}%">${it.label}</span>`:'').join('')}</div></div></div></div>`;
 }
@@ -1411,14 +1412,14 @@ function performanceReport(S,p,now){
 function performanceCard(S,p,now){
   const heading='<div class="card rep-performance"><h2 class="h3">Rendementsmethoden</h2>';
   if(settings.privacy)return heading+'<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
-  const r=performanceReport(S,p,now),reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Openingskas of eerdere stortingen ontbreken.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
+  const r=performanceReport(S,p,now),issues=r.xirr.reason==='opening-cash'?cashOpeningIssues(TX(),now):[],reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Openingskas of eerdere stortingen ontbreken.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
   const row=(label,v,why,approx=false)=>`<div><span class="label">${label}</span><b class="${cls(v)}">${v==null?'–':(approx?'≈ ':'')+pct(v*100)}</b></div>${v==null?`<p class="hint">${reason(why)}</p>`:''}`;
   return heading+`<p class="hint">Sinds de eerste geregistreerde transactie, in euro.</p><div class="kv">
   ${row('XIRR · per jaar',r.xirr.rate,r.xirr.reason)}
   ${row('TWR · cumulatief',r.twr.rate,r.twr.reason,true)}
   ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
   ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
-  </div>${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  </div>${r.xirr.reason==='opening-cash'?`<p class="hint">${issues.length?issues.map(x=>esc(pfName(x.pf))+': eerste trade '+esc(fmtDate(new Date(txTime(x.trade)).toISOString()))+', eerste kasboeking '+esc(fmtDate(new Date(txTime(x.cash)).toISOString()))).join(' · '):'Een geregistreerd kassaldo wordt onderweg negatief.'} Controleer de echte stortingen en openingskas in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
   ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
   <p class="hint">TWR en drawdown zijn benaderingen; geen intradaywaardering. ${r.twr.estimated?'De reeks bevat geschatte of verouderde koersen.':''}</p></div>`;
 }
