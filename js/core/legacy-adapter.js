@@ -152,7 +152,7 @@ export function createLegacyStorageAdapter(vault) {
   let writeSequence = 0;
   const writeFailures = [];
 
-  function enqueue(job) {
+  function enqueue(job, fullSnapshot = true) {
     const sequence = ++writeSequence;
     const run = writes.then(job);
     // Houd de wachtrij bruikbaar na een fout, maar verlies de fout niet:
@@ -161,10 +161,10 @@ export function createLegacyStorageAdapter(vault) {
       () => {
         // Een latere volledige snapshot herstelt eerdere mislukte saves.
         for (let index = writeFailures.length - 1; index >= 0; index--) {
-          if (writeFailures[index].sequence < sequence) writeFailures.splice(index, 1);
+          if (writeFailures[index].sequence < sequence && (fullSnapshot || !writeFailures[index].fullSnapshot)) writeFailures.splice(index, 1);
         }
       },
-      (error) => { writeFailures.push({ sequence, error }); },
+      (error) => { writeFailures.push({ sequence, error, fullSnapshot }); },
     );
     return run;
   }
@@ -221,7 +221,7 @@ export function createLegacyStorageAdapter(vault) {
           throw new Error('Controle na opslaan mislukt: de Core-opslag is nog niet volledig bevestigd.');
         }
         return stored;
-      });
+      }, dataChanged);
     },
 
     saveChartCache(chartCache) {
@@ -242,7 +242,7 @@ export function createLegacyStorageAdapter(vault) {
           throw new Error('Controle na opslaan mislukt: de Core-opslag is nog niet volledig bevestigd.');
         }
         return stored.app.chartCache;
-      });
+      }, false);
     },
 
     load() {
