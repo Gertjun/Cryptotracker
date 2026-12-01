@@ -464,6 +464,46 @@ function fngCard(){
   <div class="fng-bar" role="meter" aria-label="Marktsentiment" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,now[1]))}" aria-valuetext="${esc(now[1]+' van 100: '+fngLabel(now))}"><i style="left:${Math.max(0,Math.min(100,now[1]))}%"></i></div>
   ${hist.length?`<dl class="fng-hist">${hist.map(([l,p])=>`<div><dt class="label">${l}</dt><dd>${p[1]} · ${fngLabel(p)}${arrow(p)}</dd></div>`).join('')}</dl>`:''}
   <p class="hint fng-src">Stemming in de cryptomarkt volgens <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">alternative.me</a>. Geen voorspelling.</p></section>`}
+/* ---------- W25: publieke wereldmarkt ---------- */
+const LS_GLOBAL_MARKET='cpt.global-market',MARKET_TTL=3600e3;
+let globalMarket=load(LS_GLOBAL_MARKET,{pts:[],received:0}),globalMarketBusy=false,globalMarketTried=-1e9;
+function validGlobalPoint(p,now=Date.now()){
+  return !!p&&Number.isFinite(p.ts)&&p.ts>0&&p.ts<=now&&Number.isFinite(p.cap)&&p.cap>0&&Number.isFinite(p.btc)&&p.btc>=0&&p.btc<=100&&(p.change===null||Number.isFinite(p.change)&&p.change>=-100);
+}
+function parseGlobalMarket(j,now=Date.now()){
+  const d=j?.data;if(!d)return null;
+  const p={ts:Number.isFinite(d.updated_at)?d.updated_at*1000:null,cap:d.total_market_cap?.eur,btc:d.market_cap_percentage?.btc,change:Number.isFinite(d.market_cap_change_percentage_24h_usd)&&d.market_cap_change_percentage_24h_usd>=-100?d.market_cap_change_percentage_24h_usd:null};
+  return validGlobalPoint(p,now)?p:null;
+}
+function globalMarketPoints(now=Date.now()){
+  return (Array.isArray(globalMarket?.pts)?globalMarket.pts:[]).filter(p=>validGlobalPoint(p,now)).sort((a,b)=>b.ts-a.ts);
+}
+function dominanceChange(pts){
+  if(!pts.length)return null;
+  const current=pts[0],target=current.ts-DAY;
+  const prior=pts.slice(1).filter(p=>Math.abs(p.ts-target)<=MARKET_TTL/2).sort((a,b)=>Math.abs(a.ts-target)-Math.abs(b.ts-target)||b.ts-a.ts)[0];
+  return prior?{value:current.btc-prior.btc,hours:(current.ts-prior.ts)/3600e3}:null;
+}
+function globalMarketOn(){return !homeBlocks().find(x=>x.k==='global')?.hide}
+async function refreshGlobalMarket(){
+  if(locked||!globalMarketOn()||globalMarketBusy||!navigator.onLine||document.hidden)return;
+  if(mono()-globalMarketTried<MARKET_TTL||Date.now()-globalMarket.received<MARKET_TTL)return;
+  globalMarketBusy=true;globalMarketTried=mono();const owner=data;
+  try{
+    const r=await cg('/global',true);if(!r.ok)return;const j=await r.json();if(locked||owner!==data)return;
+    const now=Date.now(),point=parseGlobalMarket(j,now);if(!point)return;
+    const old=globalMarketPoints(now);if(old.length&&point.ts<old[0].ts)return;
+    globalMarket={received:now,pts:[point,...old.filter(p=>p.ts!==point.ts&&p.ts>=now-3*DAY)].slice(0,96)};
+    try{localStorage.setItem(LS_GLOBAL_MARKET,JSON.stringify(globalMarket))}catch(e){}
+    const el=$('#globalMarketCard');if(el&&globalMarketOn())el.outerHTML=globalMarketCard();
+  }catch(e){}finally{globalMarketBusy=false}
+}
+function globalMarketCard(){
+  const pts=globalMarketPoints(),p=pts[0],delta=dominanceChange(pts),stale=p&&(!navigator.onLine||Date.now()-p.ts>=2*MARKET_TTL);
+  const number=v=>v.toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const body=p?`<div class="kv"><div><span class="label">Totale marktwaarde (EUR)</span><b class="m">${inEUR(()=>bigEur(p.cap))}</b></div><div><span class="label">Marktverandering 24 uur (USD)</span><b class="m ${cls(p.change)}">${pct(p.change)}</b></div><div><span class="label">Bitcoin-dominantie</span><b class="m">${number(p.btc)}%</b></div><div><span class="label">Dominantieverschil ≈ 24 uur</span><b class="m ${cls(delta?.value)}">${delta?(delta.value>0?'+':delta.value<0?'−':'')+number(Math.abs(delta.value))+' pp':'–'}</b></div></div><p class="hint">${stale?'Laatst bekende stand: ':'Meetmoment: '}${esc(fmtTs(p.ts))}.${delta?' Vergelijking over '+number(delta.hours)+' uur.':' Nog geen vergelijkbare dominantiemeting.'}</p>`:'<p class="hint">Marktgegevens nog niet beschikbaar.</p>';
+  return `<section class="card global-market" id="globalMarketCard" aria-labelledby="globalMarketH"><h2 class="h3" id="globalMarketH">Totale cryptomarkt</h2>${body}<p class="hint">Bron: <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Marktverandering is door CoinGecko in USD berekend; marktwaarde in EUR.</p></section>`;
+}
 async function fetchPrice(id){
   try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(r.ok&&Number.isFinite(j[id]?.[CUR])&&j[id][CUR]>0){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now(),sourceTs:null,unavailable:false});savePrices();return j[id][CUR]}}catch(e){}
   return null;
@@ -876,11 +916,11 @@ function syncBadge(){
 }
 function updBadges(){const si=$('#setSync');if(si){si.outerHTML=syncInfoHTML();updSetNav()}document.querySelectorAll('.sync').forEach((el,i)=>{const f=el===document.activeElement;el.outerHTML=syncBadge();if(f)document.querySelectorAll('.sync')[i]?.focus()});document.querySelectorAll('.header-sync').forEach(el=>{const f=el===document.activeElement;el.outerHTML=headerSyncHTML();if(f)document.querySelector('.header-sync')?.focus()})}   // status en focus in de hoofdbalk en instellingen bijwerken
 window.addEventListener('offline',()=>{updBadges();if(!locked)toast('Geen internet: je ziet de laatst bekende koersen')});
-window.addEventListener('online',()=>{updBadges();if(locked)return;toast('Weer online');refreshPrices();refreshFng();syncNow(true)});
+window.addEventListener('online',()=>{updBadges();if(locked)return;toast('Weer online');refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true)});
 /* ---------- Overzicht zelf indelen (wens W34) ---------- */
 // Blokken aan/uit en in een andere volgorde, per apparaat (settings.home = {order, hide}). De grafiek staat altijd bovenaan.
 // 'side' = bij de grafiek (laptop ernaast, telefoon eronder), 'main' = de lijsten eronder. Marktsentiment volgt settings.fng (D41).
-const HOME_BLOCKS=[{k:'alloc',n:'Verdeling',g:'side'},{k:'cash',n:'Cash',g:'side'},{k:'goals',n:'Doelen',g:'side'},{k:'fng',n:'Marktsentiment',g:'side'},
+const HOME_BLOCKS=[{k:'alloc',n:'Verdeling',g:'side'},{k:'cash',n:'Cash',g:'side'},{k:'goals',n:'Doelen',g:'side'},{k:'fng',n:'Marktsentiment',g:'side'},{k:'global',n:'Totale cryptomarkt',g:'side'},
   {k:'kv',n:'Cijfers (tablet en laptop)',g:'side'},{k:'hold',n:'Bezittingen',g:'main'},{k:'closed',n:'Gesloten posities',g:'main'},{k:'watch',n:'Volglijst',g:'main'}];
 function homeBlocks(){const h=settings.home||{},by=Object.fromEntries(HOME_BLOCKS.map(x=>[x.k,x])),hide=new Set(h.hide||[]);
   const keys=(h.order||[]).filter(k=>by[k]);
@@ -910,7 +950,7 @@ function renderHome(){
   $('#topbar').innerHTML=topbarHTML(null);
   const p=portfolio();
   if(!TX().length){
-    $('#view').innerHTML=`<div class="empty"><b>Nog geen investeringen</b>Tik op + om je eerste aankoop toe te voegen.<br>Koersen worden automatisch opgehaald.${coreMode||settings.gh.token?'':'<br><button type="button" class="link-lg link" data-act="pairopen">Al in gebruik op een ander apparaat? Koppelcode invoeren</button>'}</div>${watchSection()}`;return;
+    $('#view').innerHTML=`<div class="empty"><b>Nog geen investeringen</b>Tik op + om je eerste aankoop toe te voegen.<br>Koersen worden automatisch opgehaald.${coreMode||settings.gh.token?'':'<br><button type="button" class="link-lg link" data-act="pairopen">Al in gebruik op een ander apparaat? Koppelcode invoeren</button>'}</div>${globalMarketOn()?globalMarketCard():''}${watchSection()}`;return;
   }
   const mode=settings.plMode;
   const plV=mode==='24h'?p.ch24:p.unreal,plP=mode==='24h'?p.ch24Pct:p.unrealPct;
@@ -935,7 +975,7 @@ function renderHome(){
     <div><span class="label">Laatste 24 uur</span><b class="${cls(p.ch24)}"><span class="m">${signed(p.ch24)}</span> <small>${pct(p.ch24Pct)}</small></b></div>
     <div><span class="label">Gerealiseerd</span><b class="m ${cls(p.realized)}">${signed(p.realized)}</b></div>
     <div><span class="label">Open posities</span><b>${p.open.length}</b></div></div>`;
-  const BL=homeBlocksHTML({alloc:()=>settings.privacy?'<div class="card cpt-allocation"><h2 class="h3">Portefeuilleverdeling</h2><p class="hint">Persoonlijke verdeling verborgen in privacymodus.</p></div>':p.missing||p.incomplete?'<div class="card hint">Verdeling onbekend: niet alle koersen beschikbaar.</div>':tot>0?`<div class="card cpt-allocation"><h2 class="h3">Portefeuilleverdeling</h2><div class="alloc-bar" aria-hidden="true">${segs.map(s=>`<div style="flex:${s.v};background:${s.col}"></div>`).join('')}</div><ul class="legend cpt-allocation-legend">${segs.map(s=>`<li><i aria-hidden="true" style="background:${s.col}"></i><span>${esc(s.n)}</span><b>${(s.v/tot*100).toFixed(1).replace('.',',')}%</b></li>`).join('')}</ul></div>`:'',cash:cashCard,goals:()=>inEUR(()=>goalsCard(true)),fng:fngCard,kv,
+  const BL=homeBlocksHTML({alloc:()=>settings.privacy?'<div class="card cpt-allocation"><h2 class="h3">Portefeuilleverdeling</h2><p class="hint">Persoonlijke verdeling verborgen in privacymodus.</p></div>':p.missing||p.incomplete?'<div class="card hint">Verdeling onbekend: niet alle koersen beschikbaar.</div>':tot>0?`<div class="card cpt-allocation"><h2 class="h3">Portefeuilleverdeling</h2><div class="alloc-bar" aria-hidden="true">${segs.map(s=>`<div style="flex:${s.v};background:${s.col}"></div>`).join('')}</div><ul class="legend cpt-allocation-legend">${segs.map(s=>`<li><i aria-hidden="true" style="background:${s.col}"></i><span>${esc(s.n)}</span><b>${(s.v/tot*100).toFixed(1).replace('.',',')}%</b></li>`).join('')}</ul></div>`:'',cash:cashCard,goals:()=>inEUR(()=>goalsCard(true)),fng:fngCard,global:globalMarketCard,kv,
     hold:()=>`<div class="list-head"><h2>Bezittingen</h2>
     ${sorted.length?'<button type="button" class="link only-d" data-act="hcols">Kolommen aanpassen</button>':''}
     <label class="sr-only" for="sortSel">Sorteer bezittingen op</label><select id="sortSel" data-act="sort" class="only-m"><option value="value"${settings.sort==='value'?' selected':''}>Waarde</option><option value="pl"${settings.sort==='pl'?' selected':''}>Winst/verlies %</option><option value="plabs"${settings.sort==='plabs'?' selected':''}>Winst/verlies €</option><option value="name"${settings.sort==='name'?' selected':''}>Naam</option></select></div>
@@ -3800,7 +3840,7 @@ document.addEventListener('click',e=>{
       data.deleted=[...new Set([...data.deleted,...data.txs.map(t=>t.id)])];data.txs=[];saveData();closeSheet();location.hash='';render();toast('Alles gewist');break;
   }
 });
-document.addEventListener('change',e=>{if(e.target.dataset.hblk){const bl=homeBlocks(),x=bl.find(b=>b.k===e.target.dataset.hblk);if(x){if(x.k==='fng'){settings.fng=e.target.checked;if(e.target.checked)refreshFng()}x.hide=!e.target.checked;setHomeBlocks(bl);render()}return}if(e.target.dataset.hcol){const cols=holdCols(),x=cols.find(c=>c.k===e.target.dataset.hcol);if(x){x.hide=!e.target.checked;setHoldCols(cols);render();if(x.k==='ch4h'&&!x.hide)need4h()}return}if(e.target.dataset.act==='cmpsel'){const ids=[0,1,2].map(i=>$('#cmp_'+i)?.value||'');settings.cmpIds=ids;saveSettings();keepFocus(()=>inEUR(renderReports));return}if(e.target.dataset.act==='bench'){settings.bench=e.target.value;saveSettings();renderReports();return}if(e.target.dataset.act==='sort'){settings.sort=e.target.value;saveSettings();render()}});
+document.addEventListener('change',e=>{if(e.target.dataset.hblk){const bl=homeBlocks(),x=bl.find(b=>b.k===e.target.dataset.hblk);if(x){if(x.k==='fng'){settings.fng=e.target.checked;if(e.target.checked)refreshFng()}x.hide=!e.target.checked;setHomeBlocks(bl);render();if(x.k==='global'&&!x.hide)refreshGlobalMarket()}return}if(e.target.dataset.hcol){const cols=holdCols(),x=cols.find(c=>c.k===e.target.dataset.hcol);if(x){x.hide=!e.target.checked;setHoldCols(cols);render();if(x.k==='ch4h'&&!x.hide)need4h()}return}if(e.target.dataset.act==='cmpsel'){const ids=[0,1,2].map(i=>$('#cmp_'+i)?.value||'');settings.cmpIds=ids;saveSettings();keepFocus(()=>inEUR(renderReports));return}if(e.target.dataset.act==='bench'){settings.bench=e.target.value;saveSettings();renderReports();return}if(e.target.dataset.act==='sort'){settings.sort=e.target.value;saveSettings();render()}});
 $('#btnAdd').onclick=()=>{const m=location.hash.match(/^#coin\/(.+)$/);openTx(m?{coinId:decodeURIComponent(m[1])}:{})};
 window.addEventListener('hashchange',()=>{closeZoom();window.scrollTo(0,0);render()});
 // Plusknop opzij bij omlaag scrollen (dekt dan geen knoppen of totalen af), terug bij omhoog scrollen of bovenaan
@@ -3850,16 +3890,16 @@ document.addEventListener('visibilitychange',()=>{
   if(hiddenAt&&Date.now()-hiddenAt>3600e3&&getVisit(curPf())){prevVisit={...getVisit(curPf())};sinceDismissed=false}
   const al=lockCfg?.autoLock??5;
   if(lockCfg&&!locked&&hiddenAt&&al>=0&&Date.now()-hiddenAt>=al*60000){lockNow();return}
-  refreshPrices();refreshFng();syncNow(true);
+  refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true);
 });
-setInterval(()=>{if(!document.hidden){refreshPrices();refreshFng()}},60000);
+setInterval(()=>{if(!document.hidden){refreshPrices();refreshFng();refreshGlobalMarket()}},60000);
 setInterval(()=>{if(!document.hidden)syncNow(true)},5*60000);
 setInterval(()=>{if(!document.hidden)collectHistory()},6*3600e3);
 
 let histTimer=null;
 function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList.remove('locked');if(transactionIntegrityError()){render();return}navigator.storage?.persist?.().catch(()=>{});if(settings.unit&&settings.unit!=='EUR')refreshFx().then(ensureBtcHist).then(()=>render());prevVisit=getVisit(curPf())?{...getVisit(curPf())}:null;sinceDismissed=false;migrateAccounts();clearTimeout(histTimer);histTimer=setTimeout(collectHistory,8000);
   if(settings.gh.cgKey){if(!data.cfg?.cgKey){data.cfg=updateConfigField(data.cfg,'cgKey',settings.gh.cgKey);saveData()}settings.gh.cgKey='';saveSettings()}
-  render();refreshPrices();refreshFng();syncNow(true)}
+  render();refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true)}
 window.CryptoPortfolioLegacy=Object.freeze({
   snapshot:()=>({data:structuredClone(data),settings:structuredClone(settings),prices:structuredClone(prices),visit:settings.visit??null,chartCache:structuredClone(chartCache)}),
   // Eenmalige legacy-import: uitsluitend GET; de oude remote wordt nooit aangepast.

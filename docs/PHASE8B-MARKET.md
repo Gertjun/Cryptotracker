@@ -8,3 +8,6 @@ Startbasis v5.5.1, main dd39f57f4052eb98aca381a4cbeecccb602d6249. Scope uit ROAD
 - Geen wijziging aan Core-pin, productiegegevens, rendement of kaslogica. Eerst compatibiliteit en bestaande cache/synchronisatie inspecteren. Gerichte tests, vervolgens D85. Geen merge of publicatie zonder akkoord.
 
 Status: scope vastgesteld, implementatie open.
+
+## W25 implementatie
+CoinGecko /global via bestaande cg-queue, lage prioriteit, maximaal één refreshcyclus per uur (bestaande begrensde transportretries blijven). Publieke lokale cache maximaal 96 waarnemingen/3 dagen, bronmoment, oud/offline, valide waarden, geen vaultmutaties. EUR-marktwaarde; API levert 24h-marktverandering in USD, expliciet gelabeld (geen EUR-verandering geclaimd). Dominantieverschil in procentpunten bij bronmoment binnen 30 minuten van 24 uur geleden, werkelijke tijdafstand getoond. Overzichtblok verplaatsbaar/verbergbaar, ook bij lege portefeuille zichtbaar. Geen extra persoonlijke verzoekgegevens. Browsertest geschreven, nog niet uitgevoerd.
