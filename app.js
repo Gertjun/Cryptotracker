@@ -3189,6 +3189,7 @@ function coreSyncStatus(){
   if(syncState.s==='err')return {state:'err',label:'Synchronisatie mislukt'};
   if(info.enabled!==true)return {state:'off',label:'Uitgeschakeld'};
   if(info.configured!==true)return {state:'err',label:'Instellingen onvolledig'};
+  if(syncState.s==='pending'||info.dirty===true)return {state:'off',label:'Lokale wijzigingen nog niet gesynchroniseerd'};
   if(syncState.s==='ok'||info.lastSyncAt)return {state:'ok',label:'Gesynchroniseerd'};
   return {state:'off',label:'Nog niet gesynchroniseerd'};
 }
