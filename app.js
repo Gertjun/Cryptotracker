@@ -1541,6 +1541,21 @@ function exportClosing(){
   const rows=[['Portefeuille','Begin inclusief','Einde exclusief','Voorlopig','Beginwaarde EUR','Eindwaarde EUR','Netto-inleg EUR','Resultaat EUR','Kosten EUR','Overboekingen met netwerkkosten','Transacties','Gegevenskwaliteit'],[pfName(curPf()),date(s.start),r.provisional?new Date(s.end).toISOString():date(s.end),r.provisional?'Ja':'Nee',dec(s.opening),dec(s.closing),dec(s.net),dec(s.result),dec(s.fees),s.networkFees,s.count,s.quality]];
   download('crypto-afsluiting-'+sel.unit+'-'+sel.at+'.csv','\ufeff'+rows.map(row=>row.map(quote).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
+function receiveClassification(note){const m=/^\[(staking|airdrop|other)\](?:\s|$)/.exec(note||'');return m?m[1]:''}
+function receiveNote(kind,note){const clean=(note||'').replace(/^\[(staking|airdrop|other)\](?:\s+|$)/,'').trim();return ['staking','airdrop','other'].includes(kind)?'['+kind+']'+(clean?' '+clean:''):clean}
+function stakingCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Staking-overzicht</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  const now=Date.now(),received=TX().filter(t=>t.type==='receive'&&txTime(t)<=now),unclassified=received.filter(t=>!receiveClassification(t.note)),rows=received.map(t=>{
+    const ts=txTime(t),q=chartValuation(t.coinId,ts,now);
+    return {type:t.type,classification:receiveClassification(t.note),coinId:t.coinId,year:new Date(ts).getFullYear(),qty:t.qty,price:q.price,status:q.status};
+  });
+  const result=globalThis.CptFinancialReporting.stakingSummary(rows);
+  const label=id=>{const t=received.find(t=>t.coinId===id);return (t?.symbol||id).toUpperCase()};
+  return `<div class="card staking-report"><h2 class="h3">Staking-overzicht</h2><p class="hint">Alleen expliciet als staking aangeduide ontvangsten. Eurowaarde op ontvangstdatum; geen wijziging van de FIFO-kostprijs.</p>
+  ${result?.length?`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Stakingbeloningen per munt en jaar</caption><tr><th scope="col">Jaar</th><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Waarde bij ontvangst</th></tr>${result.sort((a,b)=>b.year-a.year||a.coinId.localeCompare(b.coinId)).map(r=>`<tr><td>${r.year}</td><th scope="row">${esc(label(r.coinId))}</th><td class="m">${qtyf(r.qty)}</td><td class="m">${r.value===null?'Onbekend':(r.quality==='estimated'?'≈ ':'')+money(r.value,2)}</td></tr>`).join('')}</table></div>`:'<p class="hint">Nog geen expliciet geregistreerde stakingbeloningen.</p>'}
+  ${unclassified.length?`<details><summary>${unclassified.length} niet-ingedeelde ontvangsten</summary><p class="hint">Controleer de soort ontvangst. Bestaande notities worden niet automatisch geclassificeerd.</p>${unclassified.map(t=>`<p><button type="button" class="link" data-act="classifyreceive" data-id="${esc(t.id)}">${esc(label(t.coinId))} · ${esc(fmtDate(t.date))} · ${qtyf(t.qty)}</button> ${esc(t.note||'')}</p>`).join('')}</details>`:''}
+  <p class="hint">Stakingrendement onbekend: de administratie bevat geen afzonderlijke historie van het daadwerkelijk gestakete aantal.</p></div>`;
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1556,7 +1571,7 @@ function renderReports(){
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
   if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3)+ord0(portfolioComparisonCard(),5));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
   if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
-  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(closingCard(),1)+ord0(repAccCard(),3)+ord0(checkCard(),5),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
+  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(closingCard(),1)+ord0(repAccCard(),3)+ord0(checkCard(),5),ord0(repJanCard(),2)+ord0(stakingCard(),4)+ord0(exportCard(),6));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
   const metric=o=>hasCash?o.total-o.dep:o.crypto-o.inv+o.real;   // resultaat tot dan toe (stortingen/aankopen tellen niet als winst)
@@ -2685,7 +2700,7 @@ function openTx(opts={}){
   else if(opts.coinId){const c=computeCoin(opts.coinId);coin={id:opts.coinId,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image}}
   form={id:t?.id,coin,type:t?.type||opts.type||'buy',amount:t?.amount!=null?plainNum(t.amount):'',qty:t?.qty!=null?plainNum(t.qty):'',price:t&&!isOther(t.type)&&t.price!=null?plainNum(t.price):'',
     total:t&&t.qty&&!isOther(t.type)?plainNum(Math.round(txTotal(t)*100)/100):'',fee:t?.fee?plainNum(t.fee):opts.fee>0?plainNum(Math.round(opts.fee*100)/100):'',feeQty:t?.feeQty?plainNum(t.feeQty):'',
-    acct:t?(t.acct||''):(opts.acct||settings.lastAcct||topAcct()),to:t?.to||'',date:t?.date||opts.date||nowLocal(),plan:opts.plan||null,note:t?.note||'',pf:t?pfOf(t):(opts.pf||pfNew()),edits:t?['qty','price']:[]};
+    acct:t?(t.acct||''):(opts.acct||settings.lastAcct||topAcct()),to:t?.to||'',date:t?.date||opts.date||nowLocal(),plan:opts.plan||null,note:t?.type==='receive'?receiveNote('',t.note):t?.note||'',receiveKind:t?.type==='receive'?receiveClassification(t.note):'',pf:t?pfOf(t):(opts.pf||pfNew()),edits:t?['qty','price']:[]};
   if(coin&&!t&&prices[coin.id]?.price){form.price=plainNum(prices[coin.id].price);form.edits=['price']}
   if(opts.price>0){form.price=plainNum(+(+opts.price).toPrecision(10));form.edits=['price']}
   if(opts.total){form.total=(Math.round(opts.total*100)/100).toFixed(2).replace('.',',');form.edits=['total',...form.edits]}
@@ -2707,7 +2722,7 @@ function renderTxSheet(){
     <p class="hint">${f.type==='deposit'?'Geld dat je naar je broker hebt overgemaakt.':'Geld dat je van je broker terug naar je bank hebt gehaald.'} Eventuele kosten gaan van je cash af.</p>
     <div class="two">${dateF}${feeF}</div>${acctF('f_acct','Broker / wallet',f.acct)}`;
   else if(f.type==='receive')body=`${coinPick}<div class="field"><label for="f_qty">Aantal ontvangen</label><input type="text" id="f_qty" inputmode="decimal" value="${esc(f.qty)}" placeholder="0"></div>
-    <p class="hint">Voor staking-beloningen, airdrops en andere munten die je zonder te betalen krijgt. Ze tellen mee in je bezit met een aankoopprijs van € 0.</p>
+    <div class="field"><label for="f_receive_kind">Soort ontvangst</label><select id="f_receive_kind">${[['','Niet ingedeeld'],['staking','Stakingbeloning'],['airdrop','Airdrop'],['other','Andere ontvangst']].map(([k,label])=>`<option value="${k}"${f.receiveKind===k?' selected':''}>${label}</option>`).join('')}</select></div><p class="hint">Ontvangen munten behouden een aankoopprijs van € 0. De soort ontvangst wordt als herkenbare code in de notitie bewaard.</p>
     ${dateF}${acctF('f_acct','Broker / wallet',f.acct)}`;
   else if(f.type==='transfer')body=`${coinPick}<div class="two"><div class="field"><label for="f_qty">Aantal verstuurd</label><input type="text" id="f_qty" inputmode="decimal" value="${esc(f.qty)}" placeholder="0"></div>
     <div class="field"><label for="f_feeq">Netwerkkosten (${sym||'munt'})</label><input type="text" id="f_feeq" inputmode="decimal" value="${esc(f.feeQty)}" placeholder="0"></div></div>
@@ -2758,7 +2773,7 @@ async function searchCoins(q,attr='pick'){
 }
 function readForm(){
   const v=(id,k)=>{const el=$('#'+id);if(el)form[k]=el.value};v('f_pf','pf');
-  v('f_qty','qty');v('f_price','price');v('f_total','total');v('f_amount','amount');v('f_fee','fee');v('f_feeq','feeQty');v('f_acct','acct');v('f_to','to');v('f_date','date');v('f_note','note');
+  v('f_qty','qty');v('f_price','price');v('f_total','total');v('f_amount','amount');v('f_fee','fee');v('f_feeq','feeQty');v('f_acct','acct');v('f_to','to');v('f_date','date');v('f_note','note');v('f_receive_kind','receiveKind');
 }
 function saveTx(){
   readForm();const f=form;
@@ -2776,7 +2791,7 @@ function saveTx(){
     if(!f.coin)return fieldErr('f_search','Kies eerst een munt');
     const coin={coinId:f.coin.id,name:f.coin.name,symbol:f.coin.symbol,image:f.coin.image},qty=num(f.qty);
     if(!(qty>0))return fieldErr('f_qty','Vul een aantal in');
-    if(f.type==='receive')tx={...base,...coin,qty,price:0,fee:0};
+    if(f.type==='receive')tx={...base,...coin,qty,price:0,fee:0,note:receiveNote(f.receiveKind,f.note)};
     else if(f.type==='transfer'){
       const feeQty=f.feeQty?num(f.feeQty):0,to=(f.to||'').trim();
       if(!(feeQty>=0)||feeQty>=qty)return fieldErr('f_feeq','Netwerkkosten zijn ongeldig');
@@ -3484,6 +3499,7 @@ document.addEventListener('click',e=>{
     case 'plmode':settings.plMode=settings.plMode==='24h'?'total':'24h';saveSettings();render();break;
     case 'changecoin':readForm();form.coin=null;renderTxSheet();break;
     case 'savetx':saveTx();break;
+    case 'classifyreceive':if(!settings.privacy){const t=TX().find(x=>x.id===a.dataset.id&&x.type==='receive');if(t)openTx({txId:t.id})}break;
     case 'txreset':{txf={q:'',type:'all',coin:'all',year:'all',acct:'all'};txLimit=100;for(const key of ['q','coin','year','acct']){const el=$('#tf_'+key);if(el)el.value=txf[key]}fillTxs();$('#tf_q')?.focus();break}
     case 'txmore':txLimit+=100;fillTxs();break;
     case 'deltx':deleteTx();break;
