@@ -13,3 +13,9 @@ Acceptatie: volledige Tests en Core op actuele bronhead; timingbijlagen beoordel
 Bronvalidatie op 009f0256e100bf152c3896b9e63c5bcce2d42774: Tests 46631465775 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald); Core 46631465757 geslaagd. Alle 14 nieuwe browseruitvoeringen groen. Fysieke acceptatie en releasevalidatie open. Tijdmetingen in testrapport 15478208446 nog niet uitgelezen.
 Correctie legacy-cleanup: bestaande versleutelde herstelbestanden en gemigreerde cache blijven gecontroleerd; lege nieuwe respons mag geen cache-item opleveren.
 Releasekandidaat v5.4.0; volledige CI opnieuw vereist.
+
+## Definitieve acceptatie
+v5.4.0 geaccepteerd op 5595c05bfaa2fa1b0bbdf606054c3bf174187b90; Tests 46632425905 (84/84 Node, 306 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46632425935 groen. Expliciet akkoord op beperkingen en overslaan fysieke praktijkacceptatie. PR #96 gemerged op 713d3f536baa60603b9b5170e1f4e5ef01a75a12 (identieke Git-tree); main Tests 46643789063, Core 46643789138, Pages 46643785568 geslaagd. Live browserversie niet onafhankelijk geverifieerd.
+
+W67, 500 tijdpunten en vier cacheperioden per munt, 10/25/50 munten: telefoonprofiel 26→8, 144→13, 595→35 ms; laptopprofiel 35→7, 157→13, 608→32 ms. Alle waarderingen exact gelijk; eenmalige synthetische CI-metingen, geen fysieke apparaattest of totale laadtijd.
+W50 gedeeltelijk; koude start niet bewezen versneld.

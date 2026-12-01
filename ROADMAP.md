@@ -3,10 +3,10 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 1 december 2026 · main v5.3.0; releasekandidaat v5.4.0
+Bijgewerkt: 1 december 2026 · main v5.4.0 · releasekandidaat v5.5.0
 
 **Zo werkt deze lijst**
-- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W69.
+- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W70.
 - Wordt een punt gebouwd of afgerond, dan verdwijnt het hier (`python3 tools/wish.py W3`). In de [changelog](CHANGELOG.md) staat dan bij die versie "(wens W3)", zodat je kunt terugvinden wat ervan is geworden.
 
 ---
@@ -24,9 +24,12 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Geaccepteerd op e642141; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op ea5f170; Pages niet geverifieerd |
 | 5 – Risico en plannen | W65, W46, W43, W23 | Geaccepteerd op 60ee21d; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op dacc43c |
 | 6 – Rapportage | W66, W10, W4, W22 | Geaccepteerd op 2d9ceaf; fysieke acceptatie expliciet overgeslagen; main e410414 en Pages-deployment groen; W4 gedeeltelijk |
-| 7 – Prestaties en gemak | W67, W6, W33, W50 | Bronvalidatie groen op 009f025; releasevalidatie open; W50 gedeeltelijk |
-| 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | Afzonderlijk prioriteren |
+| 7 – Prestaties en gemak | W67, W6, W33, W50 | Geaccepteerd op 5595c05; main 713d3f5 en Pages groen; fysieke acceptatie expliciet overgeslagen; W50 gedeeltelijk |
+| 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | 8A W69/W8/W16/W28 gebouwd; releasevalidatie en praktijkacceptatie open; overige wensen afzonderlijk prioriteren |
 | Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
+
+### W69 – Herstel beschikbaarheid rendement
+Praktijkbevinding v5.4.0. Correcties gebouwd in v5.5.0; volledige automatische validatie en praktijkacceptatie vereist. Zie [W69](docs/W69-RETURN-RECOVERY.md). Geen fictieve openingskas.
 
 ### W68 – Resultaatkleur portfoliografiek
 Praktijkbevinding v5.0.0: waarde boven/onder inlegreferentie opnieuw herkenbaar in € Totaal en zoom, behoud gestippelde referentie, legenda en privacy. 5.0.1 technisch groen op 58dd9b9 en gemerged op 167ce3f. Vervolg 5.0.2: technisch groen op 8ac9b1b, Tests 46513979005 en Core 46513979039; gemerged op 755451e. Fysieke visuele controle niet onafhankelijk vastgesteld.
@@ -54,12 +57,6 @@ CT-16: bestaande Controle uitbreiden met waarderingskwaliteit en aansluitcontrol
 ### W62 – Modulaire financiële rekenkern
 CT-17: gefaseerde extractie met karakterisering en Node-tests; behoud bestaande resultaten waar correct, geen framework.
 
-### W66 – Rapportage
-Maand-/jaarafsluiting, aansluiting op brontransacties, export en zichtbare gegevenskwaliteit.
-
-### W67 – Prestatieverbetering
-Meetbare render- en cacheprestaties, koerswachtrij, API-limieten en offline-regressies met synthetische gegevens.
-
 ---
 
 ## Open punten en praktijktests
@@ -74,7 +71,7 @@ Test op iPhone/iPad (Safari en geïnstalleerde PWA) en Windows: bestaande kluis/
 - Back-up via het deelmenu en de lege app-wisselaar met vergrendeling aan (3.19.1). iOS maakt het plaatje voor de app-wisselaar soms al vóór de app het scherm kan verbergen.
 
 ### W50 – Koersen sneller zonder sleutel
-Zonder CoinGecko-sleutel duurt de eerste keer laden met veel munten 10–15 s. Advies: een gratis Demo-sleutel. Is het daarna nog te traag, dan kan een GitHub-taak elk uur koersen ophalen (D45, nog niet gekozen).
+Gedeeltelijk gerealiseerd in v5.4.0: directe individuele cacheweergave en promotie gedeelde aanvraag. Koude start zonder cache en portfoliografiek blijven netwerkafhankelijk; eerder 10–15 s gemeld, geen actuele fysieke meting. Advies: gratis Demo-sleutel. Externe GitHub-koerstaak niet gekozen.
 
 ### W51 – Wisselende test in de gaten houden
 `inzicht.spec.mjs` › meebewegen met bitcoin faalde één keer bij de volle testrun op het telefoonprofiel (los steeds groen).
@@ -90,12 +87,6 @@ Genoemd door Geert in een andere sessie; geen code in deze repository. Hij heeft
 **Wensen**, per onderwerp. De fase-indeling hierboven bepaalt de uitvoeringsvolgorde; de bestaande wensnummers en omschrijvingen blijven behouden.
 
 ## Inzicht in je portfolio
-
-### W10 – Maandafsluiting
-De eerste keer dat je de app in een nieuwe maand opent, zie je een korte samenvatting van de vorige maand: resultaat, inleg, beste en slechtste munt, betaalde kosten en hoe je ervoor staat ten opzichte van je doelen.
-
-### W22 – Houdtijd
-Hoe lang je je munten gemiddeld al hebt, per munt en voor alles samen, en welk deel je langer dan een jaar hebt.
 
 ### W41 – Verkoopspijt: wat als je niet had verkocht?
 Per verkoop wat die munten nu waard zouden zijn, naast wat je ervoor kreeg. Bijvoorbeeld "0,5 ETH verkocht voor € 900, nu € 1.300 waard". Je ziet dan of je vaak te vroeg verkoopt of dat winst nemen je juist geld opleverde.
@@ -145,11 +136,6 @@ Een melding op het overzicht als je laatste transactie lang geleden is, bijvoorb
 
 ## Grafieken
 
-### W6 – Fijnere grafiek voor jonge munten
-Bij munten die pas kort bestaan (zoals Axis Robotics) heeft de grafiek bij "1J" of "Max" maar een paar punten. CoinGecko geeft bij periodes van meer dan 90 dagen namelijk maar één koers per dag.
-
-**Oplossing:** is de geschiedenis veel korter dan de gekozen periode, dan haalt de app de koersen opnieuw op voor precies die korte periode. Dat levert koersen per uur op. Rechtsonder in de grafiek staat dan "Koersen bekend vanaf …".
-
 ## Markt
 
 ### W25 – Totale cryptomarkt en aandeel van bitcoin
@@ -159,9 +145,6 @@ De totale waarde van de cryptomarkt en het aandeel van bitcoin daarin, met de ve
 Bij elke munt op de volglijst hoeveel hij gestegen of gedaald is sinds je hem ging volgen, bijvoorbeeld "+12% sinds 3 okt".
 
 ## Gemak
-
-### W33 – Transactie herhalen
-Eén tik op een bestaande transactie geeft een nieuw formulier met dezelfde munt, broker en hetzelfde bedrag, met de datum van nu.
 
 ### W36 – Notities per munt
 Op de munt-pagina een eigen notitie: waarom je de munt hebt, handige links en je plan. Synchroniseert met je andere gegevens.

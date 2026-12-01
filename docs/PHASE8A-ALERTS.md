@@ -24,3 +24,6 @@ Eenmalige hit/mod op inclusieve grens, uitsluitend op geldige actuele waarde, ac
 
 ## Auditcorrecties
 Import bewaart v2 ook zonder typed records, vraagt bevestiging bij activatie uit back-up. Legacy restore behoudt hoogste versie. Core-herstel via UI blokkeert terugzetten van v1 nadat v2 actief is; v2-herstel vanuit v1 vereist bevestiging. Core-bestanden zelf ongewijzigd; concurrent herstel/sync nog te testen. W16 24h: reconstructie opening uit dezelfde CoinGecko marktrespons (actuele EUR-waarde / (1 + ch24/100)) bij ongewijzigde holdings/cash en volledige kasbasis. Geen afhankelijkheid van losse historische dagkoersen; uitkomst benadering, geen TWR. Ongeldige, ontbrekende of <= -100% beweging blokkeert; iedere transactie in 24h blokkeert. Tests nog open.
+
+## Releasekandidaat v5.5.0
+Volledige regressie en Core-validatie nog open. Praktijkacceptatie W69 vereist; test gegevensversie 1, activatie op alle bijgewerkte apparaten, synchronisatie v2, prijsalerts, privacy, herstelroutes en afwijzing oudere clients. Geen publicatie zonder akkoord.
