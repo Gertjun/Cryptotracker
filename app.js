@@ -2667,14 +2667,25 @@ async function refineYoungChart(id,range,pts,now){
 }
 async function drawChart(c){
   const my=++chartToken,el=$('#chart');if(!el)return;chartAlt(el,'');
-  let pts,from=null;const range=settings.range;
+  let pts,from=null;const range=settings.range,key=c.coinId+'|'+range;
+  const cached=chartCache[key],needsRefresh=cached?.pts?.length&&Date.now()-cached.ts>=chartTtl(range);
+  const current=()=>!locked&&my===chartToken&&$('#chart')===el&&settings.range===range;
+  if(needsRefresh&&current()){
+    const raw=range==='max'?withHist(c.coinId,cached.pts):cached.pts;
+    const valid=raw.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=Date.now()).sort((a,b)=>a[0]-b[0]);
+    if(valid.length)paintCoinChart(c,valid,youngChartDays(range,valid,Date.now())?valid[0][0]:null,true);
+    if(!navigator.onLine&&valid.length)return;
+  }
   try{pts=await fetchChart(c.coinId,range);if(range==='max')pts=withHist(c.coinId,pts);
-    if(my!==chartToken||!$('#chart'))return;
+    if(!current())return;
     if(['365','max'].includes(range)){const refined=await refineYoungChart(c.coinId,range,pts,Date.now());pts=refined.pts;from=refined.from}
-  }catch(e){if(my===chartToken&&$('#chart'))$('#chart').innerHTML=`<div class="chart-msg">${esc(e.message)}</div>`;return}
-  if(my!==chartToken||!$('#chart'))return;
+  }catch(e){if(current()&&!el.querySelector('.pc-plot'))el.innerHTML=`<div class="chart-msg">${esc(e.message)}</div>`;return}
+  if(!current())return;
   pts=pts.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=Date.now()).sort((a,b)=>a[0]-b[0]);
   if(!pts.length){$('#chart').innerHTML='<div class="chart-msg">Geen koersdata</div>';return}
+  return paintCoinChart(c,pts,from,Date.now()-(chartCache[key]?.ts||0)>=chartTtl(range));
+}
+function paintCoinChart(c,pts,from,cachedOnly=false){
   return inUnit(()=>{   // tekenen in de gekozen weergave-eenheid (koers in bitcoin: koers ÷ bitcoinkoers van dat moment)
   c=computeCoin(c.coinId);
   if(c.price!=null&&c.quote.status==='observed'&&c.quote.ts>pts[pts.length-1][0])pts=[...pts,[c.quote.ts,c.price]];
@@ -2711,7 +2722,7 @@ async function drawChart(c){
   </svg>
   ${buys.map(b=>`<span title="${b.kind==='sell'?'Verkoop':'Aankoop'} ${fmtDate(new Date(b.t).toISOString().slice(0,10))}: ${format(b.p)} ${b.kind==='sell'?'(bruto koers)':'incl. kosten'}" class="buy-dot${b.kind==='sell'?' sell':''}" style="left:calc(${X(b.t)/W*100}% - 5px);top:calc(${(Y(b.p)/H*100).toFixed(2)}% - 5px)"></span>`).join('')}
   ${showAvg?`<span class="avg-lbl m" style="top:calc(${(Y(avg)/H*100).toFixed(2)}% - 18px)">gem. ${money(avg)}</span>`:''}</div>
-  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Open stip: aankoop incl. kosten · gevulde stip: verkoopkoers</li>':''}</ul>${from!=null?`<p class="hint" style="text-align:right">Koersen bekend vanaf ${esc(fmtDate(new Date(from).toISOString()))}</p>`:''}${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
+  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Open stip: aankoop incl. kosten · gevulde stip: verkoopkoers</li>':''}</ul>${cachedOnly?'<p class="hint warn-mark">Opgeslagen grafiek; nog niet ververst.</p>':''}${from!=null?`<p class="hint" style="text-align:right">Koersen bekend vanaf ${esc(fmtDate(new Date(from).toISOString()))}</p>`:''}${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
   // scrubben (alleen over het grafiekvlak, niet over de y-as)
   const wrap=$('#chart').querySelector('.pc-plot'),line=wrap.querySelector('#cur');
   const when=p=>new Date(p[0]).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
