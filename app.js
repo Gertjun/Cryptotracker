@@ -430,7 +430,7 @@ async function refreshPrices(force){
       m:{ch1h:c.price_change_percentage_1h_in_currency,ch7:c.price_change_percentage_7d_in_currency,ch30:c.price_change_percentage_30d_in_currency,ch1y:c.price_change_percentage_1y_in_currency,cap:c.market_cap,rank:c.market_cap_rank,vol:c.total_volume,
          hi:c.high_24h,lo:c.low_24h,ath:c.ath,athPct:c.ath_change_percentage,athDate:c.ath_date,atl:c.atl,atlDate:c.atl_date,circ:c.circulating_supply,max:c.max_supply}}}
     for(const id of ids)if(!received.has(id)&&prices[id])prices[id]={...prices[id],unavailable:true};
-    cgState={s:received.size===ids.length?'ok':'err',msg:received.size===ids.length?'':'Niet alle koersen beschikbaar'};savePrices();checkAlerts();await refreshFx();render();saveVisit();
+    cgState={s:received.size===ids.length?'ok':'err',msg:received.size===ids.length?'':'Niet alle koersen beschikbaar'};capturePendingWatchReferences();savePrices();checkAlerts();await refreshFx();render();saveVisit();
   }catch(e){cgState={s:'err',msg:e.message||'Geen verbinding'};updBadges();if(force)toast(e.message||'Geen verbinding')}
   finally{priceBusy=false}
 }
@@ -841,7 +841,7 @@ function holdingsTable(list,watch){
     return `<th scope="col" class="${cl} ${on?'on':''}"${on?` aria-sort="${up?'ascending':'descending'}"`:''}><button type="button" class="rowlink" data-wsort="${k}">${l}${on?` <span aria-hidden="true">${up?'↑':'↓'}</span>`:''}</button></th>`};
   const cols=holdCols().filter(x=>!x.hide),head=x=>(watch?(x.ws?wth(x.h||x.n,x.k):`<th scope="col">${x.h||x.n}</th>`):x.s?th(x.h||x.n,x.s):`<th scope="col">${x.h||x.n}</th>`).replace('<th ',`<th data-n="${esc(x.n)}"${x.p?` data-p="${x.p}"`:''} `);
   return `<div class="tbl-wrap only-d"><table class="tbl hold-tbl"><caption class="sr-only">${watch?'Volglijst':'Bezittingen'}</caption><thead><tr>${watch?wth('Munt','name','l'):th('Munt','name','l')}${cols.map(head).join('')}</tr></thead><tbody>${list.map(c=>`<tr data-coin="${esc(c.coinId)}">
-    <td class="l"><div class="coin-cell" title="${esc(c.meta.name)}">${coinIcon(c.meta)}<div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc((c.meta.symbol||'').toUpperCase()||c.meta.name)}<span class="sr-only"> ${esc(c.meta.name)}</span></a>${c.alerts?`<div class="note-xs label">${c.alerts} alert${c.alerts>1?'s':''}</div>`:''}</div></div></td>
+    <td class="l"><div class="coin-cell" title="${esc(c.meta.name)}">${coinIcon(c.meta)}<div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(c.coinId)}">${esc((c.meta.symbol||'').toUpperCase()||c.meta.name)}<span class="sr-only"> ${esc(c.meta.name)}</span></a>${c.alerts?`<div class="note-xs label">${c.alerts} alert${c.alerts>1?'s':''}</div>`:''}${watch?watchPerformanceHTML(live(data.watch).find(w=>w.id===c.coinId)):''}</div></div></td>
     ${cols.map(x=>x.td(c)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 // Tabellen passend maken op de schermbreedte (laptop). Bezittingen en Volglijst vormen één groep: dezelfde kolommen,
@@ -2227,12 +2227,52 @@ function cmpCard(){
   <p class="hint mb-0">Andere munt erbij? Zet hem op je volglijst; dan staat hij hier ook in de lijst.</p></div>`;
 }
 /* ---------- volglijst ---------- */
+function watchReference(w,now=Date.now()){
+  if(!w||w.del||!Number.isFinite(w.followedAt)||w.followedAt<=0||w.followedAt>now||!Number.isFinite(w.followPrice)||w.followPrice<=0||!Number.isFinite(w.followQuoteAt)||w.followQuoteAt<=0||w.followQuoteAt>now||!Number.isFinite(w.followMeasuredAt)||w.followMeasuredAt<w.followedAt||w.followMeasuredAt>now||w.followQuoteAt>w.followMeasuredAt||w.followMeasuredAt-w.followQuoteAt>=15*6e4)return null;
+  return {price:w.followPrice,ts:w.followMeasuredAt,quoteAt:w.followQuoteAt};
+}
+function captureWatchReference(w,now=Date.now()){
+  if(!w||w.del||watchReference(w,now)||!Number.isFinite(w.followedAt)||w.followedAt<=0||w.followedAt>now)return false;
+  const q=quoteQuality(prices[w.id],now);
+  if(q.status!=='observed')return false;
+  Object.assign(w,{followPrice:q.price,followQuoteAt:q.ts,followMeasuredAt:now,mod:Math.max(now,(w.mod||0)+1)});
+  return true;
+}
+function capturePendingWatchReferences(now=Date.now()){
+  let changed=false;
+  for(const w of live(data.watch))if(w.followPending===true&&captureWatchReference(w,now)){delete w.followPending;changed=true}
+  if(changed)saveData();
+}
+function watchPerformance(w,now=Date.now()){
+  const ref=watchReference(w,now),q=quoteQuality(prices[w?.id],now);
+  const rate=ref&&q.status==='observed'&&q.ts>=ref.quoteAt?(q.price/ref.price-1)*100:null;
+  return {ref,rate:Number.isFinite(rate)?rate:null,status:q.status};
+}
+function watchPerformanceHTML(w){
+  if(!w||w.del||settings.privacy)return '';
+  const p=watchPerformance(w);
+  if(!p.ref)return '<div class="note-xs label watch-performance">Sinds volgen: – '+(w.followPending===true?'(wacht op actuele koers)':'(geen referentie)')+'</div>';
+  const when=fmtTs(p.ref.ts);
+  return `<div class="note-xs watch-performance"><span class="m ${cls(p.rate)}">${pct(p.rate)}</span> <span class="label">sinds ${esc(when)} (EUR)${p.rate===null?' · actuele koers ontbreekt':''}</span></div>`;
+}
+function watchReferenceCard(id){
+  const w=live(data.watch).find(x=>x.id===id);if(!w||settings.privacy)return '';
+  const p=watchPerformance(w);
+  return `<section class="card watch-reference"><h2 class="h3">Sinds volgen</h2>${watchPerformanceHTML(w)}${p.ref?`<p class="hint">Referentie: ${inEUR(()=>money(p.ref.price))} · koersmoment ${esc(fmtTs(p.ref.quoteAt))}. Koersverandering in EUR, geen persoonlijk beleggingsresultaat.</p>`:`<p class="hint">${w.followPending===true?'De eerste beschikbare actuele koers wordt het meetpunt.':'Voor deze bestaande volglijstpositie is geen betrouwbare oorspronkelijke referentie beschikbaar. Start desgewenst een nieuwe meting.'}</p>${w.followPending===true?'':'<button type="button" class="btn sec" data-act="watchbaseline">Meting vanaf nu starten</button>'}`}</section>`;
+}
+function startWatchReference(id){
+  if(locked||settings.privacy||transactionIntegrityError())return;
+  const w=live(data.watch).find(x=>x.id===id);if(!w||watchReference(w)||w.followPending===true)return;
+  const now=Date.now();Object.assign(w,{followedAt:now,followPending:true,mod:Math.max(now,(w.mod||0)+1)});
+  if(captureWatchReference(w,now))delete w.followPending;
+  saveData();render();if(w.followPending===true)refreshPrices();
+}
 function watchSection(){
   const w=watchSorted();
   return `<div class="list-head"><h2>Volglijst</h2><button type="button" class="link" data-act="addwatch">+ Toevoegen</button></div>
   ${w.length?`<ul class="list only-m">${w.map(x=>{const P=prices[x.id]||{},n=live(data.alerts).filter(a=>a.coinId===x.id&&!a.hit).length;
     return `<li class="row" data-coin="${esc(x.id)}">${coinIcon({coinId:x.id,symbol:x.symbol,image:x.image})}<div class="grow"><div class="name"><a class="rowlink" href="#coin/${encodeURIComponent(x.id)}">${esc(x.name)}</a></div><div class="meta">${esc((x.symbol||'').toUpperCase())}${n?` · ${n} alert${n>1?'s':''}`:''}</div></div>
-    <div class="right"><div class="v">${money(P.price)}</div><div class="chg ${cls(chU(P.ch24))}">${pct(chU(P.ch24))}</div></div></li>`}).join('')}</ul>${holdingsTable(w.map(watchRow),true)}`
+    <div class="right"><div class="v">${money(P.price)}</div><div class="chg ${cls(chU(P.ch24))}">${pct(chU(P.ch24))}</div>${watchPerformanceHTML(x)}</div></li>`}).join('')}</ul>${holdingsTable(w.map(watchRow),true)}`
   :'<div class="empty-card empty-sm card">Volg munten die je (nog) niet hebt: koers, grafiek en prijsalerts.</div>'}`;
 }
 // volglijst in de gekozen volgorde (settings.wsort = {k, d:'desc'|'asc'}); munten zonder waarde staan altijd onderaan
@@ -2249,10 +2289,14 @@ function openWatchAdd(){
   const s=$('#w_search');s.focus();s.oninput=()=>{clearTimeout(s._t);s._t=setTimeout(()=>searchCoins(s.value,'wpick'),300)};
 }
 function setWatch(c,on){
-  const now=Date.now(),e=(data.watch||(data.watch=[])).find(w=>w.id===c.id);
-  if(e){e.del=!on;e.mod=now;Object.assign(e,{name:c.name||e.name,symbol:c.symbol||e.symbol,image:c.image||e.image})}
+  if(locked||transactionIntegrityError())return;
+  const now=Date.now(),e=(data.watch||(data.watch=[])).find(w=>w.id===c.id),fresh=on&&(!e||e.del);
+  if(e){e.del=!on;e.mod=Math.max(now,(e.mod||0)+1);Object.assign(e,{name:c.name||e.name,symbol:c.symbol||e.symbol,image:c.image||e.image})}
   else if(on)data.watch.push({id:c.id,name:c.name,symbol:c.symbol,image:c.image,mod:now});
-  saveData();if(on&&!prices[c.id])fetchPrice(c.id).then(()=>render());
+  const w=e||data.watch.find(x=>x.id===c.id);
+  if(fresh&&w){delete w.followPrice;delete w.followQuoteAt;delete w.followMeasuredAt;w.followedAt=now;w.followPending=true;if(captureWatchReference(w,now))delete w.followPending}
+  if(!on&&w)delete w.followPending;
+  saveData();if(on&&(!prices[c.id]||w?.followPending===true))refreshPrices();
 }
 /* ---------- prijsalerts ---------- */
 let alertForm=null;
@@ -2819,7 +2863,7 @@ function renderCoin(id){
   $('#view').innerHTML=`<div class="coin-page">${btcHistoryNotice()}<div class="coin-grid"><div class="panel coin-position" aria-labelledby="coinPositionTitle"><h2 class="h3 coin-section-title" id="coinPositionTitle">Positie</h2>
   <div class="coin-head">${coinIcon(c.meta,44)}
     <div><div class="price-big" id="pxMain">${money(c.price)}</div>${c.quote.status==='stale'?'<div class="hint">'+esc(quoteNotice(c.quote))+'</div>':''}<div id="pxSub" class="px-sub ${cls(c.ch24)}">${pct(c.ch24)} <span class="sym">24 uur</span></div></div>
-    <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>
+    <button type="button" class="watch-btn link" data-act="watch">${isWatched(id)?'★ Volg je':'☆ Volgen'}</button></div>${watchReferenceCard(id)}
   <div class="chart-wrap" id="chart"><div class="chart-msg">Grafiek laden…</div></div>
   ${!settings.privacy&&c.txs.some(t=>['buy','sell'].includes(t.type))?pfMarkersButton():''}
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${ranges.map(([d,l])=>`<button type="button" data-range="${d}" class="${settings.range===d?'on':''}">${l}</button>`).join('')}</fieldset></div>
@@ -3781,6 +3825,7 @@ document.addEventListener('click',e=>{
     case 'pfmarkers':{settings.pMarkers=!settings.pMarkers;saveSettings();document.querySelectorAll('[data-act=pfmarkers]').forEach(b=>b.setAttribute('aria-pressed',String(!!settings.pMarkers)));const m=location.hash.match(/^#coin\/(.+)$/);if(m)drawChart(computeCoin(decodeURIComponent(m[1])));else{drawPortfolioChart();if($('#pzchart'))drawPfZoom()}break;}
     case 'pview':settings.pView=a.dataset.v;saveSettings();document.querySelectorAll('[data-act=pview]').forEach(b=>{const on=b.dataset.v===a.dataset.v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});drawPortfolioChart();if($('#pzchart'))drawPfZoom();break;
     case 'addwatch':openWatchAdd();break;
+    case 'watchbaseline':startWatchReference(decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||''));break;
     case 'watch':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');const c=computeCoin(id);const on=!isWatched(id);setWatch({id,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image},on);if(!on&&!c.txs.length)location.hash='';render();toast(on?'Toegevoegd aan volglijst':'Van volglijst verwijderd');break}
     case 'addbuy':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');openTx({coinId:id});break}
     case 'addalert':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');openAlert(computeCoin(id));break}

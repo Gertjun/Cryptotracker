@@ -16,3 +16,23 @@ test('W25 public global market validates timestamp and EUR cap, labels USD chang
  });
  expect(x.p.cap).toBe(2e12);expect(x.invalid).toBeNull();expect(x.future).toBeNull();expect(x.delta.value).toBe(-2);expect(x.missing).toBeNull();expect(x.text).toContain('Marktverandering 24 uur (USD)');expect(x.classes).toContain('m up');expect(x.classes).toContain('m down');expect(x.layout).toBe(true);expect(errors).toEqual([]);
 });
+
+test('W26 immutable EUR reference, legacy unknown, re-follow resets and privacy hides personal watch result',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.privacy=false;const now=Date.now();
+  const old={id:'legacy',name:'Legacy',mod:now-DAY};
+  data.watch=[old];prices.legacy={price:20,ts:now};
+  const legacy=watchPerformance(old,now),legacyHtml=watchPerformanceHTML(old);
+  const w={id:'bitcoin',followedAt:now,followPending:true,mod:now};data.watch.push(w);prices.bitcoin={price:100,ts:now};
+  const captured=captureWatchReference(w,now),ref=watchReference(w,now);delete w.followPending;
+  prices.bitcoin={price:125,ts:now+1000};const gain=watchPerformance(w,now+1000);
+  const immutable=!captureWatchReference(w,now+1000);
+  prices.bitcoin={price:75,ts:now+2000};const loss=watchPerformance(w,now+2000);
+  const stale=watchPerformance(w,now+DAY);
+  const merged=mergeList([w],[{...w,mod:0}])[0];
+  settings.privacy=true;const hidden=watchPerformanceHTML(w)+watchReferenceCard('bitcoin');
+  return {legacy,legacyHtml,captured,ref,gain,loss,stale,immutable,merged,hidden};
+ });
+ expect(x.legacy.ref).toBeNull();expect(x.legacyHtml).toContain('geen referentie');expect(x.captured).toBe(true);expect(x.ref.price).toBe(100);expect(x.gain.rate).toBe(25);expect(x.loss.rate).toBe(-25);expect(x.stale.rate).toBeNull();expect(x.immutable).toBe(true);expect(x.merged.followPrice).toBe(100);expect(x.hidden).toBe('');expect(errors).toEqual([]);
+});
