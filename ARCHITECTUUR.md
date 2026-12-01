@@ -181,3 +181,8 @@ Zoek op de functienaam; de volgorde in het bestand is ongeveer zoals hieronder.
 
 ## Risicomodule (fase 5)
 `js/financial-risk.js` bevat pure functies voor geobserveerde dagrendementen, correlatie/bèta, volledig gewogen portefeuillerendementen zonder gaten op te vullen, laatste aaneengesloten index, rendement/risico, concentratie en stress. `tests/risk.test.mjs` bevat referentiegevallen. UI-adapters riskOf, btcBeta, riskExtraCard, stressCard en fillReb gebruiken deze module; allocateContribution verdeelt op centen. portfolioComparisonRows gebruikt performanceBasis en XIRR per portefeuille via withPf. Browserreferenties in tests/specs/risk-planning.spec.mjs. Geen nieuw gedeeld payloadveld.
+
+### Fase 7 – grafiekcache en transacties
+- `indexChartCache()` bouwt uitsluitend binnen één synchrone portfoliografiekberekening een index per munt; geen permanente financiële cache.
+- `fetchChart()` deelt lopende aanvragen en promoveert achtergrondwerk bij een voorgrondvraag. `drawChart()` toont verlopen bruikbare muntcache met melding en bewaakt element, periode en token bij verversing. Lege antwoorden overschrijven geen bruikbare cache.
+- `repeatTx()` opent een nieuw concept zonder ID, notitie, externe referentie of plankoppeling; geen opslag vóór bevestiging.

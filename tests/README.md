@@ -51,3 +51,6 @@ Bij een fout maakt Playwright een rapport met schermafbeeldingen: `npx playwrigh
 - Een run met de hand starten kan via **Actions › Tests › Run workflow**.
 
 De tests hebben geen invloed op de app zelf; GitHub Pages blijft gewoon de bestanden in de hoofdmap publiceren.
+
+## Fase 7
+`specs/phase7-usability.spec.mjs`: herhalen als nieuw concept, korte historie, terugval. `specs/phase7-performance.spec.mjs`: gelijkheid waarderingen bij 10/25/50 munten, 500 tijdpunten en vier perioden per munt, timingbijlage, prioriteit, verlopen cache, offline en lege respons. Tijdmetingen zijn indicatief; geen vaste snelheidsdrempel. Fysieke platformmetingen blijven apart.

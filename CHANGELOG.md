@@ -2,7 +2,8 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.3.0 – 1 december 2026 (releasekandidaat)
+## 5.3.0 – 1 december 2026
+- v5.3.0 geaccepteerd op 2d9ceaf62026199223342608b7f60e221b286eed (Tests 46625494534, Core 46625494650 groen); fysieke praktijkacceptatie overgeslagen met expliciet akkoord. PR #95 gemerged op e410414c21a0f325c2e8415642f88fd5afdfee31; main Tests 46626367808, Core 46626367711 en Pages-deployment 46626364986 geslaagd. Browserversie niet onafhankelijk gecontroleerd. W4 blijft gedeeltelijk open.
 - Periodeafsluitingen (wens W66): lokale halfopen perioden, gedeelde rekenbasis voor rendement en afsluiting, CSV en PDF, expliciete koerskwaliteit en afzonderlijke kosten.
 - Maandkaart (wens W10): voorgaande maand, sluitbaar per portefeuille, huidige doelstand expliciet, privacy.
 - Staking (wens W4, gedeeltelijk): expliciete ontvangstclassificatie via notitieprefix, historische eurowaardering en jaaroverzicht per munt; geen automatische classificatie of rendement zonder gestakete blootstelling.

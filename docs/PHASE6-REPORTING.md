@@ -32,3 +32,6 @@ Privacy inclusief exports en automatische maandkaart; telefoon/laptop, ontbreken
 
 ## Bronvalidatie
 Bronvalidatie ed02fec02745717f2c3908e761d8ec3c90321747: Tests 46624076533 en Core 46624076698 geslaagd. Releasehead opnieuw valideren; fysieke acceptatie open. Geen merge/publicatie zonder akkoord.
+
+## Definitieve acceptatie
+v5.3.0 geaccepteerd op 2d9ceaf62026199223342608b7f60e221b286eed (Tests 46625494534, Core 46625494650 groen); fysieke praktijkacceptatie overgeslagen met expliciet akkoord. PR #95 gemerged op e410414c21a0f325c2e8415642f88fd5afdfee31; main Tests 46626367808, Core 46626367711 en Pages-deployment 46626364986 geslaagd. Browserversie niet onafhankelijk gecontroleerd. W4 blijft gedeeltelijk open.

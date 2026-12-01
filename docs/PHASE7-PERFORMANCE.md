@@ -1,0 +1,10 @@
+# Fase 7 – Prestaties en gebruiksgemak
+
+Basis: main e410414, v5.3.0, Core v1.5.0. Concept-PR #96.
+
+- W33: herhaal als nieuw concept; bedrag, munt, broker, portefeuille en datum; actuele koers indien betrouwbaar, anders handmatig invullen. Geen automatische opslag.
+- W6: korte recente geschiedenis bij 1J/Max verfijnen, veilige terugval, geen verzonnen punten. Bij minder dan twee punten of onvoldoende dekking geen verfijning.
+- W67: tijdelijke cache-index. Referentie 500 punten, vier perioden per munt: 10 munten 200000→20040, 25 1250000→50100, 50 5000000→100200 theoretische cache-inspecties. Geen gemeten tijdwinst totdat browserresultaten beschikbaar zijn.
+- W50: promotie bestaande achtergrondaanvraag, individuele opgeslagen grafiek direct zichtbaar, offline en lege respons behouden cache. Koude start en portfoliografiek blijven afhankelijk van netwerk/cache; geen externe dienst.
+
+Acceptatie: volledige Tests en Core op actuele bronhead; timingbijlagen beoordelen; releasekandidaat apart opnieuw valideren. Fysieke iPhone/iPad/Windows nog open. Geen merge/publicatie zonder toestemming.

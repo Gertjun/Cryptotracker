@@ -487,3 +487,8 @@ Gebruiker heeft alle thema’s op laptop gecontroleerd; uitsluitend Donker te fl
 - **Besluit:** lokale halfopen perioden met gedeelde resultaatberekening; stakingclassificatie via herkenbare notitieprefix; houdtijd uit resterende FIFO-lots.
 - **Waarom:** aansluiting rapporten, behoud bestaand schema en oude clients, geen fictieve waardering of gestakete blootstelling.
 - **Niet gekozen:** automatische classificatie, contractuele APY op basis van totaal bezit, nieuwe opslagstructuur. Bij ontbrekende blootstelling blijft W4 gedeeltelijk open.
+
+### D84 – Prestatieoptimalisatie zonder nieuwe opslag of externe dienst (dec 2026, fase 7)
+- **Besluit:** tijdelijke index per munt, promotie van gedeelde koersaanvragen en directe weergave van opgeslagen individuele grafieken met kwaliteitsmelding. Herhalen van transacties maakt uitsluitend een concept.
+- **Waarom:** minder zoekwerk en minder blokkerende netwerkafhankelijkheid, zonder wijziging van financiële regels of Core.
+- **Niet gekozen:** externe koersdienst/GitHub-koerstaak, ruimere API-limieten, persistente financiële rekenresultaten. Koude start zonder cache blijft afhankelijk van CoinGecko.
