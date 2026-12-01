@@ -39,3 +39,8 @@ test('W59 manual backup boundary rejects duplicate transaction and collection id
 });
 
 test('v2 is explicit and v1 cannot contain extended alerts',()=>{const a={id:'extended',kind:'movement',coinId:'bitcoin',dir:'above',threshold:10};assert.equal(valid({...base,v:2}),true);assert.equal(valid({...base,v:2,alerts:[a]}),true);assert.equal(valid({...base,alerts:[a]}),false)});
+
+test('W26 optional watch reference round-trips in both supported payload versions',()=>{
+ const watch=[{id:'bitcoin',mod:1700000000000,followedAt:1700000000000,followPrice:30000,followQuoteAt:1699999999000,followMeasuredAt:1700000000000},{id:'legacy',mod:1},{id:'pending',mod:2,followedAt:2,followPending:true}];
+ for(const v of [1,2]){const data={...base,v,watch};const before=structuredClone(data);assert.equal(valid(data),true);assert.equal(backup(data),null);assert.deepEqual(data,before);assert.deepEqual(JSON.parse(JSON.stringify(data)),data)}
+});

@@ -36,3 +36,35 @@ test('W26 immutable EUR reference, legacy unknown, re-follow resets and privacy 
  });
  expect(x.legacy.ref).toBeNull();expect(x.legacyHtml).toContain('geen referentie');expect(x.captured).toBe(true);expect(x.ref.price).toBe(100);expect(x.gain.rate).toBe(25);expect(x.loss.rate).toBe(-25);expect(x.stale.rate).toBeNull();expect(x.immutable).toBe(true);expect(x.merged.followPrice).toBe(100);expect(x.hidden).toBe('');expect(errors).toEqual([]);
 });
+
+test('W26 re-follow resets baseline and invalid references stay unknown',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(()=>{
+  settings.privacy=false;const now=Date.now(),originalSave=saveData;saveData=()=>{};
+  try{
+   data.watch=[];prices.bitcoin={price:100,ts:now};
+   setWatch({id:'bitcoin',name:'Bitcoin'},true);const initial=structuredClone(data.watch[0]);
+   prices.bitcoin={price:110,ts:Date.now()};setWatch({id:'bitcoin',name:'Bitcoin'},true);const unchanged=data.watch[0].followPrice;
+   setWatch({id:'bitcoin'},false);const deleted=structuredClone(data.watch[0]);
+   prices.bitcoin={price:120,ts:Date.now()};setWatch({id:'bitcoin'},true);const renewed=structuredClone(data.watch[0]);
+   const malformed=watchReference({...renewed,followPrice:-1});
+   return {initial,unchanged,deleted,renewed,malformed};
+  }finally{saveData=originalSave}
+ });
+ expect(x.initial.followPrice).toBe(100);expect(x.unchanged).toBe(100);expect(x.deleted.del).toBe(true);expect(x.renewed.followPrice).toBe(120);expect(x.renewed.del).toBe(false);expect(x.malformed).toBeNull();expect(errors).toEqual([]);
+});
+
+test('W25 failed global request preserves public cache and obeys hourly throttle',async({page})=>{
+ const errors=await openApp(page);
+ const x=await page.evaluate(async()=>{
+  const old=cg,oldMarket=globalMarket,oldTried=globalMarketTried,oldBusy=globalMarketBusy;
+  let calls=0;
+  try{
+   const ts=Date.now()-3*3600e3;globalMarket={received:ts,pts:[{ts,cap:1e12,btc:55,change:null}]};globalMarketTried=-1e9;globalMarketBusy=false;
+   cg=async(path,low)=>{if(path==='/global'&&low)calls++;return {ok:false}};
+   const before=JSON.stringify(globalMarket);await refreshGlobalMarket();await refreshGlobalMarket();
+   return {calls,unchanged:before===JSON.stringify(globalMarket)};
+  }finally{cg=old;globalMarket=oldMarket;globalMarketTried=oldTried;globalMarketBusy=oldBusy}
+ });
+ expect(x.calls).toBe(1);expect(x.unchanged).toBe(true);expect(errors).toEqual([]);
+});

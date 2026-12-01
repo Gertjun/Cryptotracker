@@ -487,7 +487,7 @@ function dominanceChange(pts){
 function globalMarketOn(){return !homeBlocks().find(x=>x.k==='global')?.hide}
 async function refreshGlobalMarket(){
   if(locked||!globalMarketOn()||globalMarketBusy||!navigator.onLine||document.hidden)return;
-  if(mono()-globalMarketTried<MARKET_TTL||Date.now()-globalMarket.received<MARKET_TTL)return;
+  if(mono()-globalMarketTried<MARKET_TTL||(Number.isFinite(globalMarket.received)&&globalMarket.received<=Date.now()&&Date.now()-globalMarket.received<MARKET_TTL))return;
   globalMarketBusy=true;globalMarketTried=mono();const owner=data;
   try{
     const r=await cg('/global',true);if(!r.ok)return;const j=await r.json();if(locked||owner!==data)return;
@@ -505,7 +505,8 @@ function globalMarketCard(){
   return `<section class="card global-market" id="globalMarketCard" aria-labelledby="globalMarketH"><h2 class="h3" id="globalMarketH">Totale cryptomarkt</h2>${body}<p class="hint">Bron: <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Marktverandering is door CoinGecko in USD berekend; marktwaarde in EUR.</p></section>`;
 }
 async function fetchPrice(id){
-  try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(r.ok&&Number.isFinite(j[id]?.[CUR])&&j[id][CUR]>0){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now(),sourceTs:null,unavailable:false});savePrices();return j[id][CUR]}}catch(e){}
+  const owner=data;if(locked)return null;
+  try{const r=await cg(`/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=${CUR}&include_24hr_change=true`);const j=await r.json();if(locked||data!==owner)return null;if(r.ok&&Number.isFinite(j[id]?.[CUR])&&j[id][CUR]>0){prices[id]=Object.assign(prices[id]||{},{price:j[id][CUR],ch24:j[id][CUR+'_24h_change'],ts:Date.now(),sourceTs:null,unavailable:false});capturePendingWatchReferences();savePrices();return j[id][CUR]}}catch(e){}
   return null;
 }
 // Koersgeschiedenis wordt bewaard (versleuteld als de app-vergrendeling aan staat) en pas opnieuw
@@ -950,7 +951,7 @@ function renderHome(){
   $('#topbar').innerHTML=topbarHTML(null);
   const p=portfolio();
   if(!TX().length){
-    $('#view').innerHTML=`<div class="empty"><b>Nog geen investeringen</b>Tik op + om je eerste aankoop toe te voegen.<br>Koersen worden automatisch opgehaald.${coreMode||settings.gh.token?'':'<br><button type="button" class="link-lg link" data-act="pairopen">Al in gebruik op een ander apparaat? Koppelcode invoeren</button>'}</div>${globalMarketOn()?globalMarketCard():''}${watchSection()}`;return;
+    $('#view').innerHTML=`<div class="empty"><b>Nog geen investeringen</b>Tik op + om je eerste aankoop toe te voegen.<br>Koersen worden automatisch opgehaald.${coreMode||settings.gh.token?'':'<br><button type="button" class="link-lg link" data-act="pairopen">Al in gebruik op een ander apparaat? Koppelcode invoeren</button>'}</div>${globalMarketOn()?globalMarketCard():''}${watchSection()}<p class="home-edit"><button type="button" class="link" data-act="homeblocks">Overzicht indelen</button></p>`;return;
   }
   const mode=settings.plMode;
   const plV=mode==='24h'?p.ch24:p.unreal,plP=mode==='24h'?p.ch24Pct:p.unrealPct;
@@ -2228,11 +2229,11 @@ function cmpCard(){
 }
 /* ---------- volglijst ---------- */
 function watchReference(w,now=Date.now()){
-  if(!w||w.del||!Number.isFinite(w.followedAt)||w.followedAt<=0||w.followedAt>now||!Number.isFinite(w.followPrice)||w.followPrice<=0||!Number.isFinite(w.followQuoteAt)||w.followQuoteAt<=0||w.followQuoteAt>now||!Number.isFinite(w.followMeasuredAt)||w.followMeasuredAt<w.followedAt||w.followMeasuredAt>now||w.followQuoteAt>w.followMeasuredAt||w.followMeasuredAt-w.followQuoteAt>=15*6e4)return null;
+  if(!w||w.del||!Number.isFinite(w.followedAt)||w.followedAt<=0||w.followedAt>now||!Number.isFinite(w.followPrice)||w.followPrice<=0||!Number.isFinite(w.followQuoteAt)||w.followQuoteAt<=0||w.followQuoteAt>now||!Number.isFinite(w.followMeasuredAt)||w.followMeasuredAt<w.followedAt||w.followMeasuredAt>now||w.followQuoteAt>w.followMeasuredAt||w.followMeasuredAt-w.followQuoteAt>=15*6e4||w.followMeasuredAt>(w.mod??0))return null;
   return {price:w.followPrice,ts:w.followMeasuredAt,quoteAt:w.followQuoteAt};
 }
 function captureWatchReference(w,now=Date.now()){
-  if(!w||w.del||watchReference(w,now)||!Number.isFinite(w.followedAt)||w.followedAt<=0||w.followedAt>now)return false;
+  if(!w||w.del||w.followPending!==true||watchReference(w,now)||!Number.isFinite(w.followedAt)||w.followedAt<=0||w.followedAt>now)return false;
   const q=quoteQuality(prices[w.id],now);
   if(q.status!=='observed')return false;
   Object.assign(w,{followPrice:q.price,followQuoteAt:q.ts,followMeasuredAt:now,mod:Math.max(now,(w.mod||0)+1)});
@@ -2296,7 +2297,7 @@ function setWatch(c,on){
   const w=e||data.watch.find(x=>x.id===c.id);
   if(fresh&&w){delete w.followPrice;delete w.followQuoteAt;delete w.followMeasuredAt;w.followedAt=now;w.followPending=true;if(captureWatchReference(w,now))delete w.followPending}
   if(!on&&w)delete w.followPending;
-  saveData();if(on&&(!prices[c.id]||w?.followPending===true))refreshPrices();
+  saveData();if(on&&!prices[c.id])fetchPrice(c.id).then(()=>{if(!locked)render()});else if(on&&w?.followPending===true)refreshPrices();
 }
 /* ---------- prijsalerts ---------- */
 let alertForm=null;
