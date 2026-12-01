@@ -598,7 +598,7 @@ function renderInner(){
     else{renderTxs();bar()}
     lastView='tx';
   }else{
-    if(cid)renderCoin(cid);else{renderHome();bar()}
+    if(cid)renderCoin(cid);else{renderHome();const closing=inEUR(monthlyClosingCard);if(closing)$('#view').insertAdjacentHTML('afterbegin',closing);bar()}
     lastView=cid?'coin':'home';
   }
   syncCoreNav(isSet?'settings':isRep?'reps':isTx?'txs':'home');
@@ -1492,6 +1492,21 @@ function reportingPeriod(start,limit,now=Date.now()){
   return {summary,o1,o2,hc,now,provisional:end<limit,contributions:coinContrib(start-1,end-1,now)};
 }
 
+function monthlyClosingCard(){
+  if(settings.privacy)return '';
+  const now=Date.now(),end=pStart('month',now),start=pStart('month',end-1),pf=curPf(),key=JSON.stringify([pf,end]);
+  if(Array.isArray(settings.closingSeen)&&settings.closingSeen.includes(key))return '';
+  if(!TX().some(t=>txTime(t)<end))return '';
+  const r=reportingPeriod(start,end,now);if(!r)return '';
+  const v=r.summary,fmt=(n,sign=false)=>n===null?'Onbekend':(sign?signed(n):money(n,2)),known=r.contributions.every(x=>x.v!==null&&!x.est);
+  const best=known?r.contributions.find(x=>x.v>0):null,worst=known?[...r.contributions].reverse().find(x=>x.v<0):null;
+  const goals=goalsHTML(true);
+  return `<section class="card monthly-closing"><div class="row-between"><h2 class="h3">Maandafsluiting · ${esc(pLabel('month',start,true))}</h2><button type="button" class="link" data-act="closingdismiss">Sluiten</button></div>
+  <p class="hint">${v.quality==='unknown'?'Onvolledige gegevens':v.quality==='estimated'?'Geschatte waardering':'Waargenomen koersen'}</p>
+  <table class="rt"><caption class="sr-only">Samenvatting afgelopen maand</caption><tr><th scope="row">Resultaat</th><td class="m">${v.quality==='estimated'?'≈ ':''}${fmt(v.result,true)}</td></tr><tr><th scope="row">Netto-inleg</th><td class="m">${fmt(v.net,true)}</td></tr><tr><th scope="row">Kosten in euro</th><td class="m">${fmt(v.fees)}</td></tr></table>
+  ${v.networkFees?'<p class="hint">Netwerkkosten in munten niet inbegrepen.</p>':''}${best?`<p class="hint">Beste bijdrage: ${esc(best.sym)} ${signed(best.v)}</p>`:''}${worst?`<p class="hint">Slechtste bijdrage: ${esc(worst.sym)} ${signed(worst.v)}</p>`:''}
+  ${goals?'<h3>Doelen – huidige stand</h3>'+goals:''}<button type="button" class="btn sec" data-act="closingdetails">Volledige afsluiting</button></section>`;
+}
 function reportPeriodSelection(now=Date.now()){
   const unit=settings.closingUnit==='year'?'year':'month',current=pStart(unit,now);
   const previous=pStart(unit,current-1),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
@@ -3394,6 +3409,8 @@ document.addEventListener('click',e=>{
     case 'closingunit':settings.closingUnit=a.dataset.u==='year'?'year':'month';delete settings.closingAt;saveSettings();render();break;
     case 'closingnav':{const q=reportPeriodSelection();settings.closingAt=+a.dataset.d<0?Math.max(q.min,pStart(q.unit,q.at-1)):Math.min(q.current,pNext(q.unit,q.at));saveSettings();render();break}
     case 'closingcsv':if(!settings.privacy&&confirmPlainExport('De periodeafsluiting (CSV)'))inEUR(exportClosing);break;
+    case 'closingdismiss':{const k=JSON.stringify([curPf(),pStart('month',Date.now())]);settings.closingSeen=[...(Array.isArray(settings.closingSeen)?settings.closingSeen.filter(x=>typeof x==='string'&&x!==k):[]),k].slice(-100);saveSettings();render();break}
+    case 'closingdetails':settings.closingUnit='month';settings.closingAt=pStart('month',pStart('month',Date.now())-1);saveSettings();location.hash='#analyse/administratie';break;
     case 'reload':location.reload();break;
     case 'addgoal':openGoal();break;
     case 'savegoal':saveGoal(a.dataset.id);break;
