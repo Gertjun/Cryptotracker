@@ -520,3 +520,26 @@ test('W68 portfolio result colors follow stepped contribution reference and priv
  }finally{w.remove()}});
  expect(result.direct).toContain('M1.000 80.000L1.500 100.000');expect(result.direct).toContain('M1.500 100.000L2.000 120.000');expect(result.direct).toContain('M3.000 120.000L4.000 110.000');expect(result.neutral).toContain('class="cpt-pf-result neutral"');expect(result.neutral).toContain('M1.000 100.000L2.000 100.000');expect(result.normal).toBe(2);expect(result.zoom).toBe(2);expect(result.normalPrimary).toBe(0);expect(result.zoomPrimary).toBe(0);expect(result.legend).not.toContain('cpt-key-primary');expect(result.privatePrimary).toBe(1);expect(result.privateLegend).toContain('cpt-key-primary');expect(result.legend).toContain('Boven inleg');expect(result.legend).toContain('Onder inleg');expect(result.privateCount).toBe(0);expect(result.privateLegend).not.toContain('Boven inleg');expect(errors).toEqual([]);
 });
+
+
+test('v5.2.1 dark theme uses vivid semantic colors and other themes retain their palette',async({page})=>{
+ const errors=await openApp(page);
+ const result=await page.evaluate(()=>{
+  const original=settings.theme,rows=[];
+  const rgb=h=>h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16));
+  const lum=h=>rgb(h).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
+  const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+  try{for(const [theme] of THEMES){settings.theme=theme;applyTheme();const s=getComputedStyle(document.documentElement),get=k=>s.getPropertyValue(k).trim();const colors=['--bg','--card','--green','--red','--accent'].map(get);
+   rows.push({theme,colors,preview:themeOf(theme)[3],contrast:theme==='dark'?colors.slice(2).map(c=>contrast(c,colors[1])):[],filled:theme==='dark'?contrast(get('--cpt-dark-on-accent'),colors[4]):null});
+  }return rows}finally{settings.theme=original;applyTheme()}
+ });
+ expect(result.map(r=>[r.theme,...r.colors])).toEqual([
+ ['dark','#101722','#192330','#22d483','#ff6a70','#6da8ff'],
+ ['black','#000000','#0e1014','#1fd17a','#ff5a5f','#4f8cff'],
+ ['navy','#0a1020','#111a2e','#22d483','#ff6a70','#62a0ff'],
+ ['light','#f4f6f9','#ffffff','#17633f','#b84343','#38659b'],
+ ['soft','#f3ede3','#fffaf2','#046b4b','#b02e2b','#1d58c4'],
+ ['contrast','#ffffff','#ffffff','#00592c','#9e0f17','#0035a0']]);
+ const dark=result[0];expect(dark.preview).toBe(dark.colors[4]);for(const c of dark.contrast)expect(c).toBeGreaterThanOrEqual(4.5);expect(dark.filled).toBeGreaterThanOrEqual(4.5);
+ expect(errors).toEqual([]);
+});

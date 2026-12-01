@@ -2,12 +2,15 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.2.0 – 1 december 2026 (releasekandidaat)
+## 5.2.1 – 1 december 2026 (releasekandidaat)
+- Praktijkbevinding: uitsluitend thema Donker krijgt verzadigder groen, rood en blauw, behoud donkerblauwe achtergrond en overige vijf thema’s. Leesbare donkere tekst op betrokken accentknoppen. Themaswatch bijgewerkt. Geen financiële of Core-wijziging; regressie en fysieke controle open.
+
+## 5.2.0 – 1 december 2026
 - Risicomanagement (wens W65): geobserveerde dagelijkse rendementen, geen opvullen van ontbrekende dagen, gewogen index over laatste volledig gedekte aaneengesloten reeks, concentratie, correlatie inclusief negatieve samenhang, stressscenario’s met onveranderde cash. Correlatieparen beperkt tot grootste 20 posities; minimaal 30 gemeenschappelijke dagrendementen.
 - Rendement tegenover risico (wens W43): koersrendement en annualiseerde log-volatiliteit over dezelfde 365 dagen, exacte begin/eindkoers, minimaal 80% dagdekking, geen ratio bij nulvolatiliteit; geen Sharpe-ratio of persoonlijk rendement.
 - Nieuwe inleg (wens W46): verdeling op centen volgens eigen doelen en tekorten, percentages na inleg, maximale afwijking vóór/na, geen automatische transacties; Koop opent bestaand formulier. Optionele koerssignalen en koppeling vaste inleg niet meegenomen.
 - Portefeuillevergelijking (wens W23): per portefeuille netto-inleg, waarde, resultaat en XIRR/jaar, onafhankelijke selectie, ontbrekende/stale waardering en onvolledige kasbasis zichtbaar. Privacy verbergt nieuwe kaarten en bestaande risico-/scenario-/doelverdelingkaarten.
-- Technische bronvalidatie op 3461e66e74fff4c9abda0a4ccae57effa7fd01ef: Tests 46597734090 (75/75 Node, 284 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46597734112 groen. Alle drie nieuwe browserreferenties en W44 op telefoon- en laptopprofiel geslaagd. Releasehead vereist opnieuw volledige CI; fysieke acceptatie en expliciet merge-/publicatieakkoord open. Geen wijziging in Core-pin, opslagprefix, datapad, schema of passkeys. Geen herinstallatie voorzien.
+- Technische bronvalidatie op 3461e66e74fff4c9abda0a4ccae57effa7fd01ef: Tests 46597734090 (75/75 Node, 284 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46597734112 groen. Alle drie nieuwe browserreferenties en W44 op telefoon- en laptopprofiel geslaagd. v5.2.0 geaccepteerd op 60ee21d042d094cbde298796408cf476007df415 (Tests 46599150336: 75/75 Node, 284 browser geslaagd, 44 overgeslagen; Core 46599150039 groen), fysieke praktijkacceptatie overgeslagen met expliciet akkoord; PR #93 gemerged op dacc43c. Pages-publicatie niet onafhankelijk geverifieerd. Geen wijziging in Core-pin, opslagprefix, datapad, schema of passkeys. Geen herinstallatie voorzien.
 
 ## 5.1.0 – 30 november 2026
 - Rendementsmethoden (wens W64, wens W39): XIRR per jaar, benaderde gekoppelde TWR en drawdown op de rendementsindex. Externe kasstromen per portefeuille; conservatieve afhandeling van onvolledige kasbasis, koersen en meerdere tekenwisselingen.
