@@ -2625,10 +2625,34 @@ function txRow(t,c){
   </div><div class="right">${right}</div></li>`;
 }
 
+// W6: refine only a recent, short observed history; do not infer a listing date.
+function youngChartDays(range,pts,now){
+  if(!['365','max'].includes(range)||pts.length<2)return null;
+  const first=pts[0][0],last=pts[pts.length-1][0],days=Math.ceil((now-first)/DAY)+1;
+  if(now-last>2*DAY||days<2||days>90||last-first<DAY)return null;
+  return String(days);
+}
+async function refineYoungChart(id,range,pts,now){
+  const valid=p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=now;
+  const base=pts.filter(valid).sort((a,b)=>a[0]-b[0]),days=youngChartDays(range,base,now);
+  if(!days)return {pts:base,from:null};
+  try{
+    const fine=(await fetchChart(id,days)).filter(valid).sort((a,b)=>a[0]-b[0]);
+    if(fine.length>base.length&&fine[0][0]<=base[0][0]+3600e3&&fine.at(-1)[0]>=base.at(-1)[0]){
+      const merged=new Map(base.map(p=>[p[0],p]));for(const p of fine)merged.set(p[0],p);
+      const result=[...merged.values()].sort((a,b)=>a[0]-b[0]);
+      return {pts:result,from:result[0][0]};
+    }
+  }catch(e){}
+  return {pts:base,from:base[0][0]};
+}
 async function drawChart(c){
   const my=++chartToken,el=$('#chart');if(!el)return;chartAlt(el,'');
-  let pts;
-  try{pts=await fetchChart(c.coinId,settings.range);if(settings.range==='max')pts=withHist(c.coinId,pts)}catch(e){if(my===chartToken&&$('#chart'))$('#chart').innerHTML=`<div class="chart-msg">${esc(e.message)}</div>`;return}
+  let pts,from=null;const range=settings.range;
+  try{pts=await fetchChart(c.coinId,range);if(range==='max')pts=withHist(c.coinId,pts);
+    if(my!==chartToken||!$('#chart'))return;
+    if(['365','max'].includes(range)){const refined=await refineYoungChart(c.coinId,range,pts,Date.now());pts=refined.pts;from=refined.from}
+  }catch(e){if(my===chartToken&&$('#chart'))$('#chart').innerHTML=`<div class="chart-msg">${esc(e.message)}</div>`;return}
   if(my!==chartToken||!$('#chart'))return;
   pts=pts.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[1]>0&&p[0]<=Date.now()).sort((a,b)=>a[0]-b[0]);
   if(!pts.length){$('#chart').innerHTML='<div class="chart-msg">Geen koersdata</div>';return}
@@ -2668,7 +2692,7 @@ async function drawChart(c){
   </svg>
   ${buys.map(b=>`<span title="${b.kind==='sell'?'Verkoop':'Aankoop'} ${fmtDate(new Date(b.t).toISOString().slice(0,10))}: ${format(b.p)} ${b.kind==='sell'?'(bruto koers)':'incl. kosten'}" class="buy-dot${b.kind==='sell'?' sell':''}" style="left:calc(${X(b.t)/W*100}% - 5px);top:calc(${(Y(b.p)/H*100).toFixed(2)}% - 5px)"></span>`).join('')}
   ${showAvg?`<span class="avg-lbl m" style="top:calc(${(Y(avg)/H*100).toFixed(2)}% - 18px)">gem. ${money(avg)}</span>`:''}</div>
-  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Open stip: aankoop incl. kosten · gevulde stip: verkoopkoers</li>':''}</ul>${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
+  <div class="pc-axis" aria-hidden="true" style="width:${(aw*0.6+0.7).toFixed(1)}em"><div class="pc-axis-in">${ticks.map((v,i)=>`<span style="top:${(Y(v)/H*100).toFixed(2)}%">${labs[i]}</span>`).join('')}</div></div></div>${xAxisRow(t0,t1,(aw*0.6+0.7).toFixed(1))}<ul class="pa-legend cpt-pf-legend"><li><i class="cpt-key-primary" aria-hidden="true"></i>Marktkoers</li>${showAvg?'<li><i class="cpt-key-reference" aria-hidden="true"></i>Gemiddelde aankoopprijs</li>':''}${buys.length?'<li>Open stip: aankoop incl. kosten · gevulde stip: verkoopkoers</li>':''}</ul>${from!=null?`<p class="hint" style="text-align:right">Koersen bekend vanaf ${esc(fmtDate(new Date(from).toISOString()))}</p>`:''}${broken?'<p class="hint">Onderbrekingen: koerswaarnemingen ontbreken.</p>':''}${stale?`<p class="hint">Laatste grafiekwaarneming: ${esc(fmtDate(new Date(t1).toISOString()))}.</p>`:''}`;
   // scrubben (alleen over het grafiekvlak, niet over de y-as)
   const wrap=$('#chart').querySelector('.pc-plot'),line=wrap.querySelector('#cur');
   const when=p=>new Date(p[0]).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
