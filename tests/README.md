@@ -54,3 +54,6 @@ De tests hebben geen invloed op de app zelf; GitHub Pages blijft gewoon de besta
 
 ## Fase 7
 `specs/phase7-usability.spec.mjs`: herhalen als nieuw concept, korte historie, terugval. `specs/phase7-performance.spec.mjs`: gelijkheid waarderingen bij 10/25/50 munten, 500 tijdpunten en vier perioden per munt, timingbijlage, prioriteit, verlopen cache, offline en lege respons. Tijdmetingen zijn indicatief; geen vaste snelheidsdrempel. Fysieke platformmetingen blijven apart.
+
+## Releaseprocedure D85
+Gerichte tests tijdens ontwikkeling. Definitieve versie, cache en documentatie bundelen vóór ready for review; één volledige pre-release regressie en Core-validatie op actuele releasehead, tenzij risicowijziging of fout extra validatie vereist. Main-controles behouden.
