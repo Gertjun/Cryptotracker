@@ -15,3 +15,6 @@ Side-effect-free extendedAlertValue gebruikt expliciete bestaande portefeuille (
 
 ## Overgangscontrole
 Expliciete, gedeelde gegevensversie v2, geen Core-schemawijziging. Normale v1-save blijft v1. Activatie via Instellingen > Synchronisatie vereist expliciete bevestiging dat alle installaties bijgewerkt zijn. Geen automatische apparaatversiedetectie. Oude validator weigert v2; dit is een veilige blokkade, geen garantie dat oude clients probleemloos blijven werken. Nieuwe actieve typed records alleen in v2. V2 blijft na verwijderen laatste alert; geen automatische downgrade. Nieuwe alertbediening nog open. Activatie nog niet gepubliceerd, tests open. 
+
+## Bediening
+Na v2-activatie: muntpagina + Uitgebreid (positie of marktbeweging); overzicht portefeuillealerts (waarde of 24h-beweging). Expliciete scope, grens en richting; validatie op opslaggrens, geen opslag bij privacy/lock/gewijzigde administratie. Prijsalerts blijven apart aanmaakbaar. Koersaanvragen omvatten ook actieve scopes buiten huidige selectie. Meldingsuitvoering en browservalidatie volgen; nog geen release.

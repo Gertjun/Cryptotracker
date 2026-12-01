@@ -246,7 +246,7 @@ function updateConfigField(cfg,k,value,now=Date.now()){
 }
 const isWatched=id=>live(data.watch).some(w=>w.id===id);
 const watchOnly=()=>{const held=new Set(coinIds().filter(id=>computeCoin(id).qty>1e-12));return live(data.watch).filter(w=>!held.has(w.id))};   // munten die je al hebt staan al bij Bezittingen
-function priceIds(){return [...new Set([...coinIds(),...live(data.watch).map(w=>w.id),...live(data.alerts).filter(a=>!a.hit).map(a=>a.coinId)])]}
+function priceIds(){const active=live(data.alerts).filter(a=>!a.hit),scoped=active.filter(a=>a.pf&&alertScopeExists(a.pf)).flatMap(a=>withPf(a.pf,coinIds));return [...new Set([...coinIds(),...scoped,...live(data.watch).map(w=>w.id),...active.map(a=>a.coinId).filter(Boolean)])]}
 // Totaal = aantal × koers + kosten (verkoop: − kosten). Ontvangen/overboeking kosten geen euro's.
 const txTotal=t=>t.type==='receive'||t.type==='transfer'?0:t.qty*t.price+(t.type==='sell'?-1:1)*(t.fee||0);
 const isIn=t=>t.type==='buy'||t.type==='receive';   // voegt munten toe met een aankoopprijs (ontvangen = € 0)
@@ -959,7 +959,7 @@ function renderHome(){
   <fieldset class="ranges"><legend class="sr-only">Periode van de grafiek</legend>${PRANGES.map(([d,l])=>`<button type="button" data-prange="${d}" class="${settings.pRange===d?'on':''}">${l}</button>`).join('')}</fieldset>
   <div class="period" id="pperiod"></div></div>
   <div class="side-col home-secondary-wide">${BL.side}</div></div>
-  ${BL.main}<p class="home-edit"><button type="button" class="link" data-act="homeblocks">Overzicht indelen</button></p>`;
+  ${BL.main}${portfolioAlertsCard()}<p class="home-edit"><button type="button" class="link" data-act="homeblocks">Overzicht indelen</button></p>`;
   arrangeHomeSecondary();updateHomeMarket();drawPortfolioChart();placeUnitMenu();need4h();
 }
 // Secondary cards remain a single DOM instance; moving them preserves their IDs and actions.
@@ -2297,11 +2297,43 @@ function marketCard(c){
   ${m.circ?`<div><span class="label">In omloop${m.max?' / maximaal':''}</span><b>${bigNum(m.circ)}${m.max?` / ${bigNum(m.max)}`:''} ${sym}</b></div>`:''}
   </div>`;
 }
+const ALERT_KIND_LABEL={position:'Positieresultaat',movement:'Koersbeweging 24 uur','portfolio-value':'Portefeuillewaarde','portfolio-change':'Portefeuillebeweging 24 uur'};
+function alertThresholdText(a){return inEUR(()=>a.kind&&a.kind!=='price'?(a.kind==='portfolio-value'?money(a.threshold,2):pct(a.threshold)):priceH(a.price))}
+function alertRow(a){
+  const label=ALERT_KIND_LABEL[a.kind]||'Koers',scope=a.pf?' · '+esc(pfName(a.pf)):'';
+  return `<div><span class="label${a.hit?'':' alert-active'}">${label}${scope} · ${a.dir==='above'?'Boven':'Onder'} ${alertThresholdText(a)}${a.hit?' · bereikt '+fmtTs(a.hit):''}</span><button type="button" class="danger link" data-act="delalert" data-id="${esc(a.id)}">Verwijder</button></div>`;
+}
+function portfolioAlertsCard(){
+  if(settings.privacy||!extendedAlertsEnabled())return '';
+  const list=live(data.alerts).filter(a=>['portfolio-value','portfolio-change'].includes(a.kind)&&a.pf===curPf());
+  return `<section class="card kv portfolio-alerts"><div class="kv-h"><b>Portefeuillealerts</b><button type="button" class="link" data-act="addpfalert">+ Alert</button></div>${list.map(alertRow).join('')||'<p class="hint">Melding bij een waardegrens of koersbeweging van deze portefeuille.</p>'}</section>`;
+}
 function alertsCard(c){
-  const list=live(data.alerts).filter(a=>a.coinId===c.coinId).sort((a,b)=>(a.hit?1:0)-(b.hit?1:0)||a.price-b.price);
-  return `<div class="mt-10 card kv"><div class="kv-h"><b>Prijsalerts</b><button type="button" class="link" data-act="addalert">+ Alert</button></div>
-  ${list.length?list.map(a=>`<div><span class="label${a.hit?'':' alert-active'}">${a.dir==='above'?'Boven':'Onder'} ${priceH(a.price)}${a.hit?` · bereikt ${fmtTs(a.hit)}`:''}</span><button type="button" class="danger link" data-act="delalert" data-id="${esc(a.id)}">Verwijder</button></div>`).join('')
+  const list=live(data.alerts).filter(a=>a.coinId===c.coinId&&(!a.kind||a.kind==='price'||(!settings.privacy&&(a.kind==='movement'||a.pf===curPf())))).sort((a,b)=>(a.hit?1:0)-(b.hit?1:0));
+  return `<div class="mt-10 card kv"><div class="kv-h"><b>${extendedAlertsEnabled()&&!settings.privacy?'Alerts':'Prijsalerts'}</b><button type="button" class="link" data-act="addalert">+ Alert</button>${extendedAlertsEnabled()&&!settings.privacy?'<button type="button" class="link" data-act="addextalert">+ Uitgebreid</button>':''}</div>
+  ${list.length?list.map(alertRow).join('')
   :'<div><span class="label">Krijg een melding als de koers een grens bereikt.</span></div>'}</div>`;
+}
+function openExtendedAlert(c=null){
+  if(locked||settings.privacy||!extendedAlertsEnabled()||transactionIntegrityError())return;
+  const kinds=c?['position','movement']:['portfolio-value','portfolio-change'],pf=curPf(),owner=data;
+  alertForm={extended:true,c,pf,owner,dir:'above'};
+  openSheet(`<h2 class="h3">Uitgebreide alert ${esc(c?.meta.name||pfName(pf))}</h2><form class="js-form" novalidate>
+  <div class="field"><label for="a_kind">Soort alert</label><select id="a_kind">${kinds.map(k=>`<option value="${k}">${ALERT_KIND_LABEL[k]}</option>`).join('')}</select></div>
+  <fieldset class="seg"><legend class="sr-only">Richting</legend><button type="button" data-adir="above" class="buy on">Boven of gelijk</button><button type="button" data-adir="below" class="sell">Onder of gelijk</button></fieldset>
+  <div class="field"><label for="a_threshold" id="a_threshold_label">Grens</label><input id="a_threshold" type="number" step="any" inputmode="decimal" required></div>
+  <p class="hint" id="a_explain"></p><p class="hint">Eenmalige melding terwijl de app geopend en ontgrendeld is. Geen melding bij ontbrekende gegevens. Berekening in euro.</p>
+  <button type="submit" class="btn" data-act="saveextalert">Alert opslaan</button></form>`);
+  const update=()=>{const k=$('#a_kind').value;$('#a_threshold_label').textContent=k==='portfolio-value'?'Grens (€)':'Grens (%)';$('#a_threshold').value='';$('#a_explain').textContent=k==='position'?'Ongerealiseerd resultaat tegenover resterende FIFO-kostprijs in '+pfName(pf)+'.':k==='movement'?'Koersverandering van de munt in 24 uur.':k==='portfolio-value'?'Totale waarde van '+pfName(pf)+', inclusief geregistreerde cash.':'Alleen bij betrouwbare koersen en geen transacties in de afgelopen 24 uur.';};
+  $('#a_kind').onchange=update;update();
+}
+function saveExtendedAlert(){
+  if(locked||settings.privacy||!extendedAlertsEnabled()||!alertForm?.extended||alertForm.owner!==data||transactionIntegrityError())return;
+  const f=alertForm,kind=$('#a_kind')?.value,threshold=$('#a_threshold')?.valueAsNumber,now=Date.now(),a={id:uid(),kind,threshold,dir:f.dir,created:now,mod:now};
+  if(f.c){if(!['position','movement'].includes(kind))return;a.coinId=f.c.coinId;a.name=f.c.meta.name||f.c.coinId;}else if(!['portfolio-value','portfolio-change'].includes(kind))return;
+  if(kind!=='movement'){a.pf=f.pf;if(!alertScopeExists(a.pf))return fieldErr('a_threshold','Portefeuille niet beschikbaar')}
+  if(!globalThis.CptFinancialValidation.validAlert(a))return fieldErr('a_threshold','Vul een geldige grens in');
+  (data.alerts||(data.alerts=[])).push(a);saveData();closeSheet();render();toast('Alert opgeslagen');
 }
 function openAlert(c){
   const cur=c.price;alertForm={c,dir:'above'};
@@ -3651,6 +3683,9 @@ document.addEventListener('click',e=>{
     case 'watch':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');const c=computeCoin(id);const on=!isWatched(id);setWatch({id,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image},on);if(!on&&!c.txs.length)location.hash='';render();toast(on?'Toegevoegd aan volglijst':'Van volglijst verwijderd');break}
     case 'addbuy':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');openTx({coinId:id});break}
     case 'addalert':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');openAlert(computeCoin(id));break}
+    case 'addextalert':{const id=decodeURIComponent((location.hash.match(/^#coin\/(.+)$/)||[])[1]||'');if(id)openExtendedAlert(computeCoin(id));break}
+    case 'addpfalert':openExtendedAlert();break;
+    case 'saveextalert':saveExtendedAlert();break;
     case 'savealert':saveAlert();break;
     case 'delalert':{const x=(data.alerts||[]).find(z=>z.id===a.dataset.id);if(x){x.del=true;x.mod=Date.now();saveData();render()}break}
     case 'notifperm':Notification.requestPermission().then(()=>openAlert(alertForm.c));break;
