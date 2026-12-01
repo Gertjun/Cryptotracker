@@ -1556,6 +1556,19 @@ function stakingCard(){
   ${unclassified.length?`<details><summary>${unclassified.length} niet-ingedeelde ontvangsten</summary><p class="hint">Controleer de soort ontvangst. Bestaande notities worden niet automatisch geclassificeerd.</p>${unclassified.map(t=>`<p><button type="button" class="link" data-act="classifyreceive" data-id="${esc(t.id)}">${esc(label(t.coinId))} · ${esc(fmtDate(t.date))} · ${qtyf(t.qty)}</button> ${esc(t.note||'')}</p>`).join('')}</details>`:''}
   <p class="hint">Stakingrendement onbekend: de administratie bevat geen afzonderlijke historie van het daadwerkelijk gestakete aantal.</p></div>`;
 }
+function holdingAgeCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Houdtijd</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  const now=Date.now(),api=globalThis.CptFinancialReporting;
+  const anniversary=ts=>{const d=new Date(ts),month=d.getMonth();d.setFullYear(d.getFullYear()+1);if(d.getMonth()!==month)d.setDate(0);return d.getTime()};
+  const rows=coinIds().map(id=>{
+    const c=computeCoin(id);
+    return {id,sym:symOf(c),qty:c.qty,incomplete:c.incomplete,value:c.value,status:c.quote.status,age:api.holdingAge(Object.values(c.lotMap),{now,txTime,anniversary,incomplete:c.incomplete})};
+  }).filter(r=>r.qty>1e-12||r.incomplete).sort((a,b)=>a.sym.localeCompare(b.sym));
+  const total=api.portfolioAge(rows),days=x=>x==null?'Onbekend':new Intl.NumberFormat('nl-NL',{maximumFractionDigits:0}).format(x)+' dagen',share=x=>x==null?'Onbekend':pctTxt(x*100);
+  return `<div class="card holding-age"><h2 class="h3">Houdtijd</h2><p class="hint">Leeftijd van je resterende FIFO-posities. Verkochte munten tellen niet mee; interne overboekingen behouden de oorspronkelijke leeftijd.</p>
+  ${rows.length?`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Gemiddelde houdtijd en aandeel minimaal één jaar</caption><tr><th scope="col">Munt</th><th scope="col">Gemiddeld</th><th scope="col">Minimaal 1 jaar</th></tr>${rows.map(r=>`<tr><th scope="row">${esc(r.sym)}</th><td>${days(r.age?.days)}</td><td>${share(r.age?.oldShare)}</td></tr>`).join('')}<tr><th scope="row">Samen</th><td>${days(total?.days)}</td><td>${share(total?.oldShare)}</td></tr></table></div>`:'<p class="hint">Geen open posities.</p>'}
+  <p class="hint">Per munt gewogen naar aantal; samen gewogen naar actuele eurowaarde, exclusief cash. Bij ontbrekende of verouderde koersen of onvolledige FIFO blijft het gezamenlijke resultaat onbekend. Geen fiscaal overzicht.</p></div>`;
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1571,7 +1584,7 @@ function renderReports(){
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
   if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3)+ord0(portfolioComparisonCard(),5));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
   if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
-  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(closingCard(),1)+ord0(repAccCard(),3)+ord0(checkCard(),5),ord0(repJanCard(),2)+ord0(stakingCard(),4)+ord0(exportCard(),6));return}
+  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(closingCard(),1)+ord0(repAccCard(),3)+ord0(holdingAgeCard(),5)+ord0(checkCard(),7),ord0(repJanCard(),2)+ord0(stakingCard(),4)+ord0(exportCard(),6));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
   const metric=o=>hasCash?o.total-o.dep:o.crypto-o.inv+o.real;   // resultaat tot dan toe (stortingen/aankopen tellen niet als winst)
