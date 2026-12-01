@@ -1443,7 +1443,19 @@ function performanceBasis(p,now){
 }
 function performanceReport(S,p,now){
   const api=globalThis.CptFinancialPerformance,b=performanceBasis(p,now),{flows,txs,hc,effect,terminal}=b;
-  if(b.reason)return {xirr:{rate:null,reason:b.reason},twr:{rate:null,index:[],reason:b.reason},draw:null,flows};
+  if(b.reason){
+    let xirr={rate:null,reason:b.reason};
+    if(b.reason==='opening-cash'){
+      const active=TX().filter(t=>txTime(t)<=now),issues=cashFundingDiagnostics(active,now),cashPf=new Set(active.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map();
+      for(const t of active){if(!cashPf.has(pfOf(t)))continue;const delta=globalThis.CptFinancialCash.cashEffect(t,{noCashPf:()=>false,txTotal,isOther})[0];balances.set(pfOf(t),(balances.get(pfOf(t))||0)+delta)}
+      // Do not assume missing funding, do not hide a currently unfunded portfolio.
+      if(issues.length&&p.hasCash&&[...balances.values()].every(v=>Number.isFinite(v)&&v>=-.005)&&Number.isFinite(p.total)&&p.total>=0){
+        const provisional=api.xirr(flows,p.total,now);
+        if(provisional.rate!==null)xirr={...provisional,provisional:true};
+      }
+    }
+    return {xirr,twr:{rate:null,index:[],reason:b.reason},draw:null,flows,cashConflict:b.reason==='opening-cash'};
+  }
   const xirr=api.xirr(flows,terminal,now);
   const first=Math.min(...txs.map(txTime)),flowMap=new Map();
   for(const f of flows)flowMap.set(f.ts,(flowMap.get(f.ts)||0)+f.amount);
@@ -1474,14 +1486,15 @@ function cashRecoveryHTML(now){
 function performanceCard(S,p,now){
   const heading='<div class="card rep-performance"><h2 class="h3">Rendementsmethoden</h2>';
   if(settings.privacy)return heading+'<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p></div>';
-  const r=performanceReport(S,p,now),issues=r.xirr.reason==='opening-cash'?cashOpeningIssues(TX(),now):[],reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Kasconflict: een geregistreerde transactie leidt tot een negatieve kasstand. Zie de betrokken transacties hieronder.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
+  const r=performanceReport(S,p,now),issues=r.cashConflict?cashOpeningIssues(TX(),now):[],reason=k=>({'insufficient':'Onvoldoende kasstromen of historie.','ambiguous':'Meerdere tekenwisselingen in kasstromen; geen unieke XIRR gegarandeerd.','unknown':'Koersinformatie of financiële stand onvolledig.','opening-cash':'Kasconflict: een geregistreerde transactie leidt tot een negatieve kasstand. Zie de betrokken transacties hieronder.','history-limit':'Historie te lang voor deze dagberekening.','no-opening-capital':'Geen vastgestelde openingsinleg.','negative-capital':'Negatieve kapitaalbasis.','restart-after-total-loss':'Nieuwe inleg na volledig verlies; geen doorlopende rendementsreeks.','out-of-range':'Geen oplossing binnen het rekenbereik.'}[k]||'Geen betrouwbaar resultaat.');
   const row=(label,v,why,approx=false)=>`<div><span class="label">${label}</span><b class="${cls(v)}">${v==null?'–':(approx?'≈ ':'')+pct(v*100)}</b></div>${v==null?`<p class="hint">${reason(why)}</p>`:''}`;
   return heading+`<p class="hint">Sinds de eerste geregistreerde transactie, in euro.</p><div class="kv">
-  ${row('XIRR · per jaar',r.xirr.rate,r.xirr.reason)}
+  ${row(r.xirr.provisional?'XIRR · per jaar (voorlopig)':'XIRR · per jaar',r.xirr.rate,r.xirr.reason,!!r.xirr.provisional)}
+  ${r.xirr.provisional?'<p class="hint">Voorlopige XIRR op basis van uitsluitend geregistreerde externe kasstromen en actuele eindwaarde. Historische kasconflicten zijn niet opgelost; ontbrekende boekingen kunnen dit resultaat wijzigen.</p>':''}
   ${row('TWR · cumulatief',r.twr.rate,r.twr.reason,true)}
   ${row('Onder hoogste rendementsindex',r.draw?.current,r.twr.reason,true)}
   ${row('Grootste daling',r.draw?.max,r.twr.reason,true)}
-  </div>${r.xirr.reason==='opening-cash'?`<p class="hint">${issues.length?issues.map(x=>esc(pfName(x.pf))+': eerste trade '+esc(fmtDate(new Date(txTime(x.trade)).toISOString()))+', eerste kasboeking '+esc(fmtDate(new Date(txTime(x.cash)).toISOString()))).join(' · '):'Een geregistreerd kassaldo wordt onderweg negatief.'} Het beginsaldo is € 0,00. Controleer de betrokken transacties in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
+  </div>${r.cashConflict?`<p class="hint">${issues.length?issues.map(x=>esc(pfName(x.pf))+': eerste trade '+esc(fmtDate(new Date(txTime(x.trade)).toISOString()))+', eerste kasboeking '+esc(fmtDate(new Date(txTime(x.cash)).toISOString()))).join(' · '):'Een geregistreerd kassaldo wordt onderweg negatief.'} Het beginsaldo is € 0,00. Controleer de betrokken transacties in Analyse → Administratie → Controle. Koersen verversen of synchroniseren vult geen ontbrekende kasboekingen aan.</p>`:''}${r.draw?`<p class="hint">Laatste top: ${fmtDate(new Date(r.draw.peakAt).toISOString())}.</p>`:''}
   ${cashRecoveryHTML(now)}
   ${financeHelp('XIRR en TWR','XIRR is het jaarlijkse geldgewogen rendement. TWR koppelt deelperioden na correctie voor externe inleg. De TWR en drawdown hier zijn benaderingen op basis van dagkoersen en beschikbare koersen bij transacties. De bestaande % Totaal-grafiek blijft ongerealiseerd resultaat, geen TWR.')}
   <p class="hint">TWR en drawdown zijn benaderingen; geen intradaywaardering. ${r.twr.estimated?'De reeks bevat geschatte of verouderde koersen.':''}</p></div>`;
