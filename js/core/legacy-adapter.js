@@ -198,16 +198,16 @@ export function createLegacyStorageAdapter(vault) {
       });
     },
 
-    save(snapshot) {
+    save(snapshot, {dataChanged = true} = {}) {
       const { payload, deviceSettings } = splitLegacySnapshot(snapshot);
       return enqueue(async () => {
-        await vault.setData(payload);
+        if (dataChanged) await vault.setData(payload);
         if (typeof vault.setDeviceSettings === 'function') {
           await vault.setDeviceSettings(deviceSettings);
         }
         await vault.flush();
         const stored = vault.getData();
-        if (JSON.stringify(stored) !== JSON.stringify(payload)) {
+        if (dataChanged && JSON.stringify(stored) !== JSON.stringify(payload)) {
           throw new Error('Controle na opslaan mislukt: Core-data wijken af van de aangeboden gegevens.');
         }
         if (typeof vault.getDeviceSettings === 'function') {
