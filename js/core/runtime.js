@@ -417,6 +417,7 @@ function getSyncInfo() {
     enabled: deviceSettings.syncEnabled === true,
     configured: Boolean(settings.owner && settings.repo && settings.token),
     lastSyncAt: Number.isFinite(meta?.lastSyncAt) ? meta.lastSyncAt : null,
+    dirty: meta?.dirty === true,
   };
 }
 
@@ -573,6 +574,7 @@ function syncNow(silent = true) {
         const next = vault.getData();
         window.CryptoPortfolioLegacy.applyCoreData(next);
         await vault.flush();
+        if (sequenceBeforeSync !== dataSaveSequence || vault.getSyncMeta().dirty) { syncAgain = true; continue; }
         window.CryptoPortfolioLegacy.setSyncStatus('ok', '');
         if (!silent) window.CryptoPortfolioLegacy.toast('Core-synchronisatie voltooid');
       } catch (error) {
@@ -627,7 +629,7 @@ async function saveChartCache(chartCache) {
 
 async function save(snapshot, {dataChanged = true} = {}) {
   if (!active || !adapter) return;
-  if (dataChanged) { dataSaveSequence++; if (syncPromise) syncAgain = true; }
+  if (dataChanged) { dataSaveSequence++; if (syncPromise) syncAgain = true; else window.CryptoPortfolioLegacy.setSyncStatus('pending', 'Lokale wijzigingen nog niet gesynchroniseerd'); }
   try {
     await adapter.save({
       ...snapshot,
