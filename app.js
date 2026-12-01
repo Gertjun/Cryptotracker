@@ -1042,10 +1042,11 @@ function pLabel(u,ts,long){const d=new Date(ts);
   return String(d.getFullYear())}
 // rendementsreeks per periode (los van het rapportscherm, ook gebruikt door het vergrote scherm)
 function retSeries(u,n){
-  const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const hc=hasCashTx(),now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
-  const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
-  return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),end:hc?o.total:o.crypto,miss:o.missing.length>0||prev.missing.length>0};prev=o;return r});
+  const now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),basis=reportingBasis(now);
+  return pList(u,first,now).slice(-n).map(a=>{
+    const r=reportingPeriod(a,pNext(u,a),now,basis,false),q=r.summary;
+    return {ts:a,v:q.result===null?NaN:q.result,end:q.closing===null?NaN:q.closing,miss:q.quality==='estimated'};
+  });
 }
 const ZN={day:90,week:52,month:36,year:99};
 function renderRetZoom(){
@@ -1473,23 +1474,27 @@ function portfolioComparisonCard(){
   const rows=portfolioComparisonRows(),fmt=v=>Number.isFinite(v)?money(v,2):'–';
   return head+'<p class="hint">Alle afzonderlijke portefeuilles, ongeacht de selectie hierboven. Netto-inleg = externe stortingen min opnames, of netto aankopen min verkopen zonder kasregistratie. Resultaat = waarde min netto-inleg. Jaarrendement is XIRR en houdt rekening met de timing van kasstromen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Financiële vergelijking per portefeuille</caption><tr><th scope="col">Portefeuille</th><th scope="col">Netto-inleg</th><th scope="col">Waarde</th><th scope="col">Resultaat</th><th scope="col">XIRR/jaar</th></tr>'+rows.map(r=>`<tr><th scope="row">${esc(r.name)}${r.status?'<div class="hint">'+esc(r.status)+'</div>':''}</th><td class="m">${fmt(r.net)}</td><td class="m">${fmt(r.value)}</td><td class="m ${cls(r.result)}">${Number.isFinite(r.result)?signed(r.result):'–'}</td><td>${pct1(r.annual==null?null:r.annual*100)}</td></tr>`).join('')+'</table></div><p class="hint">Geen rangschikking of beleggingsadvies. Ontbrekende of verouderde koersen en onvolledige openingskas blokkeren resultaat en rendement; netto-inleg kan wel bekend zijn. Een streepje betekent niet beschikbaar.</p></div>';
 }
-function reportingPeriod(start,limit,now=Date.now()){
-  const end=Math.min(limit,now+1),txs=TX().filter(t=>txTime(t)<=now),S={};
-  if(end<=start)return null;
+function reportingBasis(now){
+  const txs=TX().filter(t=>txTime(t)<=now),S={};
   coinIds().forEach(id=>S[id]=coinStates(id));
-  const hc=txs.some(t=>isCash(t.type)),o1=snapshot(start-1,S,now),o2=snapshot(end-1,S,now);
-  const quality=o=>o.unknown.length?'unknown':o.missing.length?'estimated':'observed';
-  const flows=globalThis.CptFinancialPerformance.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
+  const hc=txs.some(t=>isCash(t.type)),flows=globalThis.CptFinancialPerformance.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
   const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map(),effect=fixedCashEffect(now);
-  let cashBasisKnown=!cashOpeningIssues(txs,now).length;
+  let invalidAt=Infinity;
+  for(const issue of cashOpeningIssues(txs,now))invalidAt=Math.min(invalidAt,txTime(issue.trade));
   for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
-    if(txTime(t)>=end)break;
     const pf=pfOf(t);if(!cashPf.has(pf))continue;
     const balance=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,balance);
-    if(!Number.isFinite(balance)||balance<-.005)cashBasisKnown=false;
+    if(!Number.isFinite(balance)||balance<-.005)invalidAt=Math.min(invalidAt,txTime(t));
   }
-  const summary=globalThis.CptFinancialReporting.periodSummary({start,end,opening:{value:hc?o1.total:o1.crypto,status:quality(o1)},closing:{value:hc?o2.total:o2.crypto,status:quality(o2)},flows,rows:txs.map(t=>({ts:txTime(t),fee:t.fee??0,type:t.type,feeQty:t.feeQty})),cashBasisKnown});
-  return {summary,o1,o2,hc,now,provisional:end<limit,contributions:coinContrib(start-1,end-1,now)};
+  return {S,hc,flows,invalidAt,rows:txs.map(t=>({ts:txTime(t),fee:t.fee??0,type:t.type,feeQty:t.feeQty}))};
+}
+function reportingPeriod(start,limit,now=Date.now(),basis=reportingBasis(now),includeContributions=true){
+  const end=Math.min(limit,now+1);
+  if(end<=start)return null;
+  const {S,hc,flows,rows,invalidAt}=basis,o1=snapshot(start-1,S,now),o2=snapshot(end-1,S,now);
+  const quality=o=>o.unknown.length?'unknown':o.missing.length?'estimated':'observed';
+  const summary=globalThis.CptFinancialReporting.periodSummary({start,end,opening:{value:hc?o1.total:o1.crypto,status:quality(o1)},closing:{value:hc?o2.total:o2.crypto,status:quality(o2)},flows,rows,cashBasisKnown:invalidAt>=end});
+  return {summary,o1,o2,hc,now,provisional:end<limit,contributions:includeContributions?coinContrib(start-1,end-1,now):[]};
 }
 
 function monthlyClosingCard(){
@@ -1591,8 +1596,7 @@ function renderReports(){
 
   // 2. rendement per dag/week/maand/jaar
   const ru=PU[settings.repRet]?settings.repRet:'month',[RL,rl,RN]=PU[ru];
-  const resFor=(u,n)=>{const st=pList(u,first,now).slice(-n);let prev=snapshot(st[0],S);
-    return st.map(a=>{const o=snapshot(Math.min(pNext(u,a),now),S,now),r={ts:a,v:metric(o)-metric(prev),miss:o.missing.length>0||prev.missing.length>0};prev=o;return r})};
+  const resFor=(u,n)=>retSeries(u,n);
   const res=resFor(ru,RN),yrs=ru==='year'?null:resFor('year',99);
   const lblEvery=ru==='day'?5:1;
   const retCard=`<div class="card rep-return"><button type="button" class="zoom-hint" data-act="zoomret">Vergroten <span aria-hidden="true">⤢</span></button><h2 class="h3">Rendement per ${rl}</h2>${pSeg('repRet',ru)}<p class="hint">Koerswinst/-verlies plus gerealiseerde winst, min kosten. ${hasCash?'Stortingen':'Aankopen'} tellen niet als winst.${ru==='day'?' Per dag rekent de app met de dagkoers uit het archief.':''}</p>
@@ -1760,8 +1764,7 @@ function exportCSV(list,name){
 }
 // Jaaroverzicht: opgemaakt om af te drukken of als PDF op te slaan (via het printvenster)
 function printYear(Y){
-  const S={};coinIds().forEach(id=>S[id]=coinStates(id));
-  const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now,b=isCur?now:bEnd;
+  const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now;
   const report=reportingPeriod(a,bEnd,now);if(!report)return;const {o1,o2,hc,summary}=report;
   const inY=TX().filter(t=>{const tt=txTime(t);return tt>=a&&tt<bEnd&&tt<=now}).sort((x,y)=>x.date.localeCompare(y.date));
   let real=0,fees=0,dep=0,wd=0,buy=0,sell=0;
@@ -1774,12 +1777,15 @@ function printYear(Y){
     <tr class="tot"><td>Totaal</td><td></td><td></td><td>${money(hc?o.total:o.crypto,2)}</td></tr></table>${o.missing.length?`<p class="sm">≈ Geen dagkoers bewaard voor ${o.missing.join(', ')}; geschat uit de dichtstbijzijnde bekende koersen.</p>`:''}${o.unknown.length?`<p class="sm">Waarde onbekend: ${o.unknown.map(esc).join(', ')}.</p>`:''}`;
   let el=$('#print');if(!el){el=document.createElement('div');el.id='print';document.body.appendChild(el)}
   el.innerHTML=`<h1>Crypto Portfolio · Jaaroverzicht ${Y}</h1><div class="sm">Gemaakt op ${dl(now)}${isCur?' · lopend jaar, eindstand is vandaag':''}</div>
-  ${snapT(o1,`Stand op 1 januari ${Y} (peildatum)`)}
-  ${snapT(o2,isCur?`Stand vandaag (${dl(now)})`:`Stand op 1 januari ${Y+1}`)}
+  ${snapT(o1,`Beginstand direct vóór 1 januari ${Y}`)}
+  ${snapT(o2,isCur?`Stand vandaag (${dl(now)})`:`Eindstand direct vóór 1 januari ${Y+1}`)}
   <h2>Samenvatting ${Y}</h2><table><caption class="sr-only">Samenvatting ${Y}</caption>
     ${hc?`<tr><td>Gestort</td><td>${money(dep,2)}</td></tr><tr><td>Opgenomen</td><td>${money(wd,2)}</td></tr>`:''}
     <tr><td>Gekocht (incl. kosten)</td><td>${money(buy,2)}</td></tr><tr><td>Verkocht (na kosten)</td><td>${money(sell,2)}</td></tr>
-    <tr><td>Betaalde transactiekosten</td><td>${money(fees,2)}</td></tr>
+    <tr><td>Netto-inleg</td><td>${summary.net===null?'Onbekend':signed(summary.net)}</td></tr>
+    <tr><td>Betaalde transactiekosten in euro</td><td>${summary.fees===null?'Onbekend':money(summary.fees,2)}</td></tr>
+    <tr><td>Overboekingen met netwerkkosten</td><td>${summary.networkFees}</td></tr>
+    <tr><td>Gegevenskwaliteit</td><td>${summary.quality==='unknown'?'Onvolledig':summary.quality==='estimated'?'Geschat':'Waargenomen'}</td></tr>
     <tr><td>Gerealiseerde winst/verlies (FIFO)</td><td>${signed(real)}</td></tr>
     <tr class="tot"><td>Rendement ${Y}${isCur?' (tot nu)':''}</td><td>${summary.result===null?'Onbekend':(summary.quality==='estimated'?'≈ ':'')+signed(summary.result)}</td></tr></table>
   <h2>Transacties ${Y} (${inY.length})</h2><table><caption class="sr-only">Alle transacties in ${Y}</caption><tr><th scope="col">Datum</th><th scope="col">Type</th><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Koers</th><th scope="col">Totaal</th><th scope="col">Kosten</th><th scope="col">Broker/wallet</th></tr>
