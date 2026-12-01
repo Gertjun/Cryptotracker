@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 1 december 2026 · fase 5 vanaf v5.1.0
+Bijgewerkt: 1 december 2026 · releasekandidaat v5.2.0 na fase 5
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W69.
@@ -22,7 +22,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
 | 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie geslaagd op cdd8ac7; gemerged op ab318cd |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Geaccepteerd op e642141; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op ea5f170; Pages niet geverifieerd |
-| 5 – Risico en plannen | W65, W46, W43, W23 | In uitvoering; bundels A–E geïmplementeerd, integratiereferenties toegevoegd; concept-PR validatie open |
+| 5 – Risico en plannen | W65, W46, W43, W23 | Technische bronvalidatie groen op 3461e66; release-CI, formele acceptatie en publicatie open |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Gepland |
 | 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | Afzonderlijk prioriteren |
@@ -53,9 +53,6 @@ CT-16: bestaande Controle uitbreiden met waarderingskwaliteit en aansluitcontrol
 
 ### W62 – Modulaire financiële rekenkern
 CT-17: gefaseerde extractie met karakterisering en Node-tests; behoud bestaande resultaten waar correct, geen framework.
-
-### W65 – Risicomanagement
-Concentratie, scenarioanalyse, correlatie en transparante herbalancering volgens eigen doelen; geen handelsadvies of automatische orders.
 
 ### W66 – Rapportage
 Maand-/jaarafsluiting, aansluiting op brontransacties, export en zichtbare gegevenskwaliteit.
@@ -100,17 +97,11 @@ De eerste keer dat je de app in een nieuwe maand opent, zie je een korte samenva
 ### W22 – Houdtijd
 Hoe lang je je munten gemiddeld al hebt, per munt en voor alles samen, en welk deel je langer dan een jaar hebt.
 
-### W23 – Portefeuilles naast elkaar
-Een overzicht van al je portefeuilles onder elkaar, met inleg, waarde, resultaat en rendement, zodat je ze makkelijk vergelijkt.
-
 ### W41 – Verkoopspijt: wat als je niet had verkocht?
 Per verkoop wat die munten nu waard zouden zijn, naast wat je ervoor kreeg. Bijvoorbeeld "0,5 ETH verkocht voor € 900, nu € 1.300 waard". Je ziet dan of je vaak te vroeg verkoopt of dat winst nemen je juist geld opleverde.
 
 ### W42 – Koop je de dip?
 Per aankoop je koopprijs vergeleken met de gemiddelde koers in die week of maand, bijvoorbeeld "je kocht gemiddeld 4% onder het weekgemiddelde". Anders dan het blok Vaste inleg kijkt dit naar elke aankoop afzonderlijk.
-
-### W43 – Rendement tegenover risico per munt
-Per munt hoeveel rendement je kreeg per "eenheid schommeling". Een munt met +30% en een rustige koers scoort dan beter dan een munt met +30% die alle kanten op schiet. Gebruikt dezelfde gegevens als het blok Risico, dus geen extra koersaanvragen.
 
 ## Kopen en verkopen voorbereiden
 
@@ -131,9 +122,6 @@ Hetzelfde voor winst nemen, bijvoorbeeld "verkoop 10% bij elke verdubbeling" of 
 
 ### W31 – Slimme vaste inleg
 Een variant op vaste inleg: meer inleggen als de koers laag staat en minder als hij hoog staat (bijvoorbeeld ten opzichte van het gemiddelde van de afgelopen 200 dagen). De app rekent ook terug wat dat in het verleden had opgeleverd.
-
-### W46 – Waar zet ik mijn geld in?
-Vul een bedrag in (bijvoorbeeld € 100) en de app rekent uit hoe je dat verdeelt om dichter bij je eigen doelverdeling te komen, bijvoorbeeld "€ 70 BTC, € 30 ETH", met hoe je verdeling er daarna uitziet. Het volgt alleen jouw eigen plan en voorspelt niets: de app zegt nooit welke munt gaat stijgen. Eventueel ook een seintje als een munt flink onder je gemiddelde aankoopprijs staat, en een koppeling met de vaste inleg. Past in Analyse › Plannen, bij de doelverdeling.
 
 ## Administratie
 
