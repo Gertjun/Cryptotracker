@@ -1447,19 +1447,43 @@ function salesCard(now){
   const extreme=(label,x)=>`<div><span class="label">${label}</span><b>${x?esc(x.name)+' · '+signed(x.pl):'–'}</b></div>`;
   return heading+`<p class="hint">Gerealiseerd FIFO-resultaat per verkoop na kosten; overboekingen tellen niet mee. Resultaten binnen een halve cent gelden als neutraal.</p><div class="kv"><div><span class="label">Winstgevende verkopen</span><b>${r.wins} van ${known}${known?' ('+pct0(100*r.wins/known)+')':''}</b></div><div><span class="label">Verlies / neutraal</span><b>${r.losses} / ${r.flat}</b></div><div><span class="label">Gemiddelde winst</span><b class="m">${signed(r.avgWin)}</b></div><div><span class="label">Gemiddeld verlies</span><b class="m">${signed(r.avgLoss)}</b></div>${extreme('Beste verkoop',r.best)}${extreme('Slechtste verkoop',r.worst)}</div>${r.unknown?'<p class="hint">'+r.unknown+' verkopen zonder betrouwbaar FIFO-resultaat uitgesloten.</p>':''}</div>`;
 }
+// W23: evaluate each portfolio independently using the phase-4 cash-flow convention.
+function portfolioComparisonRows(now=Date.now()){
+  const api=globalThis.CptFinancialPerformance;
+  return pfList().map(pf=>withPf(pf.id,()=>{
+    const txs=TX().filter(t=>txTime(t)<=now);
+    if(!txs.length)return {id:pf.id,name:pf.name,value:0,net:0,result:null,annual:null,status:'Geen transacties'};
+    const p=portfolio(),b=performanceBasis(p,now);
+    const flows=b.flows,net=Array.isArray(flows)?flows.reduce((s,f)=>s+f.amount,0):null;
+    const known=!p.missing&&!p.incomplete&&!p.stale.length&&b.reason!=='opening-cash';
+    const value=known?(p.hasCash?p.total:p.value):null;
+    const valid=!b.reason&&Number.isFinite(net)&&Number.isFinite(value);
+    const irr=valid?api.xirr(flows,value,now):{rate:null,reason:b.reason};
+    const status=b.reason==='opening-cash'?'Openingskas onvolledig':p.missing||p.incomplete?'Waardering onvolledig':p.stale.length?'Koers verouderd':b.reason==='insufficient'?'Geen externe kasstromen':!valid?'Onvolledige kasbasis':irr.rate==null?'Jaarrendement niet beschikbaar':'';
+    return {id:pf.id,name:pf.name,value,net:Number.isFinite(net)&&b.reason!=='opening-cash'?net:null,result:valid?value-net:null,annual:irr.rate,status};
+  }));
+}
+function portfolioComparisonCard(){
+  const head='<div class="card pf-comparison"><h2 class="h3">Portefeuilles naast elkaar</h2>';
+  if(settings.privacy)return head+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  if(!multiPf())return head+'<p class="hint">Maak een tweede portefeuille aan in Instellingen om te vergelijken.</p></div>';
+  const rows=portfolioComparisonRows(),fmt=v=>Number.isFinite(v)?money(v,2):'–';
+  return head+'<p class="hint">Alle afzonderlijke portefeuilles, ongeacht de selectie hierboven. Netto-inleg = externe stortingen min opnames, of netto aankopen min verkopen zonder kasregistratie. Resultaat = waarde min netto-inleg. Jaarrendement is XIRR en houdt rekening met de timing van kasstromen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Financiële vergelijking per portefeuille</caption><tr><th scope="col">Portefeuille</th><th scope="col">Netto-inleg</th><th scope="col">Waarde</th><th scope="col">Resultaat</th><th scope="col">XIRR/jaar</th></tr>'+rows.map(r=>`<tr><th scope="row">${esc(r.name)}${r.status?'<div class="hint">'+esc(r.status)+'</div>':''}</th><td class="m">${fmt(r.net)}</td><td class="m">${fmt(r.value)}</td><td class="m ${cls(r.result)}">${Number.isFinite(r.result)?signed(r.result):'–'}</td><td>${pct1(r.annual==null?null:r.annual*100)}</td></tr>`).join('')+'</table></div><p class="hint">Geen rangschikking of beleggingsadvies. Ontbrekende of verouderde koersen en onvolledige openingskas blokkeren resultaat en rendement; netto-inleg kan wel bekend zijn. Een streepje betekent niet beschikbaar.</p></div>';
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
   $('#topbar').innerHTML=topbarHTML(null,'Analyse');
   const tab=repTab();if(settings.repTab!==tab){settings.repTab=tab;saveSettings()}
   const note=settings.unit&&settings.unit!=='EUR'?'<p class="hint rep-note">Analyse staat altijd in euro, ook als je bedragen elders in '+(settings.unit==='USD'?'dollar':'bitcoin')+' bekijkt.</p>':'';
-  const intro={rendement:['Rendement','Bekijk je resultaat, inleg en bijdrage per munt.'],vergelijken:['Vergelijken','Vergelijk je portefeuille met een benchmark, vaste inleg en andere munten.'],risico:['Risico','Bekijk concentratie, beweeglijkheid, samenhang met bitcoin en koersscenario’s.'],plannen:['Plannen','Beheer je doelen, geplande inleg en doelverdeling.'],administratie:['Administratie','Controleer je administratie en maak overzichten of exports.']}[tab];
+  const intro={rendement:['Rendement','Bekijk je resultaat, inleg en bijdrage per munt.'],vergelijken:['Vergelijken','Vergelijk je portefeuille met een benchmark, vaste inleg, andere munten en je overige portefeuilles.'],risico:['Risico','Bekijk concentratie, beweeglijkheid, samenhang met bitcoin en koersscenario’s.'],plannen:['Plannen','Beheer je doelen, geplande inleg en doelverdeling.'],administratie:['Administratie','Controleer je administratie en maak overzichten of exports.']}[tab];
   const heading=`<header class="rep-intro"><h2 id="rep-section-title">${intro[0]}</h2><p class="hint">${intro[1]}</p></header>`;
   const cols=(a,b)=>`${repTabsHTML(tab)}${heading}${note}<div class="rep-grid" role="region" aria-labelledby="rep-section-title"><div class="rep-col">${a}</div><div class="rep-col">${b}</div></div>`;
   const ord0=(h,n)=>h.replace('<div class="card','<div style="order:'+n+'" class="card');
   if(tab==='plannen'){$('#view').innerHTML=cols(ord0(goalsCard(false),1)+ord0(allocCard(),3),ord0(plansCard(),2));initAlloc();return}
+  if(tab==='vergelijken'&&!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=cols(ord0(portfolioComparisonCard(),1),'');return}
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
-  if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
+  if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3)+ord0(portfolioComparisonCard(),5));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
   if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
   if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
