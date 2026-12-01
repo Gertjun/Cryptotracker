@@ -69,3 +69,36 @@ test('W50 expired cached coin chart renders without waiting for network',async({
   });
   expect(x).toEqual({cached:true,notice:true,pending:true});
 });
+
+test('W50 offline expired chart uses saved points without network',async({page,context})=>{
+  await openApp(page);
+  await context.setOffline(true);
+  const x=await page.evaluate(()=>{
+    const id='offline-cache',now=Date.now();
+    settings.range='7';settings.unit='EUR';settings.privacy=false;
+    data.txs=[{id:'offline-buy',type:'buy',coinId:id,name:'Offline',symbol:'OFF',qty:1,price:10,fee:0,date:new Date(now-4*DAY).toISOString()}];
+    prices[id]={price:11,ts:now-DAY};
+    chartCache[id+'|7']={ts:now-DAY,pts:[[now-3*DAY,10],[now-DAY,11]]};
+    const original=fetchChart;let calls=0;
+    try{
+      fetchChart=()=>{calls++;return Promise.reject(Error('offline'))};
+      inUnit(()=>renderCoin(id));
+      return {online:navigator.onLine,plot:!!document.querySelector('#chart .pc-plot'),notice:document.querySelector('#chart').textContent.includes('Opgeslagen grafiek'),calls};
+    }finally{fetchChart=original}
+  });
+  expect(x).toEqual({online:false,plot:true,notice:true,calls:0});
+});
+test('W50 empty market chart response cannot erase a usable cache',async({page})=>{
+  await openApp(page);
+  const x=await page.evaluate(async()=>{
+    const id='empty-response',key=id+'|7',now=Date.now(),saved={ts:now-DAY,pts:[[now-DAY,10]]};
+    chartCache[key]=saved;
+    const original=cg;
+    try{
+      cg=async()=>({ok:true,json:async()=>({prices:[]})});
+      const result=await fetchChart0(id,'7',false);
+      return {same:chartCache[key]===saved,points:result,expected:saved.pts};
+    }finally{cg=original}
+  });
+  expect(x.same).toBe(true);expect(x.points).toEqual(x.expected);
+});
