@@ -1,6 +1,6 @@
 // Brug de PWA-Core-kluis achter de bestaande Cryptotracker-datalaag.
 // Deze adapter migreert niets vanzelf: de caller moet expliciet een snapshot aanbieden.
-import { SYSTEM_KEY, emptySyncState, mergeSyncStates } from './deletions.js';
+import { SYSTEM_KEY, emptySyncState, mergeSyncStates, reconcileData } from './deletions.js';
 
 export const LEGACY_KEYS = Object.freeze({
   data: 'cpt.data',
@@ -198,16 +198,19 @@ export function createLegacyStorageAdapter(vault) {
       });
     },
 
-    save(snapshot, {dataChanged = true} = {}) {
+    save(snapshot, {dataChanged = true, merge = null} = {}) {
       const { payload, deviceSettings } = splitLegacySnapshot(snapshot);
       return enqueue(async () => {
-        if (dataChanged) await vault.setData(payload);
+        // Lees de actuele kluis pas bij uitvoering van de wachtrij. Een oudere UI-snapshot
+        // mag ondertussen opgehaalde transacties of verwijdermarkeringen niet verliezen.
+        const expected = dataChanged && merge ? reconcileData(clone(vault.getData()), payload, merge) : payload;
+        if (dataChanged) await vault.setData(expected);
         if (typeof vault.setDeviceSettings === 'function') {
           await vault.setDeviceSettings(deviceSettings);
         }
         await vault.flush();
         const stored = vault.getData();
-        if (dataChanged && JSON.stringify(stored) !== JSON.stringify(payload)) {
+        if (dataChanged && JSON.stringify(stored) !== JSON.stringify(expected)) {
           throw new Error('Controle na opslaan mislukt: Core-data wijken af van de aangeboden gegevens.');
         }
         if (typeof vault.getDeviceSettings === 'function') {
