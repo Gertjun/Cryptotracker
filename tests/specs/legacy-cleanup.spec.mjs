@@ -47,8 +47,10 @@ test('legacy-opruiming vereist geverifieerde migratie en bewaart versleutelde he
   expect(keys['cpt.vcharts']).toBe('synthetic-encrypted-legacy-charts');
   expect(keys['cpt:charts']).toBe(JSON.stringify({bitcoin:{ts:1700000000000,pts:[[1,2]]}}));
   const encryptedSettings=await page.evaluate(()=>window.PWACoreV1.vault.getDeviceSettings());
-  expect(encryptedSettings.app.chartCache).toMatchObject({legacy:{pts:[]},bitcoin:{ts:1700000000000,pts:[[1,2]]},'bitcoin|30':{pts:[]}});
-  expect(encryptedSettings.app.chartCache['bitcoin|30'].ts).toEqual(expect.any(Number));
+  // The mock returns no prices. W50 must not persist a fresh, empty chart.
+  // Existing migrated cache entries and encrypted recovery files must still survive cleanup.
+  expect(encryptedSettings.app.chartCache).toMatchObject({legacy:{pts:[]},bitcoin:{ts:1700000000000,pts:[[1,2]]}});
+  expect(encryptedSettings.app.chartCache).not.toHaveProperty('bitcoin|30');
   expect(keys['cpt:vault']).not.toBeNull();
   expect(keys['cpt:device']).not.toBeNull();
   expect(keys['cpt:sync']).not.toBeNull();
