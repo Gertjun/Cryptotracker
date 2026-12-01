@@ -32,3 +32,17 @@ test('W69 known periods remain visible without false cumulative return',async({p
   });
   expect(x.partial.bars).toBe(2);expect(x.partial.line).toBe(0);expect(x.partial.finite).toBe(true);expect(x.partial.text).toContain('2 van 3');expect(x.none).toContain('Geen berekenbare perioden');expect(x.complete).toBe(1);expect(errors).toEqual([]);
 });
+
+test('W69 history recovery targets only held coins with missing recent boundary quotes',async({page})=>{
+  const errors=await openApp(page);
+  const x=await page.evaluate(()=>{
+    const now=Date.now(),start=pStart('month',now),before=start-10*DAY;
+    settings.pf='main';settings.privacy=false;UNIT_ON=false;
+    data.txs=['bitcoin','ethereum'].map(id=>({id:'buy-'+id,type:'buy',coinId:id,symbol:id,qty:1,price:100,fee:0,date:new Date(before).toISOString()}));
+    data.hist={bitcoin:{[Math.floor((start-1)/DAY)]:[start-1,150]}};chartCache={};
+    invalidateEstPts();
+    const targets=returnHistoryTargets([{ts:start}],'month',now);
+    return {targets};
+  });
+  expect(x.targets).toEqual(['ethereum']);expect(errors).toEqual([]);
+});

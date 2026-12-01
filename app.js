@@ -1062,15 +1062,41 @@ function retSeries(u,n){
   });
 }
 // Separate crypto-only accounting result; never substitute for total portfolio return.
+function returnHistoryTargets(res,u,now=Date.now()){
+  const targets=new Set(),cache=indexChartCache(chartCache),S={};
+  coinIds().forEach(id=>S[id]=coinStates(id));
+  for(const r of res){
+    for(const ts of [r.ts-1,Math.min(pNext(u,r.ts)-1,now)]){
+      if(ts<now-365*DAY||ts>=now)continue;
+      for(const id in S){const st=S[id],i=lastAtOrBefore(st,ts);if(i<0||st[i][1]<=1e-12||st[i][4])continue;
+        if(chartValuation(id,ts,now,[],cache[id]||{}).status!=='observed')targets.add(id);
+      }
+    }
+  }
+  return [...targets].sort();
+}
+let returnHistoryBusy=false;
+async function recoverReturnHistory(){
+  if(locked||settings.privacy||returnHistoryBusy||!navigator.onLine||transactionIntegrityError())return;
+  const u=PU[settings.repRet]?settings.repRet:'month',targets=returnHistoryTargets(retSeries(u,ZN[u]),u),originalData=data;
+  if(!targets.length){toast('Geen aanvulbare historische koerspunten gevonden.');return}
+  returnHistoryBusy=true;render();let completed=0;
+  try{
+    for(const id of targets){if(locked||data!==originalData||!navigator.onLine)break;
+      try{await fetchChart(id,'365',true);completed++}catch(e){}
+    }
+  }finally{returnHistoryBusy=false;if(!locked&&data===originalData){render();toast('Koershistorie gecontroleerd: '+completed+' van '+targets.length+' aanvragen beschikbaar. Controleer resterende ontbrekende perioden.');}}
+}
 function returnRecoveryHTML(res,u){
   if(settings.privacy)return '';
   const cashCount=res.filter(r=>r.cashUnknown).length,unknown=res.filter(r=>r.unknownCoins.length),estimated=res.filter(r=>r.estimatedCoins.length);
   const examples=rows=>rows.slice(-3).map(r=>esc(pLabel(u,r.ts,true))+': '+esc((r.unknownCoins.length?r.unknownCoins:r.estimatedCoins).join(', '))).join(' · ');
   const known=res.filter(r=>Number.isFinite(r.v)).length;
   const diagnostic=known===res.length&&!estimated.length?'':`<div class="hint"><p>${known} van ${res.length} perioden met berekenbaar totaalresultaat. ${cashCount?cashCount+' perioden: kasbasis onvolledig. ':''}${unknown.length?unknown.length+' perioden: koers of bezit onbekend. '+examples(unknown)+'. ':''}${estimated.length?estimated.length+' perioden bevatten geschatte koersen. ':''}</p></div>`;
-  if(!cashCount||!res.some(r=>Number.isFinite(r.crypto)))return diagnostic;
+  const history=(unknown.length||estimated.length)?`<p class="hint">Historische koersgegevens zijn niet hetzelfde als actuele koersen. Aanvullen gebruikt het bestaande koersarchief en CoinGecko (maximaal 365 dagen per aanvraag); oudere ontbrekende gegevens kunnen onbekend blijven.</p><button type="button" class="btn sec" data-act="returnhistory"${returnHistoryBusy?' disabled':''}>${returnHistoryBusy?'Koershistorie controleren…':'Historische koersen aanvullen'}</button>`:'';
+  if(!cashCount||!res.some(r=>Number.isFinite(r.crypto)))return diagnostic+history;
   const items=res.map(r=>({v:r.crypto,label:pLabel(u,r.ts),title:pLabel(u,r.ts,true)+': '+(r.cryptoEstimated?'≈ ':'')+signed(r.crypto)}));
-  return diagnostic+`<section class="return-recovery"><h3>Resultaat op crypto (exclusief cash)</h3><p class="hint">Afzonderlijke FIFO-berekening: gerealiseerd plus ongerealiseerd resultaat; geen portefeuillerendement, XIRR of TWR. Kosten van kasboekingen zijn niet inbegrepen. ${res.some(r=>r.cryptoEstimated)?'Bevat geschatte koersen.':''}</p>${retChart(items,{h:180,line:false,alt:'Resultaat op crypto per periode'})}<table class="rt"><caption class="sr-only">Resultaat op crypto per periode</caption><tr><th>Periode</th><th>Cryptoresultaat</th></tr>${[...res].reverse().map(r=>`<tr><th scope="row">${pLabel(u,r.ts,true)}</th><td class="m">${Number.isFinite(r.crypto)&&r.cryptoEstimated?'≈ ':''}${signed(r.crypto)}</td></tr>`).join('')}</table></section>`;
+  return diagnostic+history+`<section class="return-recovery"><h3>Resultaat op crypto (exclusief cash)</h3><p class="hint">Afzonderlijke FIFO-berekening: gerealiseerd plus ongerealiseerd resultaat; geen portefeuillerendement, XIRR of TWR. Kosten van kasboekingen zijn niet inbegrepen. ${res.some(r=>r.cryptoEstimated)?'Bevat geschatte koersen.':''}</p>${retChart(items,{h:180,line:false,alt:'Resultaat op crypto per periode'})}<table class="rt"><caption class="sr-only">Resultaat op crypto per periode</caption><tr><th>Periode</th><th>Cryptoresultaat</th></tr>${[...res].reverse().map(r=>`<tr><th scope="row">${pLabel(u,r.ts,true)}</th><td class="m">${Number.isFinite(r.crypto)&&r.cryptoEstimated?'≈ ':''}${signed(r.crypto)}</td></tr>`).join('')}</table></section>`;
 }
 const ZN={day:90,week:52,month:36,year:99};
 function renderRetZoom(){
@@ -1103,7 +1129,7 @@ function retChart(items,o={}){
   if(settings.privacy)return '<p class="hint">Persoonlijk rendement verborgen in privacymodus.</p>';
   const known=items.filter(i=>Number.isFinite(i.v)),gaps=n-known.length;
   if(!known.length)return '<p class="hint">Geen berekenbare perioden. Controleer koershistorie en openingskas bij Analyse → Administratie → Controle.</p>';
-  const H=o.h||200;let c=0;const cum=gaps?[]:items.map(i=>c+=i.v);
+  const H=o.h||200;let c=0;const cum=gaps||o.line===false?[]:items.map(i=>c+=i.v);
   let lo=Math.min(0,...known.map(i=>i.v),...cum),hi=Math.max(0,...known.map(i=>i.v),...cum);if(hi-lo<1e-9)hi=lo+1;
   const pad=(hi-lo)*(n>6?0.28:0.14);if(hi>0)hi+=pad;if(lo<0)lo-=pad;   // ruimte voor de bedragen bij de staven
   const step=niceStep((hi-lo)/4),ticks=[];for(let t=Math.ceil(lo/step)*step;t<=hi+1e-9;t+=step)ticks.push(Math.abs(t)<step/1e6?0:t);
@@ -1635,7 +1661,7 @@ function renderReports(){
   ${retChart(res.map((r,i)=>({v:r.v,label:(res.length-1-i)%lblEvery?'':pLabel(ru,r.ts),title:`${pLabel(ru,r.ts,true)}: ${signed(r.v)}`})),{h:210})}
   ${returnRecoveryHTML(res,ru)}
   ${financeHelp('Gerealiseerd en ongerealiseerd','Gerealiseerd resultaat ontstaat bij verkoop. Ongerealiseerd resultaat is het verschil tussen de actuele waarde van het resterende bezit en de bijbehorende aankoopkosten.')}
-  <div class="legend-tight zlegend"><span><i></i>Resultaat per ${rl}</span><span><i class="ln"></i>Cumulatief</span></div>
+  <div class="legend-tight zlegend"><span><i></i>Resultaat per ${rl}</span>${res.every(r=>Number.isFinite(r.v))?'<span><i class="ln"></i>Cumulatief</span>':''}</div>
   <p class="rep-total">Totaal getoonde perioden: <b class="m ${cls(res.reduce((s,r)=>s+r.v,0))}">${res.some(r=>r.miss)?'≈ ':''}${signed(res.reduce((s,r)=>s+r.v,0))}</b></p>
   ${repDetails('return-periods','Resultaten per periode',`<table class="rt"><caption class="sr-only">Rendement per ${rl}</caption><tr><th scope="col">${RL}</th><th scope="col">Resultaat</th></tr>${[...res].reverse().map((r,i)=>`<tr><th scope="row">${pTime(ru,r.ts,true)}${i===0?' (tot nu)':''}</th><td class="m ${cls(r.v)}">${r.miss?'≈ ':''}${signed(r.v)}</td></tr>`).join('')}
   <tr><th scope="row"><b>Totaal deze ${res.length} ${ru==='day'?'dagen':ru==='week'?'weken':ru==='month'?'maanden':'jaar'}</b></th><td class="m ${cls(res.reduce((s,r)=>s+r.v,0))}"><b>${signed(res.reduce((s,r)=>s+r.v,0))}</b></td></tr></table>`)}${res.some(r=>r.miss)?'<p class="note-after hint">≈ = geen dagkoers bewaard; waarde geschat uit de dichtstbijzijnde bekende koersen (bijv. je eigen aankoopkoers).</p>':''}
@@ -3586,6 +3612,7 @@ document.addEventListener('click',e=>{
     case 'delalert':{const x=(data.alerts||[]).find(z=>z.id===a.dataset.id);if(x){x.del=true;x.mod=Date.now();saveData();render()}break}
     case 'notifperm':Notification.requestPermission().then(()=>openAlert(alertForm.c));break;
     case 'addcash':openTx({type:'deposit'});break;
+    case 'returnhistory':recoverReturnHistory();break;
     case 'cashrecover':{if(settings.privacy)break;const t=TX().find(x=>x.id===a.dataset.id);if(t)openTx({type:'deposit',pf:pfOf(t),acct:t.acct||''});break}
     case 'cashtx':txf.type='cash';txf.coin='all';if(location.hash==='#transacties'){lastView=null;render()}else location.hash='#transacties';break;
     case 'syncinfo':syncNow(false);refreshPrices(true);break;
