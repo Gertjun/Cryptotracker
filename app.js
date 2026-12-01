@@ -361,13 +361,15 @@ function cgTake(){const now=mono();cgTok=Math.min(cgCap(),cgTok+(now-cgTokAt)/10
 // vóór, ook als er al een lange rij achtergrondwerk wacht (3.23.3).
 let cgHigh=0;
 async function cg(path,low){
-  if(!low)cgHigh++;
-  try{return await cg0(path,low)}finally{if(!low)cgHigh--}}
+  const high=!low;
+  if(high)cgHigh++;
+  try{return await cg0(path,low)}finally{if(high)cgHigh--}}
 async function cgGo(low){   // wacht op een vrije plek (hooguit 2 tegelijk) en op een verzoek uit de emmer
   for(;;){
     const pz=cgPauseUntil-mono();if(pz>0){await sleep(pz);continue}
-    if(cgActive>=2||(low&&cgHigh>0)){await sleep(low?400:50);continue}
-    if(low){const now=mono();cgTok=Math.min(cgCap(),cgTok+(now-cgTokAt)/1000*cgRate());cgTokAt=now;
+    const background=typeof low==='function'?low():low;
+    if(cgActive>=2||(background&&cgHigh>0)){await sleep(background?400:50);continue}
+    if(background){const now=mono();cgTok=Math.min(cgCap(),cgTok+(now-cgTokAt)/1000*cgRate());cgTokAt=now;
       if(cgTok<1){await sleep(Math.min(2000,(1-cgTok)/cgRate()*1000));continue}
       cgTok--;cgActive++;return}
     cgActive++;const w=cgTake();if(w>0)await sleep(w);return}}
@@ -531,12 +533,19 @@ async function collectHistory(){
 const chartInflight={};   // dezelfde grafiek die tegelijk op twee plekken nodig is, maar één keer ophalen
 function fetchChart(id,days,low){const key=id+'|'+days,c=chartCache[key];
   if(c&&Date.now()-c.ts<chartTtl(days))return Promise.resolve(c.pts);
-  return chartInflight[key]||(chartInflight[key]=fetchChart0(id,days,low).finally(()=>{delete chartInflight[key]}))}
+  const existing=chartInflight[key];
+  if(existing){
+    if(!low&&existing.low){existing.low=false;cgHigh++;return existing.promise.finally(()=>{cgHigh--})}
+    return existing.promise;
+  }
+  const entry={low:!!low,promise:null};chartInflight[key]=entry;
+  entry.promise=fetchChart0(id,days,low?()=>entry.low:false).finally(()=>{delete chartInflight[key]});
+  return entry.promise}
 async function fetchChart0(id,days,low){
   const key=id+'|'+days,c=chartCache[key];
   try{
     let r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=${days}`,low);
-    if(!r.ok&&r.status!==429&&days==='max')r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=365`);
+    if(!r.ok&&r.status!==429&&days==='max')r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=365`,low);
     if(!r.ok)throw new Error(r.status===429?BUSY:r.status===401?'CoinGecko-sleutel ongeldig':'Grafiek niet beschikbaar');
     const j=await r.json();addHist(id,j.prices||[]);chartCache[key]={ts:Date.now(),pts:thin(j.prices||[])};invalidateEstPts();saveCharts();return chartCache[key].pts;
   }catch(e){if(c)return c.pts;throw e}   // bij een fout: laatst bekende grafiek tonen
