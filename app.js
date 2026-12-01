@@ -469,7 +469,7 @@ async function fetchPrice(id){
 // opgehaald als hij verouderd is: 24U na 5 min, 1W na 15 min, 1M na 1 uur, langer na 6 uur.
 let chartCache=lockCfg?{}:load(LS_CHARTS,{});
 // Hoe lang een opgehaalde grafiek vers blijft (korter bij korte periodes, waar de laatste koersen er meer toe doen)
-const chartTtl=d=>d==='1'?5*6e4:d==='7'?30*6e4:d==='30'?3*3600e3:12*3600e3;
+const chartTtl=d=>+d<=1?5*6e4:+d<=7?30*6e4:+d<=30?3*3600e3:12*3600e3;
 function thin(pts,max=500){
   const step=Math.max(1,Math.ceil(pts.length/max)),out=[];
   for(let i=0;i<pts.length;i+=step)out.push(pts[i]);
@@ -547,7 +547,9 @@ async function fetchChart0(id,days,low){
     let r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=${days}`,low);
     if(!r.ok&&r.status!==429&&days==='max')r=await cg(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=${CUR}&days=365`,low);
     if(!r.ok)throw new Error(r.status===429?BUSY:r.status===401?'CoinGecko-sleutel ongeldig':'Grafiek niet beschikbaar');
-    const j=await r.json();addHist(id,j.prices||[]);chartCache[key]={ts:Date.now(),pts:thin(j.prices||[])};invalidateEstPts();saveCharts();return chartCache[key].pts;
+    const j=await r.json(),points=(Array.isArray(j.prices)?j.prices:[]).filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=Date.now()&&Number.isFinite(p[1])&&p[1]>0).sort((a,b)=>a[0]-b[0]);
+    if(!points.length)throw new Error('Geen koersdata');
+    addHist(id,points);chartCache[key]={ts:Date.now(),pts:thin(points)};invalidateEstPts();saveCharts();return chartCache[key].pts;
   }catch(e){if(c)return c.pts;throw e}   // bij een fout: laatst bekende grafiek tonen
 }
 
