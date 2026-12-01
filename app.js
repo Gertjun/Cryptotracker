@@ -1056,15 +1056,28 @@ function retSeries(u,n){
   const now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),basis=reportingBasis(now);
   return pList(u,first,now).slice(-n).map(a=>{
     const r=reportingPeriod(a,pNext(u,a),now,basis,false),q=r.summary;
-    return {ts:a,v:q.result===null?NaN:q.result,end:q.closing===null?NaN:q.closing,miss:q.quality==='estimated'};
+    const {o1,o2}=r,cryptoKnown=[o1,o2].every(o=>!o.unknown.length&&[o.crypto,o.inv,o.real].every(Number.isFinite));
+    const crypto=cryptoKnown?(o2.crypto-o2.inv+o2.real)-(o1.crypto-o1.inv+o1.real):NaN;
+    return {ts:a,v:q.result===null?NaN:q.result,end:q.closing===null?NaN:q.closing,miss:q.quality==='estimated',crypto,cryptoEstimated:!!(o1.missing.length||o2.missing.length),cashUnknown:basis.invalidAt<q.end,unknownCoins:[...new Set([...o1.unknown,...o2.unknown])],estimatedCoins:[...new Set([...o1.missing,...o2.missing])]};
   });
+}
+// Separate crypto-only accounting result; never substitute for total portfolio return.
+function returnRecoveryHTML(res,u){
+  if(settings.privacy)return '';
+  const cashCount=res.filter(r=>r.cashUnknown).length,unknown=res.filter(r=>r.unknownCoins.length),estimated=res.filter(r=>r.estimatedCoins.length);
+  const examples=rows=>rows.slice(-3).map(r=>esc(pLabel(u,r.ts,true))+': '+esc((r.unknownCoins.length?r.unknownCoins:r.estimatedCoins).join(', '))).join(' · ');
+  const known=res.filter(r=>Number.isFinite(r.v)).length;
+  const diagnostic=known===res.length&&!estimated.length?'':`<div class="hint"><p>${known} van ${res.length} perioden met berekenbaar totaalresultaat. ${cashCount?cashCount+' perioden: kasbasis onvolledig. ':''}${unknown.length?unknown.length+' perioden: koers of bezit onbekend. '+examples(unknown)+'. ':''}${estimated.length?estimated.length+' perioden bevatten geschatte koersen. ':''}</p></div>`;
+  if(!cashCount||!res.some(r=>Number.isFinite(r.crypto)))return diagnostic;
+  const items=res.map(r=>({v:r.crypto,label:pLabel(u,r.ts),title:pLabel(u,r.ts,true)+': '+(r.cryptoEstimated?'≈ ':'')+signed(r.crypto)}));
+  return diagnostic+`<section class="return-recovery"><h3>Resultaat op crypto (exclusief cash)</h3><p class="hint">Afzonderlijke FIFO-berekening: gerealiseerd plus ongerealiseerd resultaat; geen portefeuillerendement, XIRR of TWR. Kosten van kasboekingen zijn niet inbegrepen. ${res.some(r=>r.cryptoEstimated)?'Bevat geschatte koersen.':''}</p>${retChart(items,{h:180,line:false,alt:'Resultaat op crypto per periode'})}<table class="rt"><caption class="sr-only">Resultaat op crypto per periode</caption><tr><th>Periode</th><th>Cryptoresultaat</th></tr>${[...res].reverse().map(r=>`<tr><th scope="row">${pLabel(u,r.ts,true)}</th><td class="m">${Number.isFinite(r.crypto)&&r.cryptoEstimated?'≈ ':''}${signed(r.crypto)}</td></tr>`).join('')}</table></section>`;
 }
 const ZN={day:90,week:52,month:36,year:99};
 function renderRetZoom(){
   const u=PU[settings.repRet]?settings.repRet:'month',[L,l]=PU[u],res=retSeries(u,ZN[u]),hc=hasCashTx();
   const complete=res.every(r=>Number.isFinite(r.v)),known=res.filter(r=>Number.isFinite(r.v)),tot=complete?res.reduce((s,r)=>s+r.v,0):NaN,best=known.reduce((a,r)=>!a||r.v>a.v?r:a,null),worst=known.reduce((a,r)=>!a||r.v<a.v?r:a,null),pos=known.filter(r=>r.v>0.005).length;
   const many=u==='day'?'dagen':u==='week'?'weken':u==='month'?'maanden':'jaar';
-  let cum=0;const rows=res.map(r=>({...r,cum:cum+=r.v})).reverse();
+  let cum=0;const rows=res.map(r=>({...r,cum:complete?(cum+=r.v):NaN})).reverse();
   let z=$('#zoom'),fresh=!z;if(!z){z=document.createElement('dialog');z.id='zoom';z.className='zoom';z.setAttribute('aria-labelledby','zoomTitle');z.addEventListener('cancel',e=>{e.preventDefault();closeZoom()});document.body.appendChild(z);document.body.style.overflow='hidden';zoomReturn=rememberFocus()}
   z.innerHTML=`<div class="zoom-in"><div class="zoom-top"><h2>Rendement per ${l}</h2><button type="button" class="icon-btn" data-act="zoomclose" aria-label="Sluiten"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   ${pSeg('repRet',u)}
@@ -1076,7 +1089,7 @@ function renderRetZoom(){
     <div class="stat"><div class="label">In de plus</div><div class="val">${pos} van ${known.length} bekende</div><div class="note-sm label">${known.length?Math.round(pos/known.length*100)+'% van bekende '+many:'Onbekend'}</div></div>
   </div>
   <div class="card">${retChart(res.map((r,i)=>({v:r.v,label:(res.length-1-i)%(u==='day'?7:u==='week'?4:1)?'':pLabel(u,r.ts),title:`${pLabel(u,r.ts,true)}: ${signed(r.v)}`})),{h:360,id:'zchart',minW:res.length*(u==='day'?9:u==='week'?16:16)})}
-  <div class="zlegend"><span><i></i>Resultaat per ${l}</span><span><i class="ln"></i>Cumulatief resultaat</span></div>
+  <div class="zlegend"><span><i></i>Resultaat per ${l}</span>${complete?'<span><i class="ln"></i>Cumulatief resultaat</span>':''}</div>${returnRecoveryHTML(res,u)}
   <p class="mt-8 hint">Koerswinst/-verlies plus gerealiseerde winst, min kosten. ${hc?'Stortingen':'Aankopen'} tellen niet als winst. Past niet alles op het scherm (veel dagen op een telefoon), veeg of scroll de grafiek dan opzij voor eerdere periodes; op de laptop toont de muis op een staaf de details.</p></div>
   <div class="mt-14 card"><table class="rt"><caption class="sr-only">Rendement per ${l}</caption><tr><th scope="col">${L}</th><th scope="col">Resultaat</th><th scope="col">Cumulatief</th><th scope="col">${hc?'Totale waarde':'Waarde crypto'} aan eind</th></tr>
   ${rows.map((r,i)=>`<tr><th scope="row">${pTime(u,r.ts,innerWidth>=500)}${i===0?' (tot nu)':''}</th><td class="m ${cls(r.v)}">${r.miss?'≈ ':''}${signed(r.v)}</td><td class="m ${cls(r.cum)}">${signed(r.cum)}</td><td class="m">${money(r.end,2)}</td></tr>`).join('')}</table>${rows.some(r=>r.miss)?'<p class="note-after hint">≈ = geen dagkoers bewaard; waarde geschat uit de dichtstbijzijnde bekende koersen (bijv. je eigen aankoopkoers).</p>':''}</div></div>`;
@@ -1613,6 +1626,7 @@ function renderReports(){
   const lblEvery=ru==='day'?5:1;
   const retCard=`<div class="card rep-return"><button type="button" class="zoom-hint" data-act="zoomret">Vergroten <span aria-hidden="true">⤢</span></button><h2 class="h3">Rendement per ${rl}</h2>${pSeg('repRet',ru)}<p class="hint">Koerswinst/-verlies plus gerealiseerde winst, min kosten. ${hasCash?'Stortingen':'Aankopen'} tellen niet als winst.${ru==='day'?' Per dag rekent de app met de dagkoers uit het archief.':''}</p>
   ${retChart(res.map((r,i)=>({v:r.v,label:(res.length-1-i)%lblEvery?'':pLabel(ru,r.ts),title:`${pLabel(ru,r.ts,true)}: ${signed(r.v)}`})),{h:210})}
+  ${returnRecoveryHTML(res,ru)}
   ${financeHelp('Gerealiseerd en ongerealiseerd','Gerealiseerd resultaat ontstaat bij verkoop. Ongerealiseerd resultaat is het verschil tussen de actuele waarde van het resterende bezit en de bijbehorende aankoopkosten.')}
   <div class="legend-tight zlegend"><span><i></i>Resultaat per ${rl}</span><span><i class="ln"></i>Cumulatief</span></div>
   <p class="rep-total">Totaal getoonde perioden: <b class="m ${cls(res.reduce((s,r)=>s+r.v,0))}">${res.some(r=>r.miss)?'≈ ':''}${signed(res.reduce((s,r)=>s+r.v,0))}</b></p>
