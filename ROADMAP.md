@@ -22,7 +22,7 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 2 – Modulaire architectuur | W62, W51 | Technisch geaccepteerd met beperkingen; zie [W62-plan](docs/W62-MODULAR-CORE.md) |
 | 3 – Mobile-first | W63, W37 | Geaccepteerd op 8c20606; fysieke praktijkacceptatie overgeslagen met expliciet akkoord; releasevalidatie geslaagd op cdd8ac7; gemerged op ab318cd |
 | 4 – Rendement | W64, W39, W20, W21, W5, W40 | Geaccepteerd op e642141; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op ea5f170; Pages niet geverifieerd |
-| 5 – Risico en plannen | W65, W46, W43, W23 | In uitvoering; bundels A–B risicomodule en risico-UI geïmplementeerd; browser- en CI-validatie open |
+| 5 – Risico en plannen | W65, W46, W43, W23 | In uitvoering; bundels A–C risico en nieuwe inleg geïmplementeerd; W23 en validatie open |
 | 6 – Rapportage | W66, W10, W4, W22 | Gepland |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Gepland |
 | 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | Afzonderlijk prioriteren |

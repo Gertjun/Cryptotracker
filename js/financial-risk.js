@@ -67,5 +67,21 @@
     const before=cash+values.reduce((s,v)=>s+v,0),after=cash+values.reduce((s,v,i)=>s+v*(1+shocks[i]),0);
     return Number.isFinite(before)&&Number.isFinite(after)?{before,after,change:after-before,rate:before>0?after/before-1:null}:null;
   }
-  root.CptFinancialRisk=Object.freeze({observations,returns,moments,correlation,weightedReturns,indexFromReturns,returnRisk,concentration,stress});
+  // Allocate integer cents to positive target deficits after the proposed contribution.
+  // Existing targets accepted within the editor's tolerance are normalized, never rewritten.
+  function allocateContribution(rows,amount){
+    if(!Array.isArray(rows)||!rows.length||!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(Math.round(amount*100))||rows.some(r=>!Number.isFinite(r.value)||r.value<0||!Number.isFinite(r.target)||r.target<0||r.target>1))return null;
+    const cents=Math.round(amount*100),sum=rows.reduce((s,r)=>s+r.target,0),total=rows.reduce((s,r)=>s+r.value,0);
+    if(cents<1||Math.abs(sum-1)>=.0005||!Number.isFinite(total)||!Number.isFinite(total+cents/100))return null;
+    const A=cents/100,T=total+A,targets=rows.map(r=>r.target/sum);
+    const deficits=rows.map((r,i)=>Math.max(0,targets[i]*T-r.value)),D=deficits.reduce((s,v)=>s+v,0);
+    if(!(D>0)||!Number.isFinite(D))return null;
+    const raw=deficits.map(v=>v/D*cents),parts=raw.map(Math.floor);
+    const remain=cents-parts.reduce((s,v)=>s+v,0);
+    if(remain<0||remain>parts.length)return null;
+    const order=raw.map((v,i)=>({i,f:v-parts[i]})).sort((a,b)=>b.f-a.f||a.i-b.i);
+    for(let i=0;i<remain;i++)parts[order[i].i]++;
+    return {amount:A,total:T,rows:rows.map((r,i)=>({amount:parts[i]/100,target:targets[i],after:(r.value+parts[i]/100)/T}))};
+  }
+  root.CptFinancialRisk=Object.freeze({observations,returns,moments,correlation,weightedReturns,indexFromReturns,returnRisk,concentration,stress,allocateContribution});
 })(globalThis);

@@ -1264,38 +1264,48 @@ function allocNow(){
   return{cur,total:cur.reduce((s,x)=>s+x.v,0),hc}}
 function allocCard(){
   const head=a=>`<div class="row-between kv-h"><h2 class="h-inline h3">Doelverdeling</h2>${curPf()==='__all'?'':`<button type="button" class="link" data-act="editalloc">${a?'Wijzig':'+ Instellen'}</button>`}</div>`;
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Doelverdeling</h2><p class="hint">Verborgen in privacymodus.</p></div>';
   if(curPf()==='__all')return `<div class="card">${head()}<p class="hint mb-0">Kies bovenaan één portefeuille om een doelverdeling in te stellen of te bekijken.</p></div>`;
   const a=allocOf(curPf()),{total}=allocNow();
-  if(portfolio().missing||portfolio().incomplete||portfolio().stale.length)return `<div class="card">${head(a)}<p class="hint">Herbalanceren niet beschikbaar: koersinformatie onvolledig.</p></div>`;
+  if(portfolio().missing||portfolio().incomplete||portfolio().stale.length||portfolio().cash<0)return `<div class="card">${head(a)}<p class="hint">Herbalanceren niet beschikbaar: koersinformatie onvolledig.</p></div>`;
   if(!a)return `<div class="card">${head()}<p class="hint mb-0">Leg vast hoe je je geld wilt verdelen, bijvoorbeeld 50% BTC, 30% ETH en 20% cash. Je ziet dan hoeveel je ervan afwijkt en hoeveel je per munt moet bij- of verkopen om weer in balans te komen.</p></div>`;
   if(!(total>0))return `<div class="card">${head(a)}<p class="hint mb-0">Je hebt nu nog geen bezit om te verdelen.</p></div>`;
   return `<div class="card alloc">${head(a)}
   <fieldset class="seg mini"><legend class="sr-only">Manier van herbalanceren</legend><button type="button" data-rebmode="full" class="${rebMode==='full'?'on':''}" aria-pressed="${rebMode==='full'}">Kopen en verkopen</button><button type="button" data-rebmode="buy" class="${rebMode==='buy'?'on':''}" aria-pressed="${rebMode==='buy'}">Alleen bijkopen</button></fieldset>
   <div class="field" id="rebInField"${rebMode==='buy'?'':' hidden'}><label for="reb_in">Bedrag dat je wilt inleggen (€)</label><input type="text" id="reb_in" inputmode="decimal" value="${esc(rebIn)}" placeholder="bijv. 200"></div>
   <output id="rebOut" class="ac-out" for="reb_in" aria-live="polite"></output>
-  <p class="hint mb-0">Afwijking: verschil tussen nu en je doel, in procentpunten. Bedragen zonder transactiekosten. "Koop" en "Verkoop" openen het transactieformulier, al ingevuld; er wordt pas iets opgeslagen als jij op Opslaan tikt.</p></div>`}
+  <p class="hint mb-0">Afwijking: verschil tussen nu en je doel, in procentpunten. Bedragen zonder transactiekosten. Alleen bijkopen verdeelt nieuwe inleg volgens je eigen doel; cash is het deel dat je niet belegt. "Koop" en "Verkoop" openen het transactieformulier, al ingevuld; er wordt pas iets opgeslagen als jij op Opslaan tikt.</p></div>`}
 function fillReb(){
   const out=$('#rebOut'),a=allocOf(curPf());if(!out||!a)return;
   inEUR(()=>{
   const {cur,total}=allocNow(),keys=[...new Set([...cur.map(x=>x.k),...Object.keys(a.items)])];
-  const rows=keys.map(k=>{const c=cur.find(x=>x.k===k),inf=c||allocKeyInfo(k),v=c?.v||0,t=(a.items[k]||0)/100;return{k,name:inf.name,sym:inf.sym,v,t,now:v/total*100,tgt:t*100}}).filter(r=>r.t>0||r.v>0.005);
+  const targets=Object.values(a.items),sum=targets.reduce((s,v)=>s+v,0);
+  if(targets.some(v=>!Number.isFinite(v)||v<0||v>100)||Math.abs(sum-100)>=.05){out.innerHTML='<p class="hint">Doelverdeling ongeldig; stel deze opnieuw in.</p>';return}
+  const rows=keys.map(k=>{const c=cur.find(x=>x.k===k),inf=c||allocKeyInfo(k),v=c?.v||0,t=(a.items[k]||0)/sum;return{k,name:inf.name,sym:inf.sym,v,t,now:v/total*100,tgt:t*100}}).filter(r=>r.t>0||r.v>0);
   let A=0;
-  if(rebMode==='buy'){A=num(rebIn);if(!(A>0)){out.innerHTML=`${allocTable(rows,null)}<p class="hint">Vul hierboven het bedrag in dat je wilt inleggen; de app verdeelt het over de munten die het verst onder hun doel zitten.</p>`;return}
-    const T=total+A;rows.forEach(r=>r.def=Math.max(0,r.t*T-r.v));const S=rows.reduce((s,r)=>s+r.def,0);
-    rows.forEach(r=>r.d=S<=A?r.def+(A-S)*r.t:A*r.def/S)}
-  else rows.forEach(r=>r.d=r.t*total-r.v);
+  if(rebMode==='buy'){
+    const entered=num(rebIn);
+    if(rebIn.trim()===''){out.innerHTML=allocTable(rows,null)+'<p class="hint">Vul het bedrag in dat je wilt inleggen.</p>';return}
+    const result=globalThis.CptFinancialRisk.allocateContribution(rows.map(r=>({value:r.v,target:r.t})),entered);
+    if(!result){out.innerHTML=allocTable(rows,null)+'<p class="hint">Vul een geldig positief bedrag van minimaal één cent in.</p>';return}
+    A=result.amount;rows.forEach((r,i)=>{r.d=result.rows[i].amount;r.after=result.rows[i].after*100});
+    const before=Math.max(...rows.map(r=>Math.abs(r.now-r.tgt))),after=Math.max(...rows.map(r=>Math.abs(r.after-r.tgt)));
+    out.innerHTML=`<p class="alloc-sum">Nieuwe inleg <b class="m">${money(A,2)}</b> · waarde daarna <b class="m">${money(result.total,2)}</b>. Grootste afwijking: ${pctTxt(before).replace('%','')} → ${pctTxt(after).replace('%','')} procentpunt.</p>${allocTable(rows,true,true)}<p class="hint">Verdeling naar verhouding van de tekorten ten opzichte van het doel na inleg; afgerond op centen. Geen verkoop, kosten of automatische transactie. Geen garantie dat alle doelen met dit bedrag bereikbaar zijn.</p>`;return;
+  }
+  rows.forEach(r=>r.d=r.t*total-r.v);
   const buy=rows.filter(r=>r.k!=='__cash'&&r.d>=1).reduce((s,r)=>s+r.d,0),sell=rows.filter(r=>r.k!=='__cash'&&r.d<=-1).reduce((s,r)=>s-r.d,0);
   const worst=rows.reduce((m,r)=>Math.abs(r.now-r.tgt)>Math.abs(m.now-m.tgt)?r:m,rows[0]);
   out.innerHTML=`<p class="alloc-sum">${Math.abs(worst.now-worst.tgt)<1?'<span class="up">✓</span> Je zit overal binnen 1%-punt van je doel.':`Grootste afwijking: <b>${esc(worst.sym)}</b> ${fmtPP(worst.now-worst.tgt)}.`}${rebMode==='buy'?` Je legt <b class="m">${money(A,2)}</b> in.`:buy||sell?` Om in balans te komen: <b class="m">${money(buy,2)}</b> kopen${sell?` en <b class="m">${money(sell,2)}</b> verkopen`:''}.`:''}</p>${allocTable(rows,true)}`});
 }
-function allocTable(rows,act){
-  return `<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Huidige verdeling tegenover je doel${act?', met wat je moet kopen of verkopen':''}</caption><tr><th scope="col">Munt</th><th scope="col">Nu</th><th scope="col">Doel</th><th scope="col">Afwijking<span class="sr-only"> in procentpunten</span></th>${act?'<th scope="col">Actie</th>':''}</tr>
+function allocTable(rows,act,contribution=false){
+  return `<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Huidige verdeling tegenover je doel${act?', met wat je moet kopen of verkopen':''}</caption><tr><th scope="col">Munt</th><th scope="col">Nu</th><th scope="col">Doel</th>${contribution?'<th scope="col">Na inleg</th>':'<th scope="col">Afwijking<span class="sr-only"> in procentpunten</span></th>'}${act?`<th scope="col">${contribution?'Nieuwe inleg':'Actie'}</th>`:''}</tr>
   ${rows.map(r=>{const dev=r.now-r.tgt;let ac='';
-    if(act){if(r.k==='__cash')ac=Math.abs(r.d)<1?'–':`<span class="m">${r.d>0?'+':'−'}${money(Math.abs(r.d),2)}</span>`;
+    if(act&&contribution){ac=r.d>0?`<span class="m">${money(r.d,2)}</span>`:'–'}
+    else if(act){if(r.k==='__cash')ac=Math.abs(r.d)<1?'–':`<span class="m">${r.d>0?'+':'−'}${money(Math.abs(r.d),2)}</span>`;
       else if(r.d>=1)ac=`<button type="button" class="link" data-act="rebtx" data-rtype="buy" data-coin-id="${esc(r.k)}" data-total="${(Math.round(r.d*100)/100)}">Koop ${money(r.d,2)}</button>`;
       else if(r.d<=-1)ac=`<button type="button" class="link sell-link" data-act="rebtx" data-rtype="sell" data-coin-id="${esc(r.k)}" data-total="${(Math.round(-r.d*100)/100)}">Verkoop ${money(-r.d,2)}</button>`;
       else ac='–'}
-    return `<tr><th scope="row">${esc(r.sym)}${r.t===0?'<div class="note-xs label">geen doel</div>':''}</th><td class="m">${pctTxt(r.now)}<div class="note-xs label m">${money(r.v,2)}</div></td><td>${pctTxt(r.tgt)}</td><td class="${Math.abs(dev)<1?'':'warn-mark'}">${fmtPP(dev).replace('%-pt','')}</td>${act?`<td>${ac}</td>`:''}</tr>`}).join('')}</table></div>`}
+    return `<tr><th scope="row">${esc(r.sym)}${r.t===0?'<div class="note-xs label">geen doel</div>':''}</th><td class="m">${pctTxt(r.now)}<div class="note-xs label m">${money(r.v,2)}</div></td><td>${pctTxt(r.tgt)}</td>${contribution?`<td class="m">${pctTxt(r.after)}</td>`:`<td class="${Math.abs(dev)<1?'':'warn-mark'}">${fmtPP(dev).replace('%-pt','')}</td>`}${act?`<td>${ac}</td>`:''}</tr>`}).join('')}</table></div>`}
 function initAlloc(){
   const card=$('.alloc');if(!card)return;
   card.querySelectorAll('[data-rebmode]').forEach(b=>b.onclick=()=>{rebMode=b.dataset.rebmode;card.querySelectorAll('[data-rebmode]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
