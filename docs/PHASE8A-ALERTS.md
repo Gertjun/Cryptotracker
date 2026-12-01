@@ -18,3 +18,6 @@ Expliciete, gedeelde gegevensversie v2, geen Core-schemawijziging. Normale v1-sa
 
 ## Bediening
 Na v2-activatie: muntpagina + Uitgebreid (positie of marktbeweging); overzicht portefeuillealerts (waarde of 24h-beweging). Expliciete scope, grens en richting; validatie op opslaggrens, geen opslag bij privacy/lock/gewijzigde administratie. Prijsalerts blijven apart aanmaakbaar. Koersaanvragen omvatten ook actieve scopes buiten huidige selectie. Meldingsuitvoering en browservalidatie volgen; nog geen release.
+
+## Meldingsuitvoering
+Eenmalige hit/mod op inclusieve grens, uitsluitend op geldige actuele waarde, actieve v2 en uitgeschakelde privacy voor uitgebreide alerts. Generieke notificatie voor uitgebreide alerts en prijsalerts in privacy; details uitsluitend in app. Sinds vorige bezoek gebruikt getypeerde omschrijving en scopes. Geen achtergrondpush; gelijktijdige offline apparaten kunnen onafhankelijk melden vóór synchronisatie. Late actuele koersrespons na wijziging actieve data wordt verworpen. Browserregressie toegevoegd; uitvoering open.

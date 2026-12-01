@@ -418,12 +418,12 @@ async function setUnit(u,btn){settings.unit=u;saveSettings();updSetNav();documen
   render();if(fromMenu)$('.unit-btn')?.focus();toast(u==='EUR'?'Bedragen in euro':u==='USD'?'Bedragen in dollar':'Bedragen in bitcoin')}
 async function refreshPrices(force){
   if(locked||transactionIntegrityError())return;
-  const ids=priceIds();if(locked||!ids.length||priceBusy)return;
+  const ids=priceIds();if(locked||priceBusy)return;if(!ids.length){checkAlerts();return;}const owner=data;
   priceBusy=true;cgState={s:'busy',msg:''};updBadges();
   try{
     const r=await cg(`/coins/markets?vs_currency=${CUR}&ids=${encodeURIComponent(ids.join(','))}&per_page=250&price_change_percentage=1h,24h,7d,30d,1y`);
     if(!r.ok)throw new Error(r.status===429?BUSY:r.status===401?'CoinGecko-sleutel ongeldig':'Koersen ophalen mislukt ('+r.status+')');
-    const arr=await r.json();if(locked)return;
+    const arr=await r.json();if(locked||data!==owner)return;
     // koers + marktinformatie (zelfde aanvraag, dus geen extra verzoeken)
     const received=new Set(),requested=new Set(ids);
     for(const c of arr){if(!requested.has(c.id)||!Number.isFinite(c.current_price)||c.current_price<=0)continue;received.add(c.id);prices[c.id]={price:c.current_price,sourceTs:Date.parse(c.last_updated)||null,ch24:c.price_change_percentage_24h,image:c.image,ts:Date.now(),
@@ -1713,7 +1713,7 @@ function sinceCard(){
   const n=visitNow(),k0=K(v.ts),hc=hasCashTx(),flow=TX().filter(t=>txTime(t)>v.ts&&txTime(t)<=Date.now()).reduce((a,t)=>a+K(txTime(t))*(hc?cashEffect(t)[1]:t.type==='buy'?txTotal(t):t.type==='sell'?-txTotal(t):0),0);
   const vt=v.total*k0,dv=n.total-vt,dm=dv-flow;
   const mv=coinIds().map(computeCoin).filter(c=>c.qty>1e-12&&v.prices[c.coinId]&&c.price!=null).map(c=>{const b=v.prices[c.coinId]*k0;return {c,ch:(c.price/b-1)*100,eur:c.qty*(c.price-b)}}).sort((a,b)=>b.ch-a.ch);
-  const hits=live(data.alerts).filter(a=>a.hit&&a.hit>v.ts),newTx=TX().filter(t=>(t.created||0)>v.ts&&t.dev!==devId()).length;
+  const hits=settings.privacy?[]:live(data.alerts).filter(a=>a.hit&&a.hit>v.ts&&(!a.pf||a.pf===curPf())),newTx=TX().filter(t=>(t.created||0)>v.ts&&t.dev!==devId()).length;
   const d=new Date(v.ts),dd=Math.round((pStart('day',Date.now())-pStart('day',v.ts))/864e5);
   const when=(dd===0?'vandaag':dd===1?'gisteren':dd<7?d.toLocaleDateString('nl-NL',{weekday:'long'}):d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))+' '+d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
   const mvTxt=x=>`${esc((x.c.meta.symbol||'').toUpperCase())} <span class="${cls(x.ch)}">${pct(x.ch)}</span><span class="mv-eur label m ${cls(x.eur)}">${signed(x.eur)}</span>`;
@@ -1724,7 +1724,7 @@ function sinceCard(){
     <div><span class="label">Grootste stijger</span><b>${mv.length&&mv[0].ch>0.005?mvTxt(mv[0]):'–'}</b></div>
     <div><span class="label">Grootste daler</span><b>${mv.length&&mv[mv.length-1].ch<-0.005?mvTxt(mv[mv.length-1]):'–'}</b></div>
   </div>
-  ${hits.length||newTx?`<p class="since-note hint">${hits.length?`🔔 ${hits.map(a=>`${esc(a.name)} ${a.dir==='above'?'boven':'onder'} ${money(a.price)}`).join(', ')}. `:''}${newTx?`${newTx} nieuwe transactie${newTx>1?'s':''} (bijv. van een ander apparaat).`:''}</p>`:''}</div>`;
+  ${hits.length||newTx?`<p class="since-note hint">${hits.length?`🔔 ${hits.map(a=>esc(alertDescription(a))).join(', ')}. `:''}${newTx?`${newTx} nieuwe transactie${newTx>1?'s':''} (bijv. van een ander apparaat).`:''}</p>`:''}</div>`;
 }
 
 /* ---------- rendementskalender ---------- */
@@ -2369,7 +2369,7 @@ function activateExtendedAlerts(){
 function alertScopeExists(pf){return pf==='__all'?multiPf():pfList().some(p=>p.id===pf)}
 function extendedAlertValue(a,now=Date.now()){
   const A=globalThis.CptFinancialAlerts,V=globalThis.CptFinancialValidation;
-  if(locked||!V.validAlert(a)||a.del||a.hit||transactionIntegrityError())return null;
+  if(locked||settings.privacy||!V.validAlert(a)||a.del||a.hit||transactionIntegrityError())return null;
   if(a.kind==='movement'){
     const q=quoteQuality(prices[a.coinId],now);
     return A.movementPct({change:prices[a.coinId]?.ch24,quoteStatus:q.status});
@@ -2398,11 +2398,24 @@ function extendedAlertValue(a,now=Date.now()){
     return A.portfolioChange({opening,closing,complete,unchanged:true});
   }));
 }
+function alertDescription(a){
+  const typed=a.kind&&a.kind!=='price',name=a.coinId?(a.name||a.coinId):pfName(a.pf);
+  return `${name}: ${typed?ALERT_KIND_LABEL[a.kind]:'koers'} ${a.dir==='above'?'boven of gelijk aan':'onder of gelijk aan'} ${alertThresholdText(a)}`;
+}
 function checkAlerts(){
-  let ch=false;
+  if(locked||transactionIntegrityError()||isTooNew(data))return;
+  let ch=false;const now=Date.now(),A=globalThis.CptFinancialAlerts;
   for(const a of live(data.alerts)){
-    if(a.hit||(a.kind!==undefined&&a.kind!=='price'))continue;const q=quoteQuality(prices[a.coinId]),p=q.price;if(q.status!=='observed')continue;
-    if(a.dir==='above'?p>=a.price:p<=a.price){a.hit=a.mod=Date.now();ch=true;notify(`${a.name}: koers ${a.dir==='above'?'boven':'onder'} ${money(a.price)}`,`Huidige koers: ${money(p)}`)}
+    if(a.hit)continue;
+    const typed=a.kind&&a.kind!=='price';
+    if(typed&&(!extendedAlertsEnabled()||settings.privacy))continue;
+    const q=typed?null:quoteQuality(prices[a.coinId],now);
+    const value=typed?extendedAlertValue(a,now):q.status==='observed'?q.price:null;
+    if(!A.reached(value,typed?a.threshold:a.price,a.dir))continue;
+    a.hit=a.mod=now;ch=true;
+    if(settings.privacy)notify('Prijsalert bereikt','Open Cryptotracker voor details.');
+    else if(typed)notify('Uitgebreide alert bereikt','Open Cryptotracker voor details.');
+    else notify(alertDescription(a),inEUR(()=>`Huidige koers: ${money(value)}`));
   }
   if(ch)saveData();
 }
@@ -3687,7 +3700,7 @@ document.addEventListener('click',e=>{
     case 'addpfalert':openExtendedAlert();break;
     case 'saveextalert':saveExtendedAlert();break;
     case 'savealert':saveAlert();break;
-    case 'delalert':{const x=(data.alerts||[]).find(z=>z.id===a.dataset.id);if(x){x.del=true;x.mod=Date.now();saveData();render()}break}
+    case 'delalert':{const x=(data.alerts||[]).find(z=>z.id===a.dataset.id);if(x&&!locked&&(!x.kind||x.kind==='price'||(!settings.privacy&&extendedAlertsEnabled()))){x.del=true;x.mod=Date.now();saveData();render()}break}
     case 'notifperm':Notification.requestPermission().then(()=>openAlert(alertForm.c));break;
     case 'addcash':openTx({type:'deposit'});break;
     case 'returnhistory':recoverReturnHistory();break;
