@@ -1473,6 +1473,59 @@ function portfolioComparisonCard(){
   const rows=portfolioComparisonRows(),fmt=v=>Number.isFinite(v)?money(v,2):'–';
   return head+'<p class="hint">Alle afzonderlijke portefeuilles, ongeacht de selectie hierboven. Netto-inleg = externe stortingen min opnames, of netto aankopen min verkopen zonder kasregistratie. Resultaat = waarde min netto-inleg. Jaarrendement is XIRR en houdt rekening met de timing van kasstromen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Financiële vergelijking per portefeuille</caption><tr><th scope="col">Portefeuille</th><th scope="col">Netto-inleg</th><th scope="col">Waarde</th><th scope="col">Resultaat</th><th scope="col">XIRR/jaar</th></tr>'+rows.map(r=>`<tr><th scope="row">${esc(r.name)}${r.status?'<div class="hint">'+esc(r.status)+'</div>':''}</th><td class="m">${fmt(r.net)}</td><td class="m">${fmt(r.value)}</td><td class="m ${cls(r.result)}">${Number.isFinite(r.result)?signed(r.result):'–'}</td><td>${pct1(r.annual==null?null:r.annual*100)}</td></tr>`).join('')+'</table></div><p class="hint">Geen rangschikking of beleggingsadvies. Ontbrekende of verouderde koersen en onvolledige openingskas blokkeren resultaat en rendement; netto-inleg kan wel bekend zijn. Een streepje betekent niet beschikbaar.</p></div>';
 }
+function reportingPeriod(start,limit,now=Date.now()){
+  const end=Math.min(limit,now+1),txs=TX().filter(t=>txTime(t)<=now),S={};
+  if(end<=start)return null;
+  coinIds().forEach(id=>S[id]=coinStates(id));
+  const hc=txs.some(t=>isCash(t.type)),o1=snapshot(start-1,S,now),o2=snapshot(end-1,S,now);
+  const quality=o=>o.unknown.length?'unknown':o.missing.length?'estimated':'observed';
+  const flows=globalThis.CptFinancialPerformance.externalFlows(txs,{now,txTime,pfOf,isCash,txTotal});
+  const cashPf=new Set(txs.filter(t=>isCash(t.type)).map(pfOf)),balances=new Map(),effect=fixedCashEffect(now);
+  let cashBasisKnown=!cashOpeningIssues(txs,now).length;
+  for(const t of txs.slice().sort((a,b)=>txTime(a)-txTime(b)||(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)))){
+    if(txTime(t)>=end)break;
+    const pf=pfOf(t);if(!cashPf.has(pf))continue;
+    const balance=(balances.get(pf)||0)+effect(t)[0];balances.set(pf,balance);
+    if(!Number.isFinite(balance)||balance<-.005)cashBasisKnown=false;
+  }
+  const summary=globalThis.CptFinancialReporting.periodSummary({start,end,opening:{value:hc?o1.total:o1.crypto,status:quality(o1)},closing:{value:hc?o2.total:o2.crypto,status:quality(o2)},flows,rows:txs.map(t=>({ts:txTime(t),fee:t.fee??0,type:t.type,feeQty:t.feeQty})),cashBasisKnown});
+  return {summary,o1,o2,hc,now,provisional:end<limit,contributions:coinContrib(start-1,end-1,now)};
+}
+
+function reportPeriodSelection(now=Date.now()){
+  const unit=settings.closingUnit==='year'?'year':'month',current=pStart(unit,now);
+  const previous=pStart(unit,current-1),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now));
+  const min=Math.min(previous,pStart(unit,first));
+  const at=Math.max(min,Math.min(current,Number.isFinite(+settings.closingAt)&&+settings.closingAt>0?pStart(unit,+settings.closingAt):previous));
+  return {unit,at,min,current,end:pNext(unit,at)};
+}
+
+function closingCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Periodeafsluiting</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  const now=Date.now(),sel=reportPeriodSelection(now),r=reportingPeriod(sel.at,sel.end,now);
+  if(!r)return '';
+  const s=r.summary,fmt=(v,sign=false)=>v===null?'Onbekend':(s.quality==='estimated'?'≈ ':'')+(sign?signed(v):money(v,2));
+  const known=r.contributions.every(x=>x.v!==null&&!x.est),best=known?r.contributions.find(x=>x.v>0):null,worst=known?[...r.contributions].reverse().find(x=>x.v<0):null;
+  return `<div class="card period-closing"><h2 class="h3">Periodeafsluiting</h2>
+  <fieldset class="seg mini"><legend class="sr-only">Periode afsluiting</legend>${[['month','Maand'],['year','Jaar']].map(([k,label])=>`<button type="button" data-act="closingunit" data-u="${k}" aria-pressed="${sel.unit===k}" class="${sel.unit===k?'on':''}">${label}</button>`).join('')}</fieldset>
+  <div class="cal-nav"><button type="button" data-act="closingnav" data-d="-1" ${sel.at<=sel.min?'disabled':''} aria-label="Vorige periode">‹</button><b>${esc(pLabel(sel.unit,sel.at,true))}${r.provisional?' (voorlopig)':''}</b><button type="button" data-act="closingnav" data-d="1" ${sel.at>=sel.current?'disabled':''} aria-label="Volgende periode">›</button></div>
+  <p class="hint">Portefeuille: ${esc(pfName(curPf()))} · ${s.count} transacties · ${s.quality==='unknown'?'Onvolledige gegevens':s.quality==='estimated'?'Geschatte waardering':'Waargenomen koersen'}</p>
+  <table class="rt"><caption class="sr-only">Financiële afsluiting</caption>${[['Beginwaarde',fmt(s.opening)],['Eindwaarde',fmt(s.closing)],['Netto-inleg',s.net===null?'Onbekend':signed(s.net)],['Resultaat',fmt(s.result,true)],['Kosten in euro',s.fees===null?'Onbekend':money(s.fees,2)]].map(([label,v])=>`<tr><th scope="row">${label}</th><td class="m">${v}</td></tr>`).join('')}</table>
+  ${s.networkFees?`<p class="hint">${s.networkFees} overboekingen met netwerkkosten in munten; niet inbegrepen in eurokosten.</p>`:''}
+  ${best||worst?`<p class="hint">${best?'Beste bijdrage: '+esc(best.sym)+' '+signed(best.v)+'. ':''}${worst?'Slechtste bijdrage: '+esc(worst.sym)+' '+signed(worst.v)+'.':''}</p>`:''}
+  <p class="hint">Resultaat = eindwaarde − beginwaarde − netto-inleg. Kosten worden niet opnieuw afgetrokken. Historische afsluiting is een reconstructie, geen vastgezette boeking.</p>
+  <button type="button" class="btn sec" data-act="closingcsv">Afsluiting (CSV)</button></div>`;
+}
+
+function exportClosing(){
+  if(settings.privacy)return;
+  const sel=reportPeriodSelection(),r=reportingPeriod(sel.at,sel.end);if(!r)return;
+  const s=r.summary,dec=v=>v===null?'':String(+v.toPrecision(15)).replace('.',',');
+  const date=t=>new Date(t).toLocaleDateString('nl-NL');
+  const quote=v=>{let x=String(v??'');if(/^[\s]*[=+@-]/.test(x)&&!/^[-+]?\d+(?:,\d+)?(?:e[-+]?\d+)?$/i.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+  const rows=[['Portefeuille','Begin inclusief','Einde exclusief','Voorlopig','Beginwaarde EUR','Eindwaarde EUR','Netto-inleg EUR','Resultaat EUR','Kosten EUR','Overboekingen met netwerkkosten','Transacties','Gegevenskwaliteit'],[pfName(curPf()),date(s.start),r.provisional?new Date(s.end).toISOString():date(s.end),r.provisional?'Ja':'Nee',dec(s.opening),dec(s.closing),dec(s.net),dec(s.result),dec(s.fees),s.networkFees,s.count,s.quality]];
+  download('crypto-afsluiting-'+sel.unit+'-'+sel.at+'.csv','\ufeff'+rows.map(row=>row.map(quote).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
@@ -1488,7 +1541,7 @@ function renderReports(){
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
   if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3)+ord0(portfolioComparisonCard(),5));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
   if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
-  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
+  if(tab==='administratie'){$('#view').innerHTML=cols(ord0(closingCard(),1)+ord0(repAccCard(),3)+ord0(checkCard(),5),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
   const metric=o=>hasCash?o.total-o.dep:o.crypto-o.inv+o.real;   // resultaat tot dan toe (stortingen/aankopen tellen niet als winst)
@@ -1666,7 +1719,7 @@ function exportCSV(list,name){
 function printYear(Y){
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const a=new Date(Y,0,1).getTime(),bEnd=new Date(Y+1,0,1).getTime(),now=Date.now(),isCur=bEnd>now,b=isCur?now:bEnd;
-  const o1=snapshot(a,S,now),o2=snapshot(b,S,now),hc=hasCashTx(),metric=o=>hc?o.total-o.dep:o.crypto-o.inv+o.real;
+  const report=reportingPeriod(a,bEnd,now);if(!report)return;const {o1,o2,hc,summary}=report;
   const inY=TX().filter(t=>{const tt=txTime(t);return tt>=a&&tt<bEnd&&tt<=now}).sort((x,y)=>x.date.localeCompare(y.date));
   let real=0,fees=0,dep=0,wd=0,buy=0,sell=0;
   for(const id of coinIds()){const c=computeCoin(id);for(const t of c.txs){const tt=txTime(t);if(tt<a||tt>=bEnd||tt>now)continue;const si=c.sellInfo[t.id];if(si?.pl!=null)real+=si.pl}}
@@ -1685,7 +1738,7 @@ function printYear(Y){
     <tr><td>Gekocht (incl. kosten)</td><td>${money(buy,2)}</td></tr><tr><td>Verkocht (na kosten)</td><td>${money(sell,2)}</td></tr>
     <tr><td>Betaalde transactiekosten</td><td>${money(fees,2)}</td></tr>
     <tr><td>Gerealiseerde winst/verlies (FIFO)</td><td>${signed(real)}</td></tr>
-    <tr class="tot"><td>Rendement ${Y}${isCur?' (tot nu)':''}</td><td>${signed(metric(o2)-metric(o1))}</td></tr></table>
+    <tr class="tot"><td>Rendement ${Y}${isCur?' (tot nu)':''}</td><td>${summary.result===null?'Onbekend':(summary.quality==='estimated'?'≈ ':'')+signed(summary.result)}</td></tr></table>
   <h2>Transacties ${Y} (${inY.length})</h2><table><caption class="sr-only">Alle transacties in ${Y}</caption><tr><th scope="col">Datum</th><th scope="col">Type</th><th scope="col">Munt</th><th scope="col">Aantal</th><th scope="col">Koers</th><th scope="col">Totaal</th><th scope="col">Kosten</th><th scope="col">Broker/wallet</th></tr>
     ${inY.map(t=>`<tr><td>${new Date(t.date).toLocaleDateString('nl-NL')}</td><td>${TYPE_L[t.type]}</td><td>${isCash(t.type)?'Cash':esc((t.symbol||'').toUpperCase())}</td><td>${isCash(t.type)?'':qtyf(t.qty)}</td><td>${isCash(t.type)||isOther(t.type)?'':priceH(t.price)}</td><td>${isCash(t.type)?money(t.amount,2):isOther(t.type)?'':money(txTotal(t),2)}</td><td>${t.type==='transfer'?(t.feeQty?qtyf(t.feeQty)+' '+esc((t.symbol||'').toUpperCase()):''):t.fee?money(t.fee,2):''}</td><td>${esc(t.type==='transfer'?`${t.acct||''} → ${t.to||''}`:t.acct||'')}</td></tr>`).join('')}</table>
   <p class="print-foot sm">Waarden op basis van dagkoersen (CoinGecko) uit het koersarchief van de app. Dit overzicht is een hulpmiddel, geen fiscaal advies; controleer de regels van de Belastingdienst.</p>`;
@@ -3337,7 +3390,10 @@ document.addEventListener('click',e=>{
     case 'issues':openIssues();break;
     case 'csvall':if(confirmPlainExport('Het CSV-bestand'))exportCSV(TX());break;
     case 'csvfiltered':{if(!confirmPlainExport('Het CSV-bestand'))break;const ids=new Set([...document.querySelectorAll('#txOut .only-m [data-tx]')].map(e=>e.dataset.tx));exportCSV(data.txs.filter(t=>ids.has(t.id)));break}
-    case 'printyear':if(confirmPlainExport('Het jaaroverzicht (PDF)'))printYear(+($('#py')?.value||new Date().getFullYear()));break;
+    case 'printyear':if(!settings.privacy&&confirmPlainExport('Het jaaroverzicht (PDF)'))inEUR(()=>printYear(+($('#py')?.value||new Date().getFullYear())));break;
+    case 'closingunit':settings.closingUnit=a.dataset.u==='year'?'year':'month';delete settings.closingAt;saveSettings();render();break;
+    case 'closingnav':{const q=reportPeriodSelection();settings.closingAt=+a.dataset.d<0?Math.max(q.min,pStart(q.unit,q.at-1)):Math.min(q.current,pNext(q.unit,q.at));saveSettings();render();break}
+    case 'closingcsv':if(!settings.privacy&&confirmPlainExport('De periodeafsluiting (CSV)'))inEUR(exportClosing);break;
     case 'reload':location.reload();break;
     case 'addgoal':openGoal();break;
     case 'savegoal':saveGoal(a.dataset.id);break;
