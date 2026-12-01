@@ -10,6 +10,7 @@ const PRECACHE = [
   "js/financial-performance.js",
   "js/financial-risk.js",
   "js/financial-reporting.js",
+  "js/financial-alerts.js",
   "manifest.json",
   "icon.svg",
   "icon-180.png",
