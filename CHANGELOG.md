@@ -2,14 +2,21 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.1.0 – 30 november 2026 (releasekandidaat)
+## 5.2.0 – 1 december 2026 (releasekandidaat)
+- Risicomanagement (wens W65): geobserveerde dagelijkse rendementen, geen opvullen van ontbrekende dagen, gewogen index over laatste volledig gedekte aaneengesloten reeks, concentratie, correlatie inclusief negatieve samenhang, stressscenario’s met onveranderde cash. Correlatieparen beperkt tot grootste 20 posities; minimaal 30 gemeenschappelijke dagrendementen.
+- Rendement tegenover risico (wens W43): koersrendement en annualiseerde log-volatiliteit over dezelfde 365 dagen, exacte begin/eindkoers, minimaal 80% dagdekking, geen ratio bij nulvolatiliteit; geen Sharpe-ratio of persoonlijk rendement.
+- Nieuwe inleg (wens W46): verdeling op centen volgens eigen doelen en tekorten, percentages na inleg, maximale afwijking vóór/na, geen automatische transacties; Koop opent bestaand formulier. Optionele koerssignalen en koppeling vaste inleg niet meegenomen.
+- Portefeuillevergelijking (wens W23): per portefeuille netto-inleg, waarde, resultaat en XIRR/jaar, onafhankelijke selectie, ontbrekende/stale waardering en onvolledige kasbasis zichtbaar. Privacy verbergt nieuwe kaarten en bestaande risico-/scenario-/doelverdelingkaarten.
+- Technische bronvalidatie op 3461e66e74fff4c9abda0a4ccae57effa7fd01ef: Tests 46597734090 (75/75 Node, 284 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46597734112 groen. Alle drie nieuwe browserreferenties en W44 op telefoon- en laptopprofiel geslaagd. Releasehead vereist opnieuw volledige CI; fysieke acceptatie en expliciet merge-/publicatieakkoord open. Geen wijziging in Core-pin, opslagprefix, datapad, schema of passkeys. Geen herinstallatie voorzien.
+
+## 5.1.0 – 30 november 2026
 - Rendementsmethoden (wens W64, wens W39): XIRR per jaar, benaderde gekoppelde TWR en drawdown op de rendementsindex. Externe kasstromen per portefeuille; conservatieve afhandeling van onvolledige kasbasis, koersen en meerdere tekenwisselingen.
 - Sparen en inflatie (wens W20): zelf instelbare constante percentages, dezelfde externe kasstromen, apparaatinstellingen, invoer behouden bij koersverversing. Geen historische inflatieclaim.
 - Drawdown per munt (wens W21): hoogste beschikbare archiefkoers, huidige en grootste daling; geen volledige all-time historie gegarandeerd.
 - Kostenoverzicht (wens W5): eurokosten per broker en jaar en aankoopkostenpercentage; muntnetwerkkosten apart als aantal, niet naar euro omgerekend.
 - Verkoopanalyse (wens W40): aantallen, gemiddelde winst/verlies en extremen op bestaande FIFO-resultaten, onbekende uitkomsten uitgesloten.
 - Overzicht: uitsluitend volle, verschillend gekleurde lijnen per munt en legenda, ook in zoom. € Totaal en gestippelde inlegreferentie ongewijzigd.
-- Technische bronvalidatie op 9dfff26aaf5674e8f30b68962f2f203b01b949de: Tests 46521794342 (63/63 Node, 278 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46521794223 groen. Releasehead vereist opnieuw volledige CI; fysieke acceptatie en expliciet merge-/publicatieakkoord open. Geen wijziging in Core-pin, opslagprefix, datapad, schema of passkeys. Geen herinstallatie voorzien.
+- Technische bronvalidatie op 9dfff26aaf5674e8f30b68962f2f203b01b949de: Tests 46521794342 (63/63 Node, 278 browser geslaagd, 44 overgeslagen, 0 gefaald), Core 46521794223 groen. Releasehead e642141e4ecfaf5890faafac08a78e188fea0c85: Tests 46524098156 (63/63 Node, 278 browser geslaagd, 44 overgeslagen), Core 46524098160 groen. Gebruiker accepteerde expliciet beperkingen en overslaan fysieke praktijkacceptatie; PR #92 gemerged op ea5f170. Pages-publicatie niet onafhankelijk geverifieerd; geen release/tag aangemaakt. Geen wijziging in Core-pin, opslagprefix, datapad, schema of passkeys. Geen herinstallatie voorzien.
 
 ## 5.0.2 – 30 november 2026
 - W68 vervolg: één waardelijn, opgebouwd uit niet-overlappende resultaatsegmenten, zonder neutrale onderlaag of dubbel legenda-item. Neutraal bij gelijkstand en privacy. Referentie en financiële formules ongewijzigd. Tests 46513979005 en Core 46513979039 groen; gemerged op 755451e.

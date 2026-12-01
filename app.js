@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.1.0 (30 nov 2026)';
+const APP_VERSION='5.2.0 (1 dec 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -1141,6 +1141,7 @@ const pct1=v=>v==null||!isFinite(v)?'–':(v<-0.05?'−':v>0.05?'+':'')+Math.abs
 const pct0=v=>v==null||!isFinite(v)?'–':Math.round(v)+'%';
 function openCoins(){return coinIds().map(computeCoin).filter(c=>c.qty>1e-12&&c.price!=null&&c.cost>=0).sort((a,b)=>b.value-a.value)}
 function whatIfCard(){
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Wat als…</h2><p class="hint">Verborgen in privacymodus.</p></div>';
   if(portfolio().missing||portfolio().incomplete||portfolio().stale.length)return '<div class="card"><h2 class="h3">Wat als…</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
   const cs=openCoins();if(!cs.length)return '';
   if(wif.coin!=='__all'&&!cs.some(c=>c.coinId===wif.coin))wif.coin='__all';
@@ -1179,30 +1180,26 @@ function initWhatIf(){
   calc()}
 
 // Dagkoersen van het afgelopen jaar uit het koersarchief, met de koers van nu als laatste punt
-function dailySeries(id,days=365){const h=data.hist?.[id],d1=Math.floor(Date.now()/DAY),a=[];if(h)for(let d=d1-days;d<d1;d++)if(h[d]?.[1]>0)a.push([d,h[d][1]]);
-  const p=prices[id]?.price;if(p>0)a.push([d1,p]);return a}
+function dailySeries(id,days=365){const h=data.hist?.[id],now=Date.now(),d1=Math.floor(now/DAY),a=[];if(h)for(let d=d1-days;d<d1;d++)if(Number.isFinite(h[d]?.[1])&&h[d][1]>0)a.push([d,h[d][1]]);
+  const q=quoteQuality(prices[id],now);if(q.status==='observed'&&q.price>0)a.push([d1,q.price]);return a}
 function riskOf(a){
-  const r=[];for(let i=1;i<a.length;i++)if(a[i][0]-a[i-1][0]===1)r.push(Math.log(a[i][1]/a[i-1][1]));
-  let peak=0,mdd=0;for(const [,v] of a){if(v>peak)peak=v;mdd=Math.min(mdd,v/peak-1)}
-  const n=r.length,m=n?r.reduce((s,x)=>s+x,0)/n:0,sd=n>1?Math.sqrt(r.reduce((s,x)=>s+(x-m)**2,0)/(n-1)):0,hi=a.length?Math.max(...a.map(x=>x[1])):0;
-  return{n,vol:n>=30?sd*Math.sqrt(365)*100:null,mdd:a.length>=30?mdd*100:null,fromHi:a.length>=30?(a[a.length-1][1]/hi-1)*100:null}}
-// Je crypto als geheel, met de huidige verdeling teruggerekend over het afgelopen jaar
-function pfRiskSeries(W){
-  const S=W.map(x=>{const m=new Map(dailySeries(x.c.coinId));return{w:x.w,m}}),d1=Math.floor(Date.now()/DAY),a=[];let I=1,started=false;
-  for(let d=d1-364;d<=d1;d++){let s=0,ws=0;for(const x of S){const p0=x.m.get(d-1),p1=x.m.get(d);if(p0>0&&p1>0){s+=x.w*(p1/p0-1);ws+=x.w}}
-    if(ws>=0.5){if(!started){a.push([d-1,1]);started=true}I*=1+s/ws;a.push([d,I])}else if(started){a.push([d,I])}}
-  return a}
+  const api=globalThis.CptFinancialRisk,points=api.observations(a),r=[...api.returns(points).values()].map(x=>Math.log1p(x)),n=r.length,{sd}=api.moments(r);
+  let peak=0,mdd=0;for(const [,v] of points){peak=Math.max(peak,v);mdd=Math.min(mdd,v/peak-1)}
+  const last=points.at(-1),today=Math.floor(Date.now()/DAY);
+  return{n,vol:Number.isFinite(sd)?sd*Math.sqrt(365)*100:null,mdd:points.length>=30?mdd*100:null,fromHi:points.length>=30&&last?.[0]===today?(last[1]/peak-1)*100:null}}
+function pfRiskSeries(W){const api=globalThis.CptFinancialRisk;return api.indexFromReturns(api.weightedReturns(W.map(x=>({weight:x.w,points:dailySeries(x.c.coinId)}))))}
 let riskFetch={},riskQ=null;
 function riskLoad(ids){
-  const need=ids.filter(id=>!riskFetch[id]&&dailySeries(id).length<300);if(!need.length||riskQ)return !!riskQ;
+  const need=[...new Set(ids)].filter(id=>!riskFetch[id]&&dailySeries(id).length<300);if(!need.length||riskQ)return !!riskQ;
   need.forEach(id=>riskFetch[id]=1);
   riskQ=(async()=>{for(const id of need){try{await fetchChart(id,'365',true)}catch(e){}}riskQ=null;if(/^#analyse/.test(location.hash)&&repTab()==='risico')render()})();return true}
 function riskCard(){
-  if(portfolio().missing||portfolio().incomplete)return '<div class="card"><h2 class="h3">Risico</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
+  if(settings.privacy)return '<div class="card risk"><h2 class="h3">Risico</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  if(portfolio().missing||portfolio().incomplete||portfolio().stale.length)return '<div class="card"><h2 class="h3">Risico</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
   const cs=openCoins(),tot=cs.reduce((s,c)=>s+c.value,0);if(!cs.length||!(tot>0))return '';
-  const loading=riskLoad(cs.map(c=>c.coinId));
+  const loading=riskLoad(['bitcoin',...cs.map(c=>c.coinId)]);
   const W=cs.map(c=>({c,w:c.value/tot,r:riskOf(dailySeries(c.coinId))}));
-  const top=W[0],top3=W.slice(0,3).reduce((s,x)=>s+x.w,0)*100,eff=1/W.reduce((s,x)=>s+x.w*x.w,0),P=riskOf(pfRiskSeries(W));
+  const top=W[0],con=globalThis.CptFinancialRisk.concentration(cs.map(c=>c.value)),top3=con.top3*100,eff=con.effective,P=riskOf(pfRiskSeries(W));
   const p=portfolio(),cashPct=p.hasCash&&p.total>0&&p.cash>0?p.cash/p.total*100:null,miss=W.some(x=>x.r.vol==null);
   const row=(name,share,r,b)=>`<tr><th scope="row">${b?`<b>${name}</b>`:name}</th><td class="m">${share}</td><td>${pct0(r.vol)}</td><td class="${r.mdd<0?'down':''}">${pct1(r.mdd)}</td><td>${pct1(r.fromHi)}</td></tr>`;
   return `<div class="card risk"><h2 class="h3">Risico</h2>
@@ -1213,32 +1210,50 @@ function riskCard(){
   <p class="hint">Je crypto samen: beweeglijkheid ${pct0(P.vol)}, grootste daling ${pct1(P.mdd)}, nu onder top ${pct1(P.fromHi)}.</p>
   ${repDetails('risk-table','Risico per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Risico per munt over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Aandeel</th><th scope="col">Beweeglijk­heid</th><th scope="col">Grootste daling</th><th scope="col">Nu onder top</th></tr>
   ${row('Je crypto samen','100%',P,true)}${W.map(x=>row(esc(symOf(x.c)),pct0(x.w*100),x.r)).join('')}</table></div>`)}
-  <p class="hint mb-0">Over het afgelopen jaar. <b>Beweeglijkheid</b>: hoe sterk de koers van dag tot dag schommelt, omgerekend naar een jaar (standaarddeviatie); hoger is onrustiger. <b>Grootste daling</b>: het grootste verlies van een top naar een later dal. <b>Nu onder top</b>: hoe ver de koers nu onder de hoogste koers van het jaar staat. "Je crypto samen" rekent met je huidige verdeling, alsof je die het hele jaar had gehad.${miss?' – = minder dan 30 dagen koersen bekend.':''}</p></div>`}
+  <p class="hint mb-0">Over het afgelopen jaar. <b>Beweeglijkheid</b>: hoe sterk de koers van dag tot dag schommelt, omgerekend naar een jaar (standaarddeviatie); hoger is onrustiger. <b>Grootste daling</b>: het grootste verlies van een top naar een later dal. <b>Nu onder top</b>: hoe ver de koers nu onder de hoogste koers van het jaar staat. "Je crypto samen" gebruikt je huidige verdeling, uitsluitend de laatste aaneengesloten reeks waarin alle munten koersen hebben. Geen ontbrekende dagen ingevuld.${miss?' – = onvoldoende waarnemingen.':''}</p></div>`}
 /* ---------- meebewegen met bitcoin (wens W44) ---------- */
 // Per munt en voor je crypto samen: hoeveel procent beweegt het gemiddeld als bitcoin 10% beweegt (bèta), en hoe vast
 // hangt dat samen (correlatie). Over de dagkoersen van het afgelopen jaar, dezelfde reeksen als het blok Risico.
-function btcBeta(a,B){const r=[],m=new Map(a);
-  for(const [d,v] of a){const v0=m.get(d-1),b0=B.get(d-1),b1=B.get(d);if(v0>0&&b0>0&&b1>0)r.push([v/v0-1,b1/b0-1])}
-  const n=r.length;if(n<30)return{n,beta:null,corr:null};
-  const mx=r.reduce((s,x)=>s+x[0],0)/n,mb=r.reduce((s,x)=>s+x[1],0)/n;let cv=0,vx=0,vb=0;
-  for(const [x,b] of r){cv+=(x-mx)*(b-mb);vx+=(x-mx)**2;vb+=(b-mb)**2}
-  return{n,beta:vb>0?cv/vb:null,corr:vx>0&&vb>0?cv/Math.sqrt(vx*vb):null}}
-const corrTxt=c=>c==null?'–':c>=0.8?'sterk':c>=0.5?'matig':c>=0.2?'zwak':'bijna geen';
+function btcBeta(a,B){return globalThis.CptFinancialRisk.correlation(a,[...B])}
+const corrTxt=c=>c==null?'–':c<=-.8?'sterk tegengesteld':c<=-.5?'matig tegengesteld':c<=-.2?'zwak tegengesteld':c>=.8?'sterk':c>=.5?'matig':c>=.2?'zwak':'bijna geen';
 function betaCard(){
-  if(portfolio().missing||portfolio().incomplete)return '<div class="card"><h2 class="h3">Meebewegen met bitcoin</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
+  if(settings.privacy)return '<div class="card risk beta"><h2 class="h3">Meebewegen met bitcoin</h2><p class="hint">Verborgen in privacymodus.</p></div>';
+  if(portfolio().missing||portfolio().incomplete||portfolio().stale.length)return '<div class="card"><h2 class="h3">Meebewegen met bitcoin</h2><p class="hint">Niet beschikbaar: koersinformatie onvolledig.</p></div>';
   const cs=openCoins(),tot=cs.reduce((s,c)=>s+c.value,0);if(!cs.length||!(tot>0))return '';
   const loading=riskLoad(['bitcoin',...cs.map(c=>c.coinId)]),B=new Map(dailySeries('bitcoin'));
   const W=cs.map(c=>({c,w:c.value/tot,b:btcBeta(dailySeries(c.coinId),B)})),P=btcBeta(pfRiskSeries(W),B);
   const at10=x=>x.beta==null?'–':pct1(-x.beta*10),onlyBtc=cs.length===1&&cs[0].coinId==='bitcoin';
   const row=(name,r,b)=>`<tr><th scope="row">${b?`<b>${name}</b>`:name}</th><td class="${r.beta>0?'down':r.beta<0?'up':''}">${at10(r)}</td><td>${corrTxt(r.corr)}</td></tr>`;
   const lead=P.beta==null?'':onlyBtc?'<p class="risk-lead">Je hebt alleen bitcoin, dus je crypto beweegt precies mee.</p>'
-    :`<p class="risk-lead">Als bitcoin 10% daalt, daalt je crypto gemiddeld <b>${pct1(Math.abs(P.beta)*10).replace(/^[+−]/,'')}</b>${P.beta<0?' (en stijgt dan juist)':''}. ${P.corr>=0.8?'Je munten gaan vrijwel steeds samen met bitcoin op en neer: weinig spreiding.':P.corr>=0.5?'Je munten volgen bitcoin grotendeels, maar niet altijd.':'Je munten volgen bitcoin maar beperkt: dat geeft spreiding.'}</p>`;
+    :`<p class="risk-lead">Als bitcoin 10% daalt, ${P.beta<0?'stijgt':'daalt'} je crypto gemiddeld <b>${pct1(Math.abs(P.beta)*10).replace(/^[+−]/,'')}</b>. ${P.corr>=0.8?'Je munten gaan vrijwel steeds samen met bitcoin op en neer: weinig spreiding.':P.corr>=0.5?'Je munten volgen bitcoin grotendeels, maar niet altijd.':'Je munten volgen bitcoin maar beperkt: dat geeft spreiding.'}</p>`;
   return `<div class="card risk beta"><h2 class="h3">Meebewegen met bitcoin</h2>${lead}
   ${financeHelp('Correlatie en bèta','Correlatie meet hoe sterk dagelijkse koersbewegingen samenhangen. Bèta meet hoe gevoelig de koers gemiddeld is voor bewegingen van bitcoin. Beide zijn historische maatstaven, geen voorspellingen.')}
   ${loading?'<p class="hint">Koersen van het afgelopen jaar ophalen…</p>':''}
   ${repDetails('beta-table','Samenhang per munt',`<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Hoe sterk je munten meebewegen met bitcoin, over het afgelopen jaar</caption><tr><th scope="col">Munt</th><th scope="col">Als bitcoin −10%</th><th scope="col">Samenhang</th></tr>
   ${row('Je crypto samen',P,true)}${W.map(x=>row(esc(symOf(x.c))+(x.c.coinId==='bitcoin'?' <span class="label">(zelf)</span>':''),x.b)).join('')}</table></div>`)}
   <p class="hint mb-0">Over de dagkoersen van het afgelopen jaar. <b>Als bitcoin −10%</b>: hoeveel de munt gemiddeld meebeweegt op een dag dat bitcoin 10% daalt; bij een stijging werkt het andersom. <b>Samenhang</b>: hoe vast dat verband is. Bij <i>sterk</i> beweegt de munt bijna altijd mee; bij <i>zwak</i> gaat hij vaak zijn eigen gang en geeft hij meer spreiding. Dit is een gemiddelde uit het verleden, geen voorspelling.${W.some(x=>x.b.beta==null)?' – = minder dan 30 dagen koersen bekend.':''}</p></div>`}
+function riskExtraCard(){
+  const head='<div class="card risk-extra"><h2 class="h3">Samenhang en rendement tegenover risico</h2>';
+  if(settings.privacy)return head+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const p=portfolio();if(p.missing||p.incomplete||p.stale.length)return head+'<p class="hint">Niet beschikbaar: koersinformatie onvolledig of verouderd.</p></div>';
+  const cs=openCoins();if(!cs.length)return '';
+  const api=globalThis.CptFinancialRisk,end=Math.floor(Date.now()/DAY),series=cs.map(c=>({c,points:dailySeries(c.coinId)}));
+  const rows=series.map(x=>({...x,r:api.returnRisk(x.points,end)}));
+  const fmt=v=>Number.isFinite(v)?v.toFixed(2).replace('.',','):'–';
+  const pairs=[];const shown=series.slice(0,20);for(let i=0;i<shown.length;i++)for(let j=i+1;j<shown.length;j++){const x=shown[i],y=shown[j];pairs.push({x,y,r:api.correlation(x.points,y.points)})}
+  const riskTable='<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Koersrendement tegenover beweeglijkheid</caption><tr><th scope="col">Munt</th><th scope="col">Koersrendement</th><th scope="col">Risico</th><th scope="col">Verhouding</th></tr>'+rows.map(x=>`<tr><th scope="row">${esc(symOf(x.c))}<div class="hint">${x.r.n}/365 dagen</div></th><td>${pct1(x.r.rate==null?null:x.r.rate*100)}</td><td>${pct0(x.r.vol==null?null:x.r.vol*100)}</td><td>${fmt(x.r.ratio)}</td></tr>`).join('')+'</table></div>';
+  const pairTable=pairs.length?'<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Onderlinge correlaties</caption><tr><th scope="col">Munten</th><th scope="col">Correlatie</th><th scope="col">Dagen</th></tr>'+pairs.map(x=>`<tr><th scope="row">${esc(symOf(x.x.c))} / ${esc(symOf(x.y.c))}</th><td>${fmt(x.r.corr)}</td><td>${x.r.n}</td></tr>`).join('')+'</table></div>':'<p class="hint">Minimaal twee munten nodig.</p>';
+  return head+'<p class="hint">Koersrendement en jaarlijkse beweeglijkheid over dezelfde 365 dagen. Verhouding = koersrendement gedeeld door beweeglijkheid, geen Sharpe-ratio of persoonlijk rendement. Minimaal 80% dagdekking en bekende begin- en eindkoers; bij nulrisico geen verhouding.</p>'+repDetails('risk-return','Rendement tegenover risico',riskTable)+ '<p class="hint">Correlatie: −1 tegengesteld, 0 geen lineaire samenhang, +1 gelijkgericht. Minimaal 30 gemeenschappelijke dagrendementen.</p>'+repDetails('risk-pairs','Onderlinge correlaties',(series.length>20?'<p class="hint">De 20 grootste posities; overige munten niet in deze correlatietabel.</p>':'')+pairTable)+'</div>';
+}
+function stressCard(){
+  const head='<div class="card stress-card"><h2 class="h3">Stressscenario’s</h2>';
+  if(settings.privacy)return head+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  const p=portfolio();if(p.missing||p.incomplete||p.stale.length||p.cash<0)return head+'<p class="hint">Niet beschikbaar: waardering of kasbasis onvolledig.</p></div>';
+  const cs=openCoins();if(!cs.length)return '';
+  const api=globalThis.CptFinancialRisk,values=cs.map(c=>c.value),cash=p.hasCash?p.cash:0;
+  const cases=[['Alle munten −20%',cs.map(()=>-.2)],['Alle munten −50%',cs.map(()=>-.5)],['Grootste positie −50%',cs.map((_,i)=>i===0?-.5:0)]];
+  return head+'<p class="hint">Hypothetische directe koersschokken. Cash blijft gelijk; geen transacties, kosten of voorspellingen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Stressscenario’s</caption><tr><th scope="col">Scenario</th><th scope="col">Waarde daarna</th><th scope="col">Verandering</th></tr>'+cases.map(([label,shocks])=>{const r=api.stress(values,cash,shocks);return `<tr><th scope="row">${label}</th><td class="m">${r?money(r.after,2):'–'}</td><td class="m">${r?signed(r.change):'–'}<div class="hint">${pct1(r?.rate==null?null:r.rate*100)}</div></td></tr>`}).join('')+'</table></div></div>';
+}
 /* ---------- doelverdeling en herbalanceren (wens W3) ---------- */
 // Eén doelverdeling per portefeuille: {id:'alloc-<pf>', items:{coinId|'__cash': procent}}
 const allocOf=pf=>live(data.allocs).find(a=>a.id==='alloc-'+pf);
@@ -1252,38 +1267,48 @@ function allocNow(){
   return{cur,total:cur.reduce((s,x)=>s+x.v,0),hc}}
 function allocCard(){
   const head=a=>`<div class="row-between kv-h"><h2 class="h-inline h3">Doelverdeling</h2>${curPf()==='__all'?'':`<button type="button" class="link" data-act="editalloc">${a?'Wijzig':'+ Instellen'}</button>`}</div>`;
+  if(settings.privacy)return '<div class="card"><h2 class="h3">Doelverdeling</h2><p class="hint">Verborgen in privacymodus.</p></div>';
   if(curPf()==='__all')return `<div class="card">${head()}<p class="hint mb-0">Kies bovenaan één portefeuille om een doelverdeling in te stellen of te bekijken.</p></div>`;
   const a=allocOf(curPf()),{total}=allocNow();
-  if(portfolio().missing||portfolio().incomplete||portfolio().stale.length)return `<div class="card">${head(a)}<p class="hint">Herbalanceren niet beschikbaar: koersinformatie onvolledig.</p></div>`;
+  if(portfolio().missing||portfolio().incomplete||portfolio().stale.length||portfolio().cash<0)return `<div class="card">${head(a)}<p class="hint">Herbalanceren niet beschikbaar: koersinformatie onvolledig.</p></div>`;
   if(!a)return `<div class="card">${head()}<p class="hint mb-0">Leg vast hoe je je geld wilt verdelen, bijvoorbeeld 50% BTC, 30% ETH en 20% cash. Je ziet dan hoeveel je ervan afwijkt en hoeveel je per munt moet bij- of verkopen om weer in balans te komen.</p></div>`;
   if(!(total>0))return `<div class="card">${head(a)}<p class="hint mb-0">Je hebt nu nog geen bezit om te verdelen.</p></div>`;
   return `<div class="card alloc">${head(a)}
   <fieldset class="seg mini"><legend class="sr-only">Manier van herbalanceren</legend><button type="button" data-rebmode="full" class="${rebMode==='full'?'on':''}" aria-pressed="${rebMode==='full'}">Kopen en verkopen</button><button type="button" data-rebmode="buy" class="${rebMode==='buy'?'on':''}" aria-pressed="${rebMode==='buy'}">Alleen bijkopen</button></fieldset>
   <div class="field" id="rebInField"${rebMode==='buy'?'':' hidden'}><label for="reb_in">Bedrag dat je wilt inleggen (€)</label><input type="text" id="reb_in" inputmode="decimal" value="${esc(rebIn)}" placeholder="bijv. 200"></div>
   <output id="rebOut" class="ac-out" for="reb_in" aria-live="polite"></output>
-  <p class="hint mb-0">Afwijking: verschil tussen nu en je doel, in procentpunten. Bedragen zonder transactiekosten. "Koop" en "Verkoop" openen het transactieformulier, al ingevuld; er wordt pas iets opgeslagen als jij op Opslaan tikt.</p></div>`}
+  <p class="hint mb-0">Afwijking: verschil tussen nu en je doel, in procentpunten. Bedragen zonder transactiekosten. Alleen bijkopen verdeelt nieuwe inleg volgens je eigen doel; cash is het deel dat je niet belegt. "Koop" en "Verkoop" openen het transactieformulier, al ingevuld; er wordt pas iets opgeslagen als jij op Opslaan tikt.</p></div>`}
 function fillReb(){
   const out=$('#rebOut'),a=allocOf(curPf());if(!out||!a)return;
   inEUR(()=>{
   const {cur,total}=allocNow(),keys=[...new Set([...cur.map(x=>x.k),...Object.keys(a.items)])];
-  const rows=keys.map(k=>{const c=cur.find(x=>x.k===k),inf=c||allocKeyInfo(k),v=c?.v||0,t=(a.items[k]||0)/100;return{k,name:inf.name,sym:inf.sym,v,t,now:v/total*100,tgt:t*100}}).filter(r=>r.t>0||r.v>0.005);
+  const targets=Object.values(a.items),sum=targets.reduce((s,v)=>s+v,0);
+  if(targets.some(v=>!Number.isFinite(v)||v<0||v>100)||Math.abs(sum-100)>=.05){out.innerHTML='<p class="hint">Doelverdeling ongeldig; stel deze opnieuw in.</p>';return}
+  const rows=keys.map(k=>{const c=cur.find(x=>x.k===k),inf=c||allocKeyInfo(k),v=c?.v||0,t=(a.items[k]||0)/sum;return{k,name:inf.name,sym:inf.sym,v,t,now:v/total*100,tgt:t*100}}).filter(r=>r.t>0||r.v>0);
   let A=0;
-  if(rebMode==='buy'){A=num(rebIn);if(!(A>0)){out.innerHTML=`${allocTable(rows,null)}<p class="hint">Vul hierboven het bedrag in dat je wilt inleggen; de app verdeelt het over de munten die het verst onder hun doel zitten.</p>`;return}
-    const T=total+A;rows.forEach(r=>r.def=Math.max(0,r.t*T-r.v));const S=rows.reduce((s,r)=>s+r.def,0);
-    rows.forEach(r=>r.d=S<=A?r.def+(A-S)*r.t:A*r.def/S)}
-  else rows.forEach(r=>r.d=r.t*total-r.v);
+  if(rebMode==='buy'){
+    const entered=/^\s*\d+(?:[,.]\d{1,2})?\s*$/.test(rebIn)?num(rebIn):NaN;
+    if(rebIn.trim()===''){out.innerHTML=allocTable(rows,null)+'<p class="hint">Vul het bedrag in dat je wilt inleggen.</p>';return}
+    const result=globalThis.CptFinancialRisk.allocateContribution(rows.map(r=>({value:r.v,target:r.t})),entered);
+    if(!result){out.innerHTML=allocTable(rows,null)+'<p class="hint">Vul een geldig positief bedrag van minimaal één cent in.</p>';return}
+    A=result.amount;rows.forEach((r,i)=>{r.d=result.rows[i].amount;r.after=result.rows[i].after*100});
+    const before=Math.max(...rows.map(r=>Math.abs(r.now-r.tgt))),after=Math.max(...rows.map(r=>Math.abs(r.after-r.tgt)));
+    out.innerHTML=`<p class="alloc-sum">Nieuwe inleg <b class="m">${money(A,2)}</b> · waarde daarna <b class="m">${money(result.total,2)}</b>. Grootste afwijking: ${pctTxt(before).replace('%','')} → ${pctTxt(after).replace('%','')} procentpunt.</p>${allocTable(rows,true,true)}<p class="hint">Verdeling naar verhouding van de tekorten ten opzichte van het doel na inleg; afgerond op centen. Geen verkoop, kosten of automatische transactie. Koop opent alleen een formulier. Geen garantie dat alle doelen met dit bedrag bereikbaar zijn.</p>`;return;
+  }
+  rows.forEach(r=>r.d=r.t*total-r.v);
   const buy=rows.filter(r=>r.k!=='__cash'&&r.d>=1).reduce((s,r)=>s+r.d,0),sell=rows.filter(r=>r.k!=='__cash'&&r.d<=-1).reduce((s,r)=>s-r.d,0);
   const worst=rows.reduce((m,r)=>Math.abs(r.now-r.tgt)>Math.abs(m.now-m.tgt)?r:m,rows[0]);
   out.innerHTML=`<p class="alloc-sum">${Math.abs(worst.now-worst.tgt)<1?'<span class="up">✓</span> Je zit overal binnen 1%-punt van je doel.':`Grootste afwijking: <b>${esc(worst.sym)}</b> ${fmtPP(worst.now-worst.tgt)}.`}${rebMode==='buy'?` Je legt <b class="m">${money(A,2)}</b> in.`:buy||sell?` Om in balans te komen: <b class="m">${money(buy,2)}</b> kopen${sell?` en <b class="m">${money(sell,2)}</b> verkopen`:''}.`:''}</p>${allocTable(rows,true)}`});
 }
-function allocTable(rows,act){
-  return `<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Huidige verdeling tegenover je doel${act?', met wat je moet kopen of verkopen':''}</caption><tr><th scope="col">Munt</th><th scope="col">Nu</th><th scope="col">Doel</th><th scope="col">Afwijking<span class="sr-only"> in procentpunten</span></th>${act?'<th scope="col">Actie</th>':''}</tr>
+function allocTable(rows,act,contribution=false){
+  return `<div class="tbl-scroll"><table class="rt"><caption class="sr-only">Huidige verdeling tegenover je doel${act?', met wat je moet kopen of verkopen':''}</caption><tr><th scope="col">Munt</th><th scope="col">Nu</th><th scope="col">Doel</th>${contribution?'<th scope="col">Na inleg</th>':'<th scope="col">Afwijking<span class="sr-only"> in procentpunten</span></th>'}${act?`<th scope="col">${contribution?'Nieuwe inleg':'Actie'}</th>`:''}</tr>
   ${rows.map(r=>{const dev=r.now-r.tgt;let ac='';
-    if(act){if(r.k==='__cash')ac=Math.abs(r.d)<1?'–':`<span class="m">${r.d>0?'+':'−'}${money(Math.abs(r.d),2)}</span>`;
+    if(act&&contribution){ac=r.d<=0?'–':r.k==='__cash'?`<span class="m">${money(r.d,2)}</span>`:`<button type="button" class="link" data-act="rebtx" data-rtype="buy" data-coin-id="${esc(r.k)}" data-total="${r.d}">Koop ${money(r.d,2)}</button>`}
+    else if(act){if(r.k==='__cash')ac=Math.abs(r.d)<1?'–':`<span class="m">${r.d>0?'+':'−'}${money(Math.abs(r.d),2)}</span>`;
       else if(r.d>=1)ac=`<button type="button" class="link" data-act="rebtx" data-rtype="buy" data-coin-id="${esc(r.k)}" data-total="${(Math.round(r.d*100)/100)}">Koop ${money(r.d,2)}</button>`;
       else if(r.d<=-1)ac=`<button type="button" class="link sell-link" data-act="rebtx" data-rtype="sell" data-coin-id="${esc(r.k)}" data-total="${(Math.round(-r.d*100)/100)}">Verkoop ${money(-r.d,2)}</button>`;
       else ac='–'}
-    return `<tr><th scope="row">${esc(r.sym)}${r.t===0?'<div class="note-xs label">geen doel</div>':''}</th><td class="m">${pctTxt(r.now)}<div class="note-xs label m">${money(r.v,2)}</div></td><td>${pctTxt(r.tgt)}</td><td class="${Math.abs(dev)<1?'':'warn-mark'}">${fmtPP(dev).replace('%-pt','')}</td>${act?`<td>${ac}</td>`:''}</tr>`}).join('')}</table></div>`}
+    return `<tr><th scope="row">${esc(r.sym)}${r.t===0?'<div class="note-xs label">geen doel</div>':''}</th><td class="m">${pctTxt(r.now)}<div class="note-xs label m">${money(r.v,2)}</div></td><td>${pctTxt(r.tgt)}</td>${contribution?`<td class="m">${pctTxt(r.after)}</td>`:`<td class="${Math.abs(dev)<1?'':'warn-mark'}">${fmtPP(dev).replace('%-pt','')}</td>`}${act?`<td>${ac}</td>`:''}</tr>`}).join('')}</table></div>`}
 function initAlloc(){
   const card=$('.alloc');if(!card)return;
   card.querySelectorAll('[data-rebmode]').forEach(b=>b.onclick=()=>{rebMode=b.dataset.rebmode;card.querySelectorAll('[data-rebmode]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
@@ -1425,20 +1450,44 @@ function salesCard(now){
   const extreme=(label,x)=>`<div><span class="label">${label}</span><b>${x?esc(x.name)+' · '+signed(x.pl):'–'}</b></div>`;
   return heading+`<p class="hint">Gerealiseerd FIFO-resultaat per verkoop na kosten; overboekingen tellen niet mee. Resultaten binnen een halve cent gelden als neutraal.</p><div class="kv"><div><span class="label">Winstgevende verkopen</span><b>${r.wins} van ${known}${known?' ('+pct0(100*r.wins/known)+')':''}</b></div><div><span class="label">Verlies / neutraal</span><b>${r.losses} / ${r.flat}</b></div><div><span class="label">Gemiddelde winst</span><b class="m">${signed(r.avgWin)}</b></div><div><span class="label">Gemiddeld verlies</span><b class="m">${signed(r.avgLoss)}</b></div>${extreme('Beste verkoop',r.best)}${extreme('Slechtste verkoop',r.worst)}</div>${r.unknown?'<p class="hint">'+r.unknown+' verkopen zonder betrouwbaar FIFO-resultaat uitgesloten.</p>':''}</div>`;
 }
+// W23: evaluate each portfolio independently using the phase-4 cash-flow convention.
+function portfolioComparisonRows(now=Date.now()){
+  const api=globalThis.CptFinancialPerformance;
+  return pfList().map(pf=>withPf(pf.id,()=>{
+    const txs=TX().filter(t=>txTime(t)<=now);
+    if(!txs.length)return {id:pf.id,name:pf.name,value:0,net:0,result:null,annual:null,status:'Geen transacties'};
+    const p=portfolio(),b=performanceBasis(p,now);
+    const flows=b.flows,net=Array.isArray(flows)?flows.reduce((s,f)=>s+f.amount,0):null;
+    const known=!p.missing&&!p.incomplete&&!p.stale.length&&b.reason!=='opening-cash'&&(!p.hasCash||(!b.reason&&p.cash>=0));
+    const value=known?(p.hasCash?p.total:p.value):null;
+    const valid=!b.reason&&Number.isFinite(net)&&Number.isFinite(value);
+    const irr=valid?api.xirr(flows,value,now):{rate:null,reason:b.reason};
+    const status=b.reason==='opening-cash'?'Openingskas onvolledig':p.missing||p.incomplete?'Waardering onvolledig':p.stale.length?'Koers verouderd':b.reason==='insufficient'?'Geen externe kasstromen':!valid?'Onvolledige kasbasis':irr.rate==null?'Jaarrendement niet beschikbaar':'';
+    return {id:pf.id,name:pf.name,value,net:Number.isFinite(net)&&b.reason!=='opening-cash'?net:null,result:valid?value-net:null,annual:irr.rate,status};
+  }));
+}
+function portfolioComparisonCard(){
+  const head='<div class="card pf-comparison"><h2 class="h3">Portefeuilles naast elkaar</h2>';
+  if(settings.privacy)return head+'<p class="hint">Verborgen in privacymodus.</p></div>';
+  if(!multiPf())return head+'<p class="hint">Maak een tweede portefeuille aan in Instellingen om te vergelijken.</p></div>';
+  const rows=portfolioComparisonRows(),fmt=v=>Number.isFinite(v)?money(v,2):'–';
+  return head+'<p class="hint">Alle afzonderlijke portefeuilles, ongeacht de selectie hierboven. Netto-inleg = externe stortingen min opnames, of netto aankopen min verkopen zonder kasregistratie. Resultaat = waarde min netto-inleg. Jaarrendement is XIRR en houdt rekening met de timing van kasstromen.</p><div class="tbl-scroll"><table class="rt"><caption class="sr-only">Financiële vergelijking per portefeuille</caption><tr><th scope="col">Portefeuille</th><th scope="col">Netto-inleg</th><th scope="col">Waarde</th><th scope="col">Resultaat</th><th scope="col">XIRR/jaar</th></tr>'+rows.map(r=>`<tr><th scope="row">${esc(r.name)}${r.status?'<div class="hint">'+esc(r.status)+'</div>':''}</th><td class="m">${fmt(r.net)}</td><td class="m">${fmt(r.value)}</td><td class="m ${cls(r.result)}">${Number.isFinite(r.result)?signed(r.result):'–'}</td><td>${pct1(r.annual==null?null:r.annual*100)}</td></tr>`).join('')+'</table></div><p class="hint">Geen rangschikking of beleggingsadvies. Ontbrekende of verouderde koersen en onvolledige openingskas blokkeren resultaat en rendement; netto-inleg kan wel bekend zijn. Een streepje betekent niet beschikbaar.</p></div>';
+}
 function renderReports(){
   rememberFinanceHelp();
   document.querySelectorAll('#view .rep-details[data-calm=yes]').forEach(el=>repDetailOpen.set(el.dataset.repDetail,el.open));
   $('#topbar').innerHTML=topbarHTML(null,'Analyse');
   const tab=repTab();if(settings.repTab!==tab){settings.repTab=tab;saveSettings()}
   const note=settings.unit&&settings.unit!=='EUR'?'<p class="hint rep-note">Analyse staat altijd in euro, ook als je bedragen elders in '+(settings.unit==='USD'?'dollar':'bitcoin')+' bekijkt.</p>':'';
-  const intro={rendement:['Rendement','Bekijk je resultaat, inleg en bijdrage per munt.'],vergelijken:['Vergelijken','Vergelijk je portefeuille met een benchmark, vaste inleg en andere munten.'],risico:['Risico','Bekijk concentratie, beweeglijkheid, samenhang met bitcoin en koersscenario’s.'],plannen:['Plannen','Beheer je doelen, geplande inleg en doelverdeling.'],administratie:['Administratie','Controleer je administratie en maak overzichten of exports.']}[tab];
+  const intro={rendement:['Rendement','Bekijk je resultaat, inleg en bijdrage per munt.'],vergelijken:['Vergelijken','Vergelijk je portefeuille met een benchmark, vaste inleg, andere munten en je overige portefeuilles.'],risico:['Risico','Bekijk concentratie, beweeglijkheid, samenhang met bitcoin en koersscenario’s.'],plannen:['Plannen','Beheer je doelen, geplande inleg en doelverdeling.'],administratie:['Administratie','Controleer je administratie en maak overzichten of exports.']}[tab];
   const heading=`<header class="rep-intro"><h2 id="rep-section-title">${intro[0]}</h2><p class="hint">${intro[1]}</p></header>`;
   const cols=(a,b)=>`${repTabsHTML(tab)}${heading}${note}<div class="rep-grid" role="region" aria-labelledby="rep-section-title"><div class="rep-col">${a}</div><div class="rep-col">${b}</div></div>`;
   const ord0=(h,n)=>h.replace('<div class="card','<div style="order:'+n+'" class="card');
   if(tab==='plannen'){$('#view').innerHTML=cols(ord0(goalsCard(false),1)+ord0(allocCard(),3),ord0(plansCard(),2));initAlloc();return}
+  if(tab==='vergelijken'&&!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=cols(ord0(portfolioComparisonCard(),1),'');return}
   if(!TX().some(t=>txTime(t)<=Date.now())){$('#view').innerHTML=`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Nog geen gegevens</b>Voeg transacties toe om je analyse te zien.</div>`;return}
-  if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
-  if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard();$('#view').innerHTML=risk||beta||scenario?cols(ord0(risk,1)+ord0(beta,2),ord0(scenario,3)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
+  if(tab==='vergelijken'){const previous=$('.rate-benchmark'),active=document.activeElement,keep=previous&&!settings.privacy&&previous.querySelector('#rb_apply');const next=document.createElement('div');next.innerHTML=cols(ord0(benchCard(),1)+ord0(cmpCard(),4),ord0(rateBenchmarkCard(),2)+ord0(dcaCard(),3)+ord0(portfolioComparisonCard(),5));if(keep){const placeholder=next.querySelector('.rate-benchmark');if(placeholder)placeholder.replaceWith(previous)}$('#view').replaceChildren(...next.childNodes);initRateBenchmark();if(keep&&previous.contains(active))active.focus({preventScroll:true});fitBars();return}
+  if(tab==='risico'){const risk=riskCard(),beta=betaCard(),scenario=whatIfCard(),extra=riskExtraCard(),stress=stressCard();$('#view').innerHTML=risk||beta||scenario||extra||stress?cols(ord0(risk,1)+ord0(beta,3)+ord0(extra,5),ord0(scenario,2)+ord0(stress,4)):`${repTabsHTML(tab)}${heading}${note}<div class="empty"><b>Geen open posities</b>Risicoanalyse is beschikbaar wanneer je crypto bezit.</div>`;initWhatIf();fitBars();return}
   if(tab==='administratie'){$('#view').innerHTML=cols(ord0(repAccCard(),1)+ord0(checkCard(),3),ord0(repJanCard(),2)+ord0(exportCard(),4));return}
   const S={};coinIds().forEach(id=>S[id]=coinStates(id));
   const p=portfolio(),hasCash=p.hasCash,now=Date.now(),first=Math.min(now,...TX().map(txTime).filter(t=>t<=now)),fd=new Date(first),nd=new Date(now);
