@@ -9,7 +9,7 @@
   }
   function returns(points){
     const a=observations(points),out=new Map();
-    for(let i=1;i<a.length;i++)if(a[i][0]===a[i-1][0]+1)out.set(a[i][0],a[i][1]/a[i-1][1]-1);
+    for(let i=1;i<a.length;i++)if(a[i][0]===a[i-1][0]+1){const v=a[i][1]/a[i-1][1]-1;if(Number.isFinite(v)&&v>-1)out.set(a[i][0],v)}
     return out;
   }
   function moments(a){
