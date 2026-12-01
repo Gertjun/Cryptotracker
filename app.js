@@ -2713,7 +2713,7 @@ let form=null;
 // meest gebruikte broker/wallet (voor een nieuw formulier als je nog niets handmatig hebt ingevoerd, bijv. na een import)
 function topAcct(){const n={};for(const t of TX())if(t.acct)n[t.acct]=(n[t.acct]||0)+1;return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||''}
 function openTx(opts={}){
-  const t=opts.txId?data.txs.find(x=>x.id===opts.txId):null;
+  const t=(opts.txId||opts.repeatId)?data.txs.find(x=>x.id===(opts.txId||opts.repeatId)):null;
   let coin=null;
   if(t&&t.coinId)coin={id:t.coinId,name:t.name,symbol:t.symbol,image:t.image};
   else if(opts.coinId){const c=computeCoin(opts.coinId);coin={id:opts.coinId,name:c.meta.name,symbol:c.meta.symbol,image:c.meta.image}}
@@ -2723,8 +2723,22 @@ function openTx(opts={}){
   if(coin&&!t&&prices[coin.id]?.price){form.price=plainNum(prices[coin.id].price);form.edits=['price']}
   if(opts.price>0){form.price=plainNum(+(+opts.price).toPrecision(10));form.edits=['price']}
   if(opts.total){form.total=(Math.round(opts.total*100)/100).toFixed(2).replace('.',',');form.edits=['total',...form.edits]}
+  if(opts.repeatId&&t){
+    delete form.id;form.date=nowLocal();form.note='';form.plan=null;
+    if(['buy','sell'].includes(t.type)){
+      form.qty='';form.price='';form.edits=['total'];
+      const q=quoteQuality(prices[t.coinId],Date.now());
+      if(q.status==='observed'&&q.price>0){form.price=plainNum(q.price);form.edits.push('price')}
+    }
+  }
   renderTxSheet();if(opts.total)recalc('total');
   if(coin&&!t&&!prices[coin.id]?.price)fetchPrice(coin.id).then(p=>{const el=$('#f_price');if(p&&form&&el&&!el.value&&form.edits.length<2){form.price=el.value=plainNum(p);recalc('price')}});
+}
+// W33: start a new draft; never copy identity, plan linkage or external reference.
+function repeatTx(id){
+  const t=TX().find(x=>x.id===id);
+  if(!t||settings.privacy||!['buy','sell','deposit','withdraw','receive','transfer'].includes(t.type))return;
+  openTx({repeatId:id});
 }
 function renderTxSheet(){
   const f=form,cash=isCash(f.type),sym=esc(((f.coin||{}).symbol||'').toUpperCase());
@@ -2759,6 +2773,7 @@ function renderTxSheet(){
   ${multiPf()?`<div class="field"><label for="f_pf">Portefeuille</label><select id="f_pf">${pfList().map(p=>`<option value="${esc(p.id)}"${(f.pf||pfNew())===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>`:''}
   <div class="field"><label for="f_note">Notitie (optioneel)</label><input type="text" id="f_note" value="${esc(f.note)}" placeholder="${f.type==='receive'?'bijv. Staking, airdrop':'optioneel'}"></div>
   <button type="submit" class="btn" data-act="savetx">${f.id?'Opslaan':'Toevoegen'}</button></form>
+  ${f.id&&!settings.privacy&&['buy','sell','deposit','withdraw','receive','transfer'].includes(f.type)?'<button type="button" class="btn" data-act="repeattx">Transactie herhalen</button>':''}
   ${f.id?'<button type="button" class="btn danger" data-act="deltx">Transactie verwijderen</button>':''}`);
   if(cash){$('#f_amount').focus();return}
   const s=$('#f_search');if(s){s.focus();s.oninput=()=>{clearTimeout(s._t);s._t=setTimeout(()=>searchCoins(s.value),300)}}
@@ -3521,6 +3536,7 @@ document.addEventListener('click',e=>{
     case 'classifyreceive':if(!settings.privacy){const t=TX().find(x=>x.id===a.dataset.id&&x.type==='receive');if(t)openTx({txId:t.id})}break;
     case 'txreset':{txf={q:'',type:'all',coin:'all',year:'all',acct:'all'};txLimit=100;for(const key of ['q','coin','year','acct']){const el=$('#tf_'+key);if(el)el.value=txf[key]}fillTxs();$('#tf_q')?.focus();break}
     case 'txmore':txLimit+=100;fillTxs();break;
+    case 'repeattx':if(form?.id)repeatTx(form.id);break;
     case 'deltx':deleteTx();break;
     case 'export':if(confirmPlainExport('De JSON-back-up'))exportData();break;
     case 'import':$('#s_file').click();break;
