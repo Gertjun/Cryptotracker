@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 1 december 2026 · main v5.5.0 · releasekandidaat v5.5.1
+Bijgewerkt: 1 december 2026 · main v5.5.1 · fase 8B in ontwikkeling
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W70.
@@ -25,11 +25,8 @@ De onderstaande tabel is de uitvoeringsvolgorde; W-nummers blijven stabiel. CT-n
 | 5 – Risico en plannen | W65, W46, W43, W23 | Geaccepteerd op 60ee21d; fysieke acceptatie overgeslagen met expliciet akkoord; gemerged op dacc43c |
 | 6 – Rapportage | W66, W10, W4, W22 | Geaccepteerd op 2d9ceaf; fysieke acceptatie expliciet overgeslagen; main e410414 en Pages-deployment groen; W4 gedeeltelijk |
 | 7 – Prestaties en gemak | W67, W6, W33, W50 | Geaccepteerd op 5595c05; main 713d3f5 en Pages groen; fysieke acceptatie expliciet overgeslagen; W50 gedeeltelijk |
-| 8 – Optioneel | W7, W8, W16, W18, W19, W25, W26, W28–W32, W35, W36, W38, W41, W42, W53 | 8A W69/W8/W16/W28 gebouwd; releasevalidatie en praktijkacceptatie open; overige wensen afzonderlijk prioriteren |
+| 8 – Optioneel | W7, W18, W19, W25, W26, W29–W32, W35, W36, W38, W41, W42, W53 | 8A gepubliceerd; stabilisatie W69 functioneel geaccepteerd; 8B W25/W26 in ontwikkeling |
 | Parallel – Beveiliging | W52 | Afstemmen met PWA-Core; geen eigen cryptografie |
-
-### W69 – Herstel beschikbaarheid rendement
-Praktijkbevinding v5.4.0; v5.5.0 technisch groen en gemerged, voorafgaande praktijkacceptatie expliciet overgeslagen. Gebruiker meldt ontbrekende resultaatkleuren en onvolledig herstel XIRR/TWR. Stabilisatie v5.5.1 eerst; fase 8B uitgesteld. Zie [W69](docs/W69-RETURN-RECOVERY.md). Geen fictieve openingskas.
 
 ### W68 – Resultaatkleur portfoliografiek
 Praktijkbevinding v5.0.0: waarde boven/onder inlegreferentie opnieuw herkenbaar in € Totaal en zoom, behoud gestippelde referentie, legenda en privacy. 5.0.1 technisch groen op 58dd9b9 en gemerged op 167ce3f. Vervolg 5.0.2: technisch groen op 8ac9b1b, Tests 46513979005 en Core 46513979039; gemerged op 755451e. Fysieke visuele controle niet onafhankelijk vastgesteld.
@@ -95,15 +92,6 @@ Per verkoop wat die munten nu waard zouden zijn, naast wat je ervoor kreeg. Bijv
 Per aankoop je koopprijs vergeleken met de gemiddelde koers in die week of maand, bijvoorbeeld "je kocht gemiddeld 4% onder het weekgemiddelde". Anders dan het blok Vaste inleg kijkt dit naar elke aankoop afzonderlijk.
 
 ## Kopen en verkopen voorbereiden
-
-### W8 – Winst- en verliesgrens per positie
-Een alert op basis van je eigen positie in plaats van een vaste koers, bijvoorbeeld "waarschuw bij +50% op mijn ETH" of "bij −20% ten opzichte van mijn gemiddelde aankoopprijs". Zo kun je winst nemen of verlies beperken volgens een plan dat je vooraf hebt gemaakt.
-
-### W16 – Alert op je hele portfolio
-Naast prijsalerts per munt een melding voor je totale waarde, bijvoorbeeld "waarschuw als mijn portfolio meer dan 5% in 24 uur daalt" of "als de totale waarde boven € 5.000 komt". Net als de prijsalerts wordt dit gecontroleerd zodra je de app opent.
-
-### W28 – Bewegingsalert per munt
-Een seintje als een munt meer dan een gekozen percentage in 24 uur stijgt of daalt (bijvoorbeeld 10%), zonder dat je een vaste koers hoeft te kiezen. Wordt gecontroleerd zodra je de app opent.
 
 ### W29 – Koopladder
 Plan vooraf hoe je instapt, bijvoorbeeld "€ 200 bij −5%, € 300 bij −10%, € 500 bij −20%". De app laat zien welke stap bereikt is, waarschuwt bij het openen en vinkt een stap af als je de aankoop invoert.

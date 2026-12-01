@@ -2,12 +2,12 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
-## 5.5.1 – 1 december 2026 (releasekandidaat)
+## 5.5.1 – 1 december 2026
 - Stabilisatie W69: groen/rood in FIFO-cryptoresultaattabel, stressscenario's en gemiddelde verkoopresultaten.
 - Beginsaldo €0 per portefeuille; chronologische negatieve kasconflicten per transactie met saldo vóór, mutatie, saldo na en directe bewerklink. Geen fictieve boekingen. Bestaande crypto-only kasstroombasis blijft behouden met expliciete waarschuwing.
 - Voorlopige XIRR bij historisch kasconflict en herstelde huidige kasstand; afzonderlijke voorlopige TWR/deel-drawdown vanaf daggrens na laatste kasherstel met betrouwbare openingswaardering. Volledige historie blijft geblokkeerd zolang conflict bestaat. Geen garantie op resultaat voor daadwerkelijke administratie.
 - Kalender en grafiek gebruiken gedeelde periodeberekening; expliciete FIFO-fallback bij kasconflict, onbekend en geschat onderscheiden. Geen verandering van Core, gegevensversie of syncpad.
-- Volledige CI en gebruikersacceptatie open. Fase 8B uitgesteld.
+- Releasehead `45b16bcfdaa84b24266219c8fa0b380f78f2d069`: Tests 46663862803 (91 Node, 328 browser geslaagd, 44 overgeslagen), Core 46663862746 geslaagd. Expliciete releaseacceptatie met overslaan voorafgaande fysieke praktijkacceptatie; PR #99 gemerged op `dd39f57f4052eb98aca381a4cbeecccb602d6249`, identieke Git-tree. Main Tests 46664861368, Core 46664861412, Pages 46664857515 geslaagd. Gebruiker bevestigt tevredenheid met huidige functionaliteit na publicatie; geen afzonderlijke gedetailleerde fysieke testregistratie. W69 functioneel geaccepteerd.
 
 ## 5.5.0 – 1 december 2026
 - W69: bekende rendementsperioden zichtbaar bij ontbrekende gegevens; geen fictieve cumulatieve lijn. Afzonderlijk FIFO-cryptoresultaat exclusief cash; diagnose per portefeuille en handmatig herstel van echte kasboekingen. Gerichte aanvulling historische koersen binnen beschikbare API-dekking. Geen garantie op herstel van ontbrekende brondata; XIRR/TWR blijven onbekend bij ongeldige kasbasis.

@@ -1,0 +1,10 @@
+# Fase 8B – Marktinformatie (W25/W26)
+
+Startbasis v5.5.1, main dd39f57f4052eb98aca381a4cbeecccb602d6249. Scope uit ROADMAP: W25 totale cryptomarkt en aandeel bitcoin met 24-uursverandering; W26 procentuele koersverandering per volglijstmunt sinds toevoegen. Geen beleggingsadvies, geen automatische transacties.
+
+## Aanpak
+- W25: bestaande CoinGecko-infrastructuur en limieten hergebruiken. Marktwaarde EUR, marktkapitalisatieverandering 24 uur, BTC-dominantie in procenten. Dominantieverandering alleen als twee vergelijkbare metingen met passende tijdsdekking beschikbaar zijn; anders onbekend. Bron- en meettijd tonen, offline laatst bekende gegevens onderscheiden. Publieke marktdata, geen persoonlijke gegevens naar externe diensten.
+- W26: vast waarnemingsmoment en EUR-referentiekoers bij toevoegen; bestaande lijstitems zonder betrouwbare historische referentie niet stilzwijgend op nul zetten. Alleen een aantoonbare historische koers bij bekende toevoegdatum of expliciet nieuw meetmoment; compatibiliteit met bestaande gesynchroniseerde gegevens eerst controleren. Modificatietijd is geen bewezen toevoegdatum. Verwijderen/hernieuwd toevoegen expliciet afhandelen. Groen/rood en onbekend conform D86.
+- Geen wijziging aan Core-pin, productiegegevens, rendement of kaslogica. Eerst compatibiliteit en bestaande cache/synchronisatie inspecteren. Gerichte tests, vervolgens D85. Geen merge of publicatie zonder akkoord.
+
+Status: scope vastgesteld, implementatie open.
