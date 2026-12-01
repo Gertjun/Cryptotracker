@@ -8,7 +8,7 @@
     "test:html": "html-validate ../index.html",
     "test:all": "npm run test:syntax && npm run test:unit && npm run test:html && npm test",
     "test:unit": "node --test valuation.test.mjs payload-validation.test.mjs performance.test.mjs risk.test.mjs reporting.test.mjs alerts.test.mjs",
-    "test:syntax": "node --check ../app.js && node --check ../sw.js && node --check ../js/financial-performance.js && node --check ../js/financial-risk.js && node --check risk.test.mjs && node --check specs/risk-planning.spec.mjs && node --check ../js/financial-reporting.js && node --check reporting.test.mjs && node --check specs/reporting.spec.mjs && node --check specs/phase7-usability.spec.mjs && node --check specs/phase7-performance.spec.mjs && node --check specs/return-recovery.spec.mjs && node --check ../js/financial-alerts.js && node --check alerts.test.mjs && node --check specs/phase8a-alerts.spec.mjs"
+    "test:syntax": "node --check ../app.js && node --check ../sw.js && node --check ../js/financial-performance.js && node --check ../js/financial-risk.js && node --check risk.test.mjs && node --check specs/risk-planning.spec.mjs && node --check ../js/financial-reporting.js && node --check reporting.test.mjs && node --check specs/reporting.spec.mjs && node --check specs/phase7-usability.spec.mjs && node --check specs/phase7-performance.spec.mjs && node --check specs/return-recovery.spec.mjs && node --check ../js/financial-alerts.js && node --check alerts.test.mjs && node --check specs/phase8a-alerts.spec.mjs && node --check ../js/core/runtime.js && node --check ../js/core/legacy-adapter.js && node --check specs/sync-mutation-status.spec.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
