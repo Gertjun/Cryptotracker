@@ -515,3 +515,8 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 - **Besluit:** onderhoud buiten de afgesloten functionele roadmap. Toon lokale mutatietijdstippen en aantallen via wolkicoon; onderscheid lokale instellingen en gedeelde gegevens; behoud actuele kluis en verwijderledger bij administratieve saves. Laat openstaande wijzigingen en opslagfouten zichtbaar.
 - **Waarom:** praktijkmelding van terugkerend kasconflict na apparaatwissel; oorzaak nog niet definitief bewezen. Geen fictieve kasboekingen of onderdrukking van echte conflicten.
 - **Niet gekozen:** nieuwe Core-release, verplichte migratie, heropening roadmap, publicatie zonder acceptatie. D85 en D88 blijven gelden.
+
+### D90 – Absolute historische winst/verliesgrafiek (2 december 2026, v5.7.0 kandidaat)
+- **Besluit:** vijfde grafiekoptie op Overzicht en zoom; waarde inclusief cash minus netto-inleg, of zonder kasadministratie waarde minus FIFO-kostprijs plus gerealiseerd resultaat. Hergebruik historische waardering en gekozen valuta; nullijn, semantische kleuren en neutrale privacyweergave.
+- **Waarom:** stortingen en opnames mogen op zichzelf het absolute resultaat niet wijzigen. Bestaande grafieken behouden hun betekenis.
+- **Niet gekozen:** nieuwe opslag, gewijzigde boekhouding, fictieve historische koersen of algemene heropening roadmap. D85 blijft gelden; technische en fysieke acceptatie open.
