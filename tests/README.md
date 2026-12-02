@@ -54,6 +54,9 @@ Bij een fout maakt Playwright een rapport met schermafbeeldingen: `npx playwrigh
 
 De tests hebben geen invloed op de app zelf; GitHub Pages blijft gewoon de bestanden in de hoofdmap publiceren.
 
+## Absolute winst/verlies (v5.7.0)
+WV01–WV03 in `specs/calc.spec.mjs`: synthetische kasstromen, gerealiseerd resultaat, onbekende waarden, nuldoorgang, kleuren, privacy, beide grafiekformaten en selecteerbaarheid zonder schermoverloop. Uitvoering en fysieke acceptatie nog open.
+
 ## Fase 7
 `specs/phase7-usability.spec.mjs`: herhalen als nieuw concept, korte historie, terugval. `specs/phase7-performance.spec.mjs`: gelijkheid waarderingen bij 10/25/50 munten, 500 tijdpunten en vier perioden per munt, timingbijlage, prioriteit, verlopen cache, offline en lege respons. Tijdmetingen zijn indicatief; geen vaste snelheidsdrempel. Fysieke platformmetingen blijven apart.
 
