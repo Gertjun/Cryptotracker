@@ -2,6 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.7.0 – 2 december 2026
+- Nieuwe grafiekoptie Winst/verlies op Overzicht en in de vergrote grafiek: historisch absoluut resultaat, inclusief gerealiseerde en ongerealiseerde winst/verlies. Stortingen en opnames veranderen het euroresultaat op zichzelf niet.
+- Nullijn, positieve en negatieve kleuren, neutrale privacyweergave en bestaande valutakeuze. Geen wijziging aan Core, gegevensschema of synchronisatie.
+- WV01–WV03 toegevoegd; volledige technische en fysieke acceptatie nog open.
+
 ## 5.6.1 – 1 december 2026
 - Onderhoud: wolkicoon opent synchronisatiedetails met laatste geslaagde synchronisatie, bekende administratieve mutatie, algemene gegevensmutatie en aantallen transacties/kasconflicten. Handmatige synchronisatie afzonderlijk; lokale mutaties zichtbaar als nog niet gesynchroniseerd.
 - Lokale instellingen en actuele koersen schrijven geen gedeelde momentopname terug. Administratieve saves voegen de actuele kluis en verwijderledger samen; tussentijdse saves leiden tot hercontrole vóór groene status. Administratieve opslagfouten blijven zichtbaar.

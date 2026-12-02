@@ -10,7 +10,7 @@ De app werkt in de browser en is te installeren op het beginscherm van je iPhone
 
 ## Wat kun je ermee
 
-- **Overzicht:** totale waarde, inleg, cash en (on)gerealiseerde winst, met een grafiek over 1 uur tot alles (Max).
+- **Overzicht:** totale waarde, inleg, cash en (on)gerealiseerde winst, met een grafiek over 1 uur tot alles (Max), inclusief absolute historische winst/verlies.
 - **Per munt:** koersgrafiek, je aankopen en verkopen, gemiddelde aankoopprijs, resultaat per aankoop, marktinformatie en prijsalerts.
 - **Transacties:** aankopen, verkopen, stortingen, opnames, ontvangsten en overboekingen. Exporteren naar CSV.
 - **Weergave in €, $ of ₿:** in bitcoin zie je of je beter had gedaan door alleen bitcoin te houden. De administratie blijft altijd in euro.
@@ -53,6 +53,8 @@ Elk onderwerp staat op één plek (D62).
 Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`](tests/README.md). Ontwerp en plan van de overstap naar PWA-Core (momentopnamen): map `docs/`.
 
 ## Stand
+
+Releasekandidaat v5.7.0 (PR #104): afzonderlijke uitbreiding met absolute historische winst/verliesgrafiek; validatie en acceptatie open. Geen wijziging aan Core, opslag of synchronisatie.
 
 Onderhoudskandidaat v5.6.1 (PR #103): synchronisatiedetails en bescherming tegen verouderde snapshots; nog niet gepubliceerd. Actieve functionele ontwikkeling blijft afgesloten. Werk alle apparaten bij na acceptatie; geen nieuwe koppeling voorzien. Automatische en fysieke acceptatie nog open.
 
