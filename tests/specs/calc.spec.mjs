@@ -141,3 +141,27 @@ test('Overzicht per munt: solid coloured lines and legend in both chart sizes',a
  });
  for(const r of results)expect(r).toEqual({count:2,keys:2,dashed:false,colors:2});
 });
+
+test('absolute profit: cash flows, realized profit and unknown values',async({page})=>{
+ await openApp(page);
+ const result=await page.evaluate(()=>absoluteProfitSeries({pts:[[1,12000,10000,0],[2,17000,15000,0],[3,18000,15000,0],[4,17000,14000,0],[5,80,100,30],[6,null,100,0]]})[0].v);
+ expect(result).toEqual([2000,2000,3000,3000,10,null]);
+});
+test('absolute profit: zero crossing, privacy and both chart sizes',async({page})=>{
+ await openApp(page);
+ const results=await page.evaluate(()=>{
+   const el=document.createElement('div'),now=Date.now(),res={pts:[[now-864e5,90,100,0],[now,110,100,0]]};
+   const old=settings.privacy;
+   try{return [false,true].flatMap(big=>[false,true].map(privacy=>{
+     settings.privacy=privacy;const g=paintAssets(el,res,{big,profit:true});
+     return {big,privacy,values:g.S[0].v,zero:g.Y(0)>0&&g.Y(0)<g.H,positive:el.querySelectorAll('path.positive').length,negative:el.querySelectorAll('path.negative').length,neutral:el.querySelectorAll('path.cpt-chart-primary').length,legend:assetLegend(g,1)};
+   }))}finally{settings.privacy=old}
+ });
+ for(const r of results){expect(r.values).toEqual([-10,10]);expect(r.zero).toBe(true);expect(r.positive).toBe(r.privacy?0:1);expect(r.negative).toBe(r.privacy?0:1);expect(r.neutral).toBe(r.privacy?1:0);if(r.privacy)expect(r.legend).not.toContain('10');}
+});
+test('absolute profit: selectable overview and no page overflow',async({page})=>{
+ await openApp(page);await seedTransactions(page);
+ await page.locator('[data-act=pview][data-v=profit]').click();await chartReady(page);
+ const r=await page.evaluate(()=>({selected:settings.pView,legend:document.querySelector('#plegend b')?.textContent,overflow:document.documentElement.scrollWidth>innerWidth}));
+ expect(r.selected).toBe('profit');expect(r.legend).toContain('Winst/verlies');expect(r.overflow).toBe(false);
+});
