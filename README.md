@@ -54,7 +54,7 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Releasekandidaat v5.7.0 (PR #104): afzonderlijke uitbreiding met absolute historische winst/verliesgrafiek; validatie en acceptatie open. Geen wijziging aan Core, opslag of synchronisatie.
+Gepubliceerde basis v5.7.0 (PR #104). Ontwikkelkandidaat v5.8.0 (PR #105): PWA Improvement Program fase 8, officiële Core 1.6.0, behoud eigen kluis-, synchronisatie- en financiële contracten. Volledige CI, prestatiebeoordeling en expliciete releaseacceptatie open.
 
 Onderhoudskandidaat v5.6.1 (PR #103): synchronisatiedetails en bescherming tegen verouderde snapshots; nog niet gepubliceerd. Actieve functionele ontwikkeling blijft afgesloten. Werk alle apparaten bij na acceptatie; geen nieuwe koppeling voorzien. Automatische en fysieke acceptatie nog open.
 

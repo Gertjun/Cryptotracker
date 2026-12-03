@@ -2,6 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.8.0 – 3 december 2026 (ontwikkelkandidaat)
+- Officiële PWA-Core 1.6.0; vijf gewijzigde gedeelde bestanden en vastgepinde manifest/lock. Appversie en offline-cache bijgewerkt.
+- Stabiele afgeschermde grafieksamenvatting in privacymodus; behoud van absolute winst/verlies, zes thema's en bestaande financiële berekeningen.
+- Eigen runtime, payloadvalidator, administratieve mutatietijd, kluisprefix, syncpad, schema en passkeys behouden. Nieuwe CI en prestatiebeoordeling open; geen releaseacceptatie of publicatie.
+
 ## 5.7.0 – 2 december 2026
 - Nieuwe grafiekoptie Winst/verlies op Overzicht en in de vergrote grafiek: historisch absoluut resultaat, inclusief gerealiseerde en ongerealiseerde winst/verlies. Stortingen en opnames veranderen het euroresultaat op zichzelf niet.
 - Nullijn, positieve en negatieve kleuren, neutrale privacyweergave en bestaande valutakeuze. Geen wijziging aan Core, gegevensschema of synchronisatie.
