@@ -9,8 +9,18 @@ test('WP8.4: alle vijf grafiekmodi maskeren bedragen en markers ook in zoom',asy
     await chartReady(page);
     const plot=page.locator('#pchart .pc-plot');
     await expect(plot).toHaveAttribute('aria-label',/bedragen verborgen/);
+    const enlarge=page.getByRole('button',{name:'Vergroten',exact:true});
+    await expect(enlarge).toBeVisible();
+    const geometry=()=>enlarge.evaluate(el=>({offset:el.getBoundingClientRect().top+window.scrollY,height:el.getBoundingClientRect().height}));
+    const original=await geometry();
+    await expect(page.locator('#heroVal')).toHaveText('Bedragen verborgen');
+    await expect(page.locator('#heroPl')).not.toContainText('%');
+    await expect(page.locator('#heroVal .unit-btn')).toHaveAttribute('aria-label',/Bedragen verborgen\. Valuta:/);
     await plot.focus();
     await plot.press('Home');
+    const focused=await geometry();
+    expect(Math.abs(original.offset-focused.offset)).toBeLessThanOrEqual(1);
+    expect(focused.height).toBe(original.height);
     await expect(plot).toHaveAttribute('aria-valuetext',/bedragen verborgen$/);
     await expect(page.locator('#heroVal')).toHaveText('Bedragen verborgen');
     await expect(page.locator('#heroSub')).toHaveText('Persoonlijke gegevens verborgen');
@@ -18,7 +28,9 @@ test('WP8.4: alle vijf grafiekmodi maskeren bedragen en markers ook in zoom',asy
     await expect(page.locator('#pchart .pdot,#view [data-act=pfmarkers]')).toHaveCount(0);
     await expect(page.locator('#plegend b')).toHaveCount(0);
     await expect(page.locator('#pperiod')).not.toContainText('Rendement');
-    await page.locator('#view [data-act=pzoom]').click();
+    // Geen force-click of synthetische dispatch: ook de focusovergang
+    // van de grafiek naar de knop moet via normale bediening werken.
+    await enlarge.click();
     const zoom=page.locator('#zoom');
     await expect(zoom).toBeVisible();
     const zp=zoom.locator('#pzchart .pc-plot');
@@ -34,6 +46,9 @@ test('WP8.4: alle vijf grafiekmodi maskeren bedragen en markers ook in zoom',asy
     await expect(zp).toHaveAttribute('aria-valuetext',/bedragen verborgen$/);
     await zoom.getByRole('button',{name:'Sluiten',exact:true}).click();
     await expect(zoom).toHaveCount(0);
+    await expect(page.locator('#heroVal')).toHaveText('Bedragen verborgen');
+    await expect(page.locator('#heroPl')).not.toContainText('%');
+    await expect(page.locator('#heroSub')).toContainText('Persoonlijke gegevens verborgen');
   }
   expect(errors).toEqual([]);
 });
