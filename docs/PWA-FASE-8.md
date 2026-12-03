@@ -1,0 +1,34 @@
+# PWA Improvement Program – fase 8 Cryptotracker
+
+Start 3 december 2026. Centraal plan [PWA-Core #71](https://github.com/Gertjun/PWA-Core/pull/71), 8a976bc492ba54e4d3dc6f15b25905e35d8711b1. Fase 7 technische mijlpaal bereikt, pilot en prestatiebesluit nog open.
+
+## Gecontroleerde nulmeting
+main 8330f9ae8fcde862423e1caff89aff849b1a43eb, tree 9f70f6c00eaf479ede49ff45e6613e9e897eacaa. App 5.7.0; Core 1.5.0 op 25706c975e82766f9e91d6627a750aca8a125cde, prefix cpt, datapad crypto-portfolio.pwa-core-v1.json, bestaande payloadvalidator. Geen open PR bij start. [Tests #1207](https://github.com/Gertjun/Cryptotracker/actions/runs/46840746143): daadwerkelijk volledige job, 92/92 Node, 350 browser geslaagd, 44 overgeslagen, nul failures; quick job bewust overgeslagen. [Core #1055](https://github.com/Gertjun/Cryptotracker/actions/runs/46840745852) pin/precache groen (21 Core/46 statische entries). [Pages #168](https://github.com/Gertjun/Cryptotracker/actions/runs/46840743086) geslaagd. Acht fysieke v5.7.0-proeven eerder door opdrachtgever bevestigd; geen nieuw fysiek bewijs voor harmonisatie. Geen SyncData/werkelijke portefeuille benaderd. README/CHANGELOG bevatten nog oudere acceptatiestatussen; actuele bewijsregistratie hier, later gecontroleerde doc-harmonisatie zonder release.
+
+| WP | Reeds aanwezige dekking / volgende verificatie |
+|---|---|
+| 8.1 | Core 1.5.0 en validator; vergelijk contracten 1.6.0, upgrade alleen na pilotpoort |
+| 8.2 | sync-mutation-status.spec KT01–07 inclusief twee versleutelde kluizen; bewaak adminUpdated, opslagfouten, kasconflicten, tellingen. Gedeelde adoptie na pilot |
+| 8.3 | a11y.spec zes thema’s, Automatisch; mobile-layout.spec W63/W68 en v5.2.1 kleurregressie. Behoud themakeuzes en resultaatkleuren, vergelijk tokens zonder onnodige vervanging |
+| 8.4 | a11y en mobile-layout privacy, uitleg, marker/hover; audit zichtbare en toegankelijke waarden in alle grafiekmodi/zoom |
+| 8.5 | calc.spec WV01–03 absolute winst/verlies, % per munt en totaal, volle lijnen, valuta, nuldoorgang, cashflow en privacy. Behoud alle modi, ontbrekende koersen en bestaande referenties |
+| 8.6 | Eigen app.js/index.html en Core legacy-adapter/runtime; inventariseer dubbele functies, verwijder uitsluitend bewezen equivalentie. Geen wijziging gedeelde Core in app |
+| 8.7 | 8 financiële modules, 92 Node-referenties en return-recovery/specs; vergelijk exact baseline/candidate met synthetische kasstromen, incomplete historie, FIFO, risico, herstel en WV |
+| 8.8 | phase7-performance.spec W67 volledige/indexwaardering, W50 cache/wachtrij/offline; vergelijk hetzelfde profiel, >=5 metingen, medianen/spreiding/netwerk. >10% review |
+| 8.9 | 8 v5.7.0-proeven nulmeting; expliciete eind-CI op actuele head, fysieke gewijzigde routes W49/W55, documentatie en akkoord vóór release |
+
+## Behoudsreferenties (Git blob SHA-1, geen gegevens)
+- app.js 640850f78af1d65513df1c157d01c591c5268617
+- index.html ea97ee233aedafd2efee43b138253290e04cd04b
+- js/financial-alerts.js 0e4a641b26438ebd2fe6a4cd21249ddae89c7c3f
+- js/financial-cash.js 904d9454aed72e4119070364b054f78a5ef0a597
+- js/financial-fifo.js 829cd268e26218f5336419a8d46825550e91ba60
+- js/financial-performance.js 8e04b0dfda3fe588c3efa74bd91b9a6d02e961a6
+- js/financial-reporting.js 72e62a73bb3813770742d5846a0a934ddbf75625
+- js/financial-risk.js 3d690a35aa77f51c8b7b88b3808c6314edf202ad
+- js/financial-validation.js 6282e7c32181b576c2edd3cc6872ac08b5fafc1c
+- js/financial-valuation.js 727ab91e30329a513150062be718d480fbe32e5c
+- js/payload-validation.js 1a3b34f8839efa434232404dbe6ab8c3cafadf55
+
+## Werkwijze
+Volg CLAUDE.md D75/D85: concept-PR lichte syntax/Node, volledige CI bij technische bundel/acceptatie. Documentatie-only geen afzonderlijke volledige run. Geen automatische Core-upgrade, geen schema, financiële semantiek, ID/mod, ledger, passkeys, opslagprefix of syncpad veranderen. Eerst gerichte audit WP8.3–8.7; niet herimplementeren wat al bewezen equivalent is. Geen 44 overgeslagen proeven als geslaagd registreren; bestaande skipredenen bij eindvalidatie beoordelen. Geen merge/publicatie. Nulmeting is nog geen pakketacceptatie.
