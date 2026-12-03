@@ -1,28 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {createHash} from 'node:crypto';
-import {COINS,price,chart,routeCG,routeFng} from '../mock.mjs';
-import {NOW} from '../specs/helpers.mjs';
-
-const DAY=864e5;
+import {routeCG,routeFng} from '../mock.mjs';
+import {NOW,fixture,validateFixture} from './fixture.mjs';
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-function fixture(n,coinCount){
-  const ids=Object.keys(COINS).slice(0,coinCount);
-  const txs=[{id:'perf-cash',type:'deposit',amount:100000000,fee:0,date:new Date(NOW-28*DAY).toISOString(),acct:'Synthetisch',created:1,mod:1}];
-  for(let i=1;i<n;i++){
-    const id=ids[(i-1)%ids.length],coin=COINS[id],t=NOW-27*DAY+Math.floor(i/n*26*DAY);
-    txs.push({id:'perf-'+i,type:i>ids.length&&i%5===0?'sell':'buy',coinId:id,name:coin.name,symbol:coin.sym,qty:i>ids.length&&i%5===0?0.1:1,price:price(id,t),fee:0.01,date:new Date(t).toISOString(),acct:'Synthetisch',note:i%10===0?'benchmarkneedle':'synthetisch',created:i+1,mod:i+1});
-  }
-  const hist={},prices={},cache={};
-  for(const id of ids){
-    hist[id]=Object.fromEntries(Array.from({length:365},(_,i)=>{
-      const t=NOW-(364-i)*DAY;return [Math.floor(t/DAY),[t,price(id,t)]];
-    }));
-    prices[id]={price:price(id,NOW),ch24:(price(id,NOW)/price(id,NOW-DAY)-1)*100,ts:NOW,image:''};
-    for(const range of [1,7,30,90,365])cache[id+'|'+range]={ts:NOW,pts:chart(id,range,NOW)};
-  }
-  return {data:{v:1,txs,deleted:[],updated:NOW,adminUpdated:NOW,hist},
-    prices,cache,settings:{theme:'dark',unit:'EUR',privacy:true,pView:'profit',pRange:'30',range:'30',fng:false,pMarkers:false}};
-}
 
 for(const [n,coins] of [[40,4],[600,8]]){
 test('WP8.8: vergelijk exacte 5.7.0 met harmonisatie op '+n+' transacties',async({browser},info)=>{
@@ -136,7 +116,7 @@ test('WP8.8: vergelijk exacte 5.7.0 met harmonisatie op '+n+' transacties',async
   };
   const out=[];
   {
-    const input=fixture(n,coins),samples={baseline:[],candidate:[]};
+    const input=validateFixture(fixture(n,coins)),samples={baseline:[],candidate:[]};
     for(let i=0;i<5;i++){
       for(const variant of i%2===0?['baseline','candidate']:['candidate','baseline']){
         samples[variant].push(await measure(variant,input,i));
