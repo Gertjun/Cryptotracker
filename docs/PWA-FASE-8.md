@@ -32,3 +32,7 @@ main 8330f9ae8fcde862423e1caff89aff849b1a43eb, tree 9f70f6c00eaf479ede49ff45e661
 
 ## Werkwijze
 Volg CLAUDE.md D75/D85: concept-PR lichte syntax/Node, volledige CI bij technische bundel/acceptatie. Documentatie-only geen afzonderlijke volledige run. Geen automatische Core-upgrade, geen schema, financiële semantiek, ID/mod, ledger, passkeys, opslagprefix of syncpad veranderen. Eerst gerichte audit WP8.3–8.7; niet herimplementeren wat al bewezen equivalent is. Geen 44 overgeslagen proeven als geslaagd registreren; bestaande skipredenen bij eindvalidatie beoordelen. Geen merge/publicatie. Nulmeting is nog geen pakketacceptatie.
+
+## Eerste auditbundel
+
+[Equivalentieaudit](WP8-EQUIVALENTIE-AUDIT.md): WP8.3–8.7 bronvergelijking, reeds bestaand bewijs en behoudsbesluiten. Nieuwe gerichte browserproeven voor alle vijf grafiekmodi (normaal/zoom, privé, ARIA, markers en assen) en absolute winst/verlies met drie presentatievaluta’s, ontbrekende waarde en gerealiseerd resultaat. WP8.7 byte-identiek rekenmodule-/validatorcontract in bestaande Node-suite. Geen productwijziging. #1208 lichte concept-PR job groen; volledige job en Core #1056 overgeslagen conform D75, niet als nieuw volledig bewijs tellen. Nieuwe bundel eerst syntax/Node, daarna volledige CI op actuele head conform D75/D85. Geen productiegegevens, merge of publicatie.

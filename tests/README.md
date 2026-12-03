@@ -62,3 +62,6 @@ WV01–WV03 in `specs/calc.spec.mjs`: synthetische kasstromen, gerealiseerd resu
 
 ## Releaseprocedure D85
 Gerichte tests tijdens ontwikkeling. Definitieve versie, cache en documentatie bundelen vóór ready for review; één volledige pre-release regressie en Core-validatie op actuele releasehead, tenzij risicowijziging of fout extra validatie vereist. Main-controles behouden.
+
+## PWA Improvement Program fase 8
+WP8.4/5: `specs/program-privacy.spec.mjs` controleert alle vijf grafiekmodi in privacy, overzicht/zoom, ARIA, markers en assen, plus presentatievaluta en ontbrekende absolute resultaten. WP8.7: byte-identieke financiële modules en validator in `valuation.test.mjs`; herijking uitsluitend na inhoudelijke beoordeling. Geen nieuwe runtime-dependency.
