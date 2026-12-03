@@ -61,7 +61,7 @@ CT-17: gefaseerde extractie met karakterisering en Node-tests; behoud bestaande 
 **Fase 4:** gebouwde wensen zijn beschreven in CHANGELOG 5.1.0; releaseacceptatie afgerond (zie fasetabel). Beperkingen: volledige historische koersdekking, openingskas, muntnetwerkkosten in euro en fysieke acceptatie zijn niet bewezen.
 
 ### W55 – Fysieke acceptatie PWA-Core v1.4.0/v1.5.0
-Test op iPhone/iPad (Safari en geïnstalleerde PWA) en Windows: bestaande kluis/passkeys, QR of tekstcode op nieuw apparaat, weigering bij bestaande kluis, v2-fallback, synchronisatie, vergrendelen, offline en service-worker-update. Nog niet afgevinkt.
+Test op iPhone/iPad (Safari en geïnstalleerde PWA) en Windows: bestaande kluis/passkeys, QR of tekstcode op nieuw apparaat, weigering bij bestaande kluis, v2-fallback, synchronisatie, vergrendelen, offline en service-worker-update. Historische W55 niet afgevinkt; kandidaat v5.8.0 heeft echte Chromium-HTTPS-upgrade #1218 groen, fysieke praktijkcontrole uitgesteld tot na publicatie. W49 eveneens fysiek open.
 
 ### W49 – Nog te bevestigen op een echte iPhone
 - Vervaging bovenin bij de app op het beginscherm (iOS 26/27): sinds 3.20.3 14 px ruimte in de vaste bovenbalk (D39).
