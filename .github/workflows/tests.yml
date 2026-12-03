@@ -20,6 +20,8 @@ jobs:
         working-directory: tests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -35,6 +37,8 @@ jobs:
         working-directory: tests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -52,6 +56,9 @@ jobs:
           ref: 8330f9ae8fcde862423e1caff89aff849b1a43eb
           path: .perf-baseline
           persist-credentials: false
+      - name: Echte HTTPS-upgrade en offline administratie
+        if: github.head_ref == 'feature/pwa-improvement-phase-8' || github.ref_name == 'feature/pwa-improvement-phase-8'
+        run: node demo-update.mjs ../.perf-baseline
       - name: Geïsoleerde vergelijkende prestatiemeting (programma fase 8)
         if: github.head_ref == 'feature/pwa-improvement-phase-8' || github.ref_name == 'feature/pwa-improvement-phase-8'
         run: npx playwright test --config playwright.program-performance.config.mjs

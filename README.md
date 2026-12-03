@@ -97,3 +97,7 @@ Dit is een persoonlijk hulpmiddel, geen financieel of belastingadvies. Controlee
 
 
 **Patch 5.2.1:** praktijkbevinding thema Donker op laptop: alleen groen, rood en blauw van Donker krachtiger gemaakt, oppervlakken en vijf andere thema’s ongewijzigd. Donker gebruikt dezelfde kleuren op telefoon en laptop; geen aparte schermspecifieke instelling. CI en praktijkcontrole open.
+
+### Technische eindvalidatie (ontwikkelkandidaat)
+
+D1 prestatiebeoordeling geaccepteerd. [Tests #1217](https://github.com/Gertjun/Cryptotracker/actions/runs/47158050015) / [Core #1065](https://github.com/Gertjun/Cryptotracker/actions/runs/47158050175) op 071fe450cd159f0cfee0543608f24236ae259ecc volledig groen; 44 profielskips zijn alle in het andere profiel geslaagd. Aanvullende echte HTTPS-upgradeproef met bestaande versleutelde synthetische administratie nog te valideren. Fysieke controle na publicatie; geen releaseclaim.
