@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 1 december 2026 · v5.6.0 gemerged · actieve ontwikkeling afgesloten
+Bijgewerkt: 3 december 2026 · gepubliceerd 5.7.0 · kandidaat 5.8.0 (niet gepubliceerd) · eerdere functionele roadmap afgesloten; onderhoudsprogramma afzonderlijk
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W70.
