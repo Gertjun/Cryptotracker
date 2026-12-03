@@ -65,3 +65,5 @@ Gerichte tests tijdens ontwikkeling. Definitieve versie, cache en documentatie b
 
 ## PWA Improvement Program fase 8
 WP8.4/5: `specs/program-privacy.spec.mjs` controleert alle vijf grafiekmodi in privacy, overzicht/zoom, ARIA, markers en assen, plus presentatievaluta en ontbrekende absolute resultaten. WP8.7: byte-identieke financiële modules en validator in `valuation.test.mjs`; herijking uitsluitend na inhoudelijke beoordeling. Geen nieuwe runtime-dependency.
+
+WP8.8: afzonderlijke `playwright.program-performance.config.mjs` met `benchmarks/program-performance.spec.mjs`, vereist vaste baseline onder `.perf-baseline/`; alleen fase-8 workflowbranch. Vijf afwisselende runs per variant/profiel, synthetische data, volledige financiële outputdigest, medians/spreiding, DOM en aanvragen. Niet gelijk aan versleutelde/native PWA-start.
