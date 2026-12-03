@@ -58,6 +58,7 @@ Zoek op de functienaam; de volgorde in het bestand is ongeveer zoals hieronder.
   - de lijsten `watch`, `alerts`, `goals`, `plans`, `portfolios`, `allocs`. Elk item heeft `id`, `mod` (tijdstip) en eventueel `del:true`.
   - Een transactie heeft o.a. `type` (`buy`, `sell`, `deposit`, `withdraw`, `receive`, `transfer`, `other`), `coinId`, `qty`, `price`, `fee`, `date`, `acct` en `pf` (portefeuille; leeg = hoofdportefeuille).
 - **Synchronisatie:**
+  - Bij wijziging van eigenaar, repository, branch of pad vervalt de oude synchronisatiebevestiging vóór het opslaan van de nieuwe bestemming. Tijdens actieve synchronisatie, koppeling of herstel wordt een wijziging geweigerd; alleen een tokenwissel op dezelfde bestemming bewaart de eerdere bevestiging. De bestaande adapterwachtrij, herstelgrenzen en lokale administratieve mutatietijd blijven leidend.
   - In Core-modus regelt `js/core/runtime.js` de app-brug en `js/core/sync.js` de gedeelde PWA-Core-synchronisatie. De GitHub-bestandsha voorkomt dat een verouderde upload een nieuwere remote versie overschrijft; bij conflict leest Core opnieuw, voegt samen en probeert opnieuw.
   - `merge()` en `mergeList()` in `app.js` blijven app-specifiek: transacties, portefeuilles, allocaties, koershistorie, watchlists, alerts, doelen en plannen.
   - Nieuwste `mod` wint. Bij gelijke tijdstippen is de keuze deterministisch; verwijderingen winnen. `cfg` voegt bij gelijke tijdstippen verschillende velden samen en kiest bij hetzelfde veld deterministisch.

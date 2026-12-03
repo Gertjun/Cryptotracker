@@ -17,6 +17,8 @@ let sessionTask = null;
 let active = false;
 let syncPromise = null;
 let syncAgain = false;
+let connectionTask = null;
+let restoring = false;
 let dataSaveSequence = 0;
 let lastHiddenAt = 0;
 let lockTimer = null;
@@ -360,6 +362,7 @@ function receivePairLink() {
 
 async function openPairOut() {
   if (!active || locking || !vault.isUnlocked()) throw new Error('Ontgrendel eerst de Core-kluis.');
+  if (connectionTask) throw new Error('Synchronisatie-instellingen worden bijgewerkt.');
   if (!getSyncInfo().enabled || !getSyncInfo().configured) throw new Error('Activeer eerst Core-synchronisatie.');
   if (pairingOutBusy || $('#dlg-pair')?.open) return;
   pairingOutBusy = true;
@@ -491,7 +494,14 @@ async function previewVersion(sha) {
 }
 
 async function restoreVersion(sha, password) {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+  if (!active || locking) throw new Error('Ontgrendel eerst de Core-kluis.');
+  if (connectionTask || restoring) throw new Error('Er loopt al een synchronisatie- of herstelhandeling.');
+  restoring = true;
+  try { return await restoreVersionInternal(sha, password); }
+  finally { restoring = false; }
+}
+
+async function restoreVersionInternal(sha, password) {
   assertSyncEnabled();
   // Synchroniseer eerst de actuele payload en verwijderledger. De Core-sync
   // blijft ongewijzigd; bij een andere datasleutel uploaden we de restore met
@@ -520,22 +530,48 @@ async function restoreVersion(sha, password) {
 }
 
 async function updateGitHub(config) {
-  if (!active) throw new Error('De Core-kluis is vergrendeld.');
-  deviceSettings = { ...deviceSettings, syncEnabled: true, github: {
+  if (!active || locking) throw new Error('De Core-kluis is vergrendeld.');
+  // Wacht niet blind op een lopend verzoek: een upload naar de oude
+  // bestemming kan al door GitHub zijn ontvangen. Laat die eerst eindigen
+  // en laat de gebruiker daarna de bestemmingswissel opnieuw bevestigen.
+  if (connectionTask || syncPromise || restoring || pairingOutBusy || $('#dlg-pair')?.open) {
+    throw new Error('Er loopt nog een synchronisatie- of koppelhandeling. Probeer de instellingen daarna opnieuw op te slaan.');
+  }
+  const previous = appGithubSettings();
+  const nextGithub = {
     owner: config.owner,
     repo: config.repo,
     token: config.token,
     branch: config.branch || 'main',
     path: 'crypto-portfolio.pwa-core-v1.json',
-  } };
-  await vault.setDeviceSettings(deviceSettings);
-  await vault.flush();
+  };
+  if (!nextGithub.owner || !nextGithub.repo || !nextGithub.token) throw new Error('De GitHub-instellingen zijn onvolledig.');
+  const moved = ['owner', 'repo', 'branch', 'path'].some(key => previous[key] !== nextGithub[key]);
+  connectionTask = (async () => {
+    // De adapter is de enige schrijfwachtrij voor legacy-snapshots. Eerst
+    // uitdrainen en daarna de laatst duurzaam opgeslagen instellingen lezen.
+    await adapter.flush();
+    const meta = vault.getSyncMeta();
+    if (moved && meta.force) throw new Error('Rond eerst het openstaande kluisherstel af op de huidige synchronisatiebestemming.');
+    const stored = await vault.getDeviceSettings();
+    const next = { ...deviceSettings, ...stored, syncEnabled: true, github: nextGithub };
+    // Reset vóór de nieuwe bestemming duurzaam wordt: bij een opslagfout
+    // liever onbevestigd op de oude bestemming dan een valse nieuwe bevestiging.
+    if (moved) vault.updateSyncMeta({ sha: null, dirty: true, lastSyncAt: null });
+    await vault.setDeviceSettings(next);
+    await vault.flush();
+    deviceSettings = next;
+    if (moved) window.CryptoPortfolioLegacy.setSyncStatus('pending', 'Nieuwe synchronisatiebestemming nog niet bevestigd');
+  })();
+  try { await connectionTask; }
+  finally { connectionTask = null; }
   window.CryptoPortfolioLegacy.toast('Core-synchronisatie-instellingen opgeslagen');
   await syncNow(false);
 }
 
 function syncNow(silent = true) {
-  if (!active) return Promise.resolve();
+  if (!active || locking) return Promise.resolve();
+  if (connectionTask) return connectionTask.then(() => syncNow(silent));
   // De legacy-app roept syncNow ook aan bij het starten en periodiek.
   // Core-synchronisatie blijft uit totdat de gebruiker die expliciet activeert.
   if (deviceSettings.syncEnabled !== true) {
@@ -618,6 +654,7 @@ async function cleanupLegacyStorage() {
 }
 
 async function saveChartCache(chartCache) {
+  if (connectionTask) await connectionTask.catch(() => {});
   if (!active || !adapter) return;
   try {
     await adapter.saveChartCache(chartCache);
@@ -628,6 +665,9 @@ async function saveChartCache(chartCache) {
 }
 
 async function save(snapshot, {dataChanged = true} = {}) {
+  // Bewaar de snapshot ook bij een mislukte bestemmingswijziging; gebruik
+  // steeds de daadwerkelijk geïnstalleerde configuratie ná de overgang.
+  if (connectionTask) await connectionTask.catch(() => {});
   if (!active || !adapter) return;
   if (dataChanged) { dataSaveSequence++; if (syncPromise) syncAgain = true; else window.CryptoPortfolioLegacy.setSyncStatus('pending', 'Lokale wijzigingen nog niet gesynchroniseerd'); }
   try {
@@ -670,6 +710,7 @@ async function lock() {
   $('#dlg-pair')?.close();
   clearTimeout(lockTimer);
   try {
+    if (connectionTask) await connectionTask.catch(() => {});
     if (syncPromise) await syncPromise.catch(() => {});
     await adapter.flush();
     await vault.flush();

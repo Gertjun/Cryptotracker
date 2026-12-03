@@ -159,3 +159,25 @@ test('W62 FIFO matches phase-1 current calculations over deterministic varied le
    if(fresh.states.length)assert.deepEqual(fresh.states.at(-1).slice(1),[fresh.qty,fresh.cost,fresh.realized,fresh.incomplete]);
  }
 });
+
+// WP8.7: behoudscontract tijdens PWA-harmonisatie; bewuste herijking vereist
+// bij een afzonderlijk goedgekeurde financiële wijziging.
+test('WP8.7 financiële rekenmodules en payloadvalidator blijven byte-identiek',async()=>{
+ const {createHash}=await import('node:crypto');
+ const expected={
+  "js/financial-alerts.js": "0e4a641b26438ebd2fe6a4cd21249ddae89c7c3f",
+  "js/financial-cash.js": "904d9454aed72e4119070364b054f78a5ef0a597",
+  "js/financial-fifo.js": "829cd268e26218f5336419a8d46825550e91ba60",
+  "js/financial-performance.js": "8e04b0dfda3fe588c3efa74bd91b9a6d02e961a6",
+  "js/financial-reporting.js": "72e62a73bb3813770742d5846a0a934ddbf75625",
+  "js/financial-risk.js": "3d690a35aa77f51c8b7b88b3808c6314edf202ad",
+  "js/financial-validation.js": "6282e7c32181b576c2edd3cc6872ac08b5fafc1c",
+  "js/financial-valuation.js": "727ab91e30329a513150062be718d480fbe32e5c",
+  "js/payload-validation.js": "1a3b34f8839efa434232404dbe6ab8c3cafadf55"
+};
+ for(const [path,sha] of Object.entries(expected)){
+  const bytes=readFileSync(new URL('../'+path,import.meta.url));
+  const actual=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+  assert.equal(actual,sha,path+' gewijzigd: financiële equivalentie en herijking vereisen beoordeling');
+ }
+});

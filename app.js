@@ -3,7 +3,7 @@
 const LS_DATA='cpt.data', LS_SET='cpt.settings', LS_PRICES='cpt.prices', LS_LOCK='cpt.lock', LS_VAULT='cpt.vault', LS_CHARTS='cpt.charts', LS_VCHARTS='cpt.vcharts', LS_CORE_CHARTS='cpt:charts';
 const API='https://api.coingecko.com/api/v3';
 const CUR='eur';
-const APP_VERSION='5.7.0 (2 dec 2026)';
+const APP_VERSION='5.8.0 (3 dec 2026)';
 if(navigator.standalone)document.documentElement.classList.add('ios-standalone');   // oudere iOS kent display-mode: standalone niet
 // Versienummer naast de appnaam; is er een nieuwe versie klaar, dan wordt het de knop "update beschikbaar"
 let updReady=false;
@@ -403,6 +403,7 @@ async function ensureBtcHist(){   // bitcoinkoersen van vroeger, voor de weergav
 // Valuta wisselen vanaf het Overzicht: tik op het valutateken bij de totale waarde
 const UNITS=[['EUR','Euro','€'],['USD','Dollar','$'],['BTC','Bitcoin','₿']];
 function heroValHTML(v){const u=unitNow(),[,name,sym]=UNITS.find(x=>x[0]===u)||UNITS[0],s=money(v,2),num=s.replace(sym,'').replace(/^[\s\u00a0]+/,'');
+  if(settings.privacy)return `<button type="button" class="unit-btn private-unit" data-act="unitmenu" popovertarget="unitMenu" aria-haspopup="menu" aria-label="Bedragen verborgen. Valuta: ${name}. Wijzigen">Bedragen verborgen</button>`;
   return `<button type="button" class="unit-btn" data-act="unitmenu" popovertarget="unitMenu" aria-haspopup="menu" aria-label="Valuta: ${name}. Wijzigen">${sym}<span class="unit-caret" aria-hidden="true">▾</span></button> <span class="m">${num}</span>`}
 function unitMenuHTML(){const u=settings.unit||'EUR';
   return `<div id="unitMenu" class="unit-menu" popover role="menu" aria-label="Bedragen tonen in">${UNITS.map(([k,n,sy])=>`<button type="button" role="menuitemradio" aria-checked="${u===k}" data-unit="${k}" class="${u===k?'on':''}"><span class="unit-sym" aria-hidden="true">${sy}</span>${n}</button>`).join('')}</div>`}
@@ -996,8 +997,8 @@ function renderHome(){
   <section class="hero">
     <div class="label">${p.incomplete?'Administratieve waarde (onvolledig)':p.missing?'Bekende waarde (onvolledig)':p.stale.length?'Laatst bekende waarde':p.hasCash?'Totale waarde':'Portfoliowaarde'}</div>
     <div class="big" id="heroVal">${heroValHTML(p.hasCash?p.total:p.value)}</div>${unitMenuHTML()}
-    <div id="heroPl"><button type="button" class="pl-toggle ${cls(plV)}" data-act="plmode"><span class="m">${signed(plV)}</span> <span>(${pct(plP)})</span> <small>${mode==='24h'?'24 uur':'Totaal ongerealiseerd'} ⇄</small></button></div>
-    <div class="sub${p.missing?'':' rest'}" id="heroSub">${heroSub(p.hasCash,p.value,p.cash,p.cost,p.realized)}${p.incomplete?' · transactieadministratie onvolledig; rendement onbekend':''}${p.missing?' · koers ontbreekt; totaalrendement onbekend':''}${p.stale.length?' · '+p.stale.length+' verouderde koers(en)':''}</div>
+    <div id="heroPl"><button type="button" class="pl-toggle${settings.privacy?'':' '+cls(plV)}" data-act="plmode">${settings.privacy?'':`<span class="m">${signed(plV)}</span> <span>(${pct(plP)})</span> `}<small>${mode==='24h'?'24 uur':'Totaal ongerealiseerd'} ⇄</small></button></div>
+    <div class="sub${p.missing||settings.privacy?'':' rest'}" id="heroSub">${settings.privacy?'Persoonlijke gegevens verborgen':heroSub(p.hasCash,p.value,p.cash,p.cost,p.realized)}${p.incomplete?' · transactieadministratie onvolledig; rendement onbekend':''}${p.missing?' · koers ontbreekt; totaalrendement onbekend':''}${p.stale.length?' · '+p.stale.length+' verouderde koers(en)':''}</div>
   </section>
   <div class="pc-tools">${pviewSeg()}<button type="button" class="link zoom-hint pz-open" data-act="pzoom">Vergroten <span aria-hidden="true">⤢</span></button></div>
   <div class="chart-wrap" id="pchart"><div class="chart-msg">Grafiek laden…</div></div><div id="plegend"></div><div class="cpt-chart-options">${pfMarkersButton()}</div>
@@ -2821,10 +2822,12 @@ async function drawPortfolioChart(){
   chartAlt(wrap,'');g.alt=as?assetAlt(g):pfAlt(res);
   $('#pperiod').innerHTML=`${settings.privacy?'':`<span>Rendement ${PLBL[settings.pRange]||''}: <b class="m ${cls(g.dPL)}">${res.estimated?'≈ ':''}${signed(g.dPL)}</b></span>`}${res.estimated?'<span class="warn-mark">bevat geschatte of verouderde koersen</span>':''}${res.partial?'<span class="warn-mark">niet alle koersen geladen</span>':''}${res.from?`<span>koersen beschikbaar vanaf ${new Date(res.from).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}`;
   const hv=$('#heroVal'),hp=$('#heroPl'),hs=$('#heroSub'),oV=hv.innerHTML,oP=hp.innerHTML,oS=hs?hs.innerHTML:'',wc=hasCashTx();
-  pfHover(g,p=>{if(settings.privacy){hv.textContent='Bedragen verborgen';hp.textContent=pfWhen(p);if(hs)hs.textContent='Persoonlijke gegevens verborgen';return}const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte of verouderde koers':'');hs.classList.remove('rest')}
+  // De afgeschermde samenvatting blijft stabiel tijdens focus/blur.
+  // Het gekozen tijdstip blijft beschikbaar via de grafiek (ARIA en cursor).
+  pfHover(g,p=>{if(settings.privacy)return;const pl=p[1]-p[2];hv.innerHTML=heroValHTML(p[1]);if(hs&&p[4]){hs.innerHTML=heroSub(wc,p[4].v,p[4].cash,p[4].inv,p[4].real)+(p[4].estimated?.length?' · geschatte of verouderde koers':'');hs.classList.remove('rest')}
       hp.innerHTML=`<span class="static pl-toggle ${cls(pl)}"><span class="m">${signed(pl)}</span> <span>(${pct(p[2]>0?pl/p[2]*100:null)})</span> <small>${pfWhen(p)}</small></span>`;
       if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.indexOf(p))},
-    ()=>{hv.innerHTML=oV;hp.innerHTML=oP;if(hs){hs.innerHTML=oS;hs.classList.toggle('rest',!/ontbreekt/.test(oS))}if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.length-1)});
+    ()=>{if(settings.privacy)return;hv.innerHTML=oV;hp.innerHTML=oP;if(hs){hs.innerHTML=oS;hs.classList.toggle('rest',!/ontbreekt/.test(oS))}if(as&&leg)leg.innerHTML=assetLegend(g,g.pts.length-1)});
   })}
 // Vergroot venster met de portfoliografiek
 function renderPfZoom(){
