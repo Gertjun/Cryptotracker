@@ -520,3 +520,8 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 - **Besluit:** vijfde grafiekoptie op Overzicht en zoom; waarde inclusief cash minus netto-inleg, of zonder kasadministratie waarde minus FIFO-kostprijs plus gerealiseerd resultaat. Hergebruik historische waardering en gekozen valuta; nullijn, semantische kleuren en neutrale privacyweergave.
 - **Waarom:** stortingen en opnames mogen op zichzelf het absolute resultaat niet wijzigen. Bestaande grafieken behouden hun betekenis.
 - **Niet gekozen:** nieuwe opslag, gewijzigde boekhouding, fictieve historische koersen of algemene heropening roadmap. D85 blijft gelden; technische en fysieke acceptatie open.
+
+### D91 – Wachtwoordreparatie via onderhoudsversie PWA-Core v1.6.1 (28 december 2026, v5.8.1 kandidaat)
+- **Besluit:** neem de officiële onderhoudsversie v1.6.1 over in een eigen distributie-PR. De opdrachtgever koos op 28 december 2026 voor voorbereiding; merge en publicatie vragen apart akkoord.
+- **Waarom:** in v1.6.0 kan een wachtwoordwijziging tijdens een lopende opslag nieuwe gegevens met oude overschrijven. De onderhoudsversie wijzigt alleen `js/core/vault-factory.js`.
+- **Niet gekozen:** overstap naar de nieuwste Core-reeks, omdat die meer wijzigt dan deze reparatie; een lokale aanpassing van het Core-bestand. D85 en D88 blijven gelden.

@@ -2,6 +2,12 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.8.1 – 28 december 2026
+- **Gegevensverlies hersteld bij een wachtwoordwijziging.** Wijzigde je het Core-wachtwoord terwijl er nog een opslag liep, of na een mislukte opslag, dan kon de app oude gegevens over nieuwe heen zetten en dat toch als opgeslagen melden. De app bewaart nu altijd de nieuwste gegevens. Een opslag die tijdens de wijziging nog liep, kan ook het oude wachtwoord niet meer terugzetten.
+- Vergrendelen of een back-up herstellen tijdens een wachtwoordwijziging breekt die wijziging nu af met een melding; het oude wachtwoord blijft dan geldig.
+- Officiële [PWA-Core v1.6.1](https://github.com/Gertjun/PWA-Core/releases/tag/v1.6.1), commit `2ad6c6db9eb578568f93f2795d79b3550a94b18a`. Van de gedeelde bestanden wijzigt alleen `js/core/vault-factory.js`. Kluisformaat, gegevensschema, synchronisatiepad, passkeys en berekeningen blijven gelijk; opnieuw koppelen is niet nodig.
+- Nieuwe browsertest `specs/core-password-race.spec.mjs`. Niet uitgevoerd: controle op echte iPhone, iPad en Windows.
+
 ## 5.8.0 – 3 december 2026 (ontwikkelkandidaat)
 - Officiële PWA-Core 1.6.0; vijf gewijzigde gedeelde bestanden en vastgepinde manifest/lock. Appversie en offline-cache bijgewerkt.
 - Stabiele afgeschermde grafieksamenvatting in privacymodus; behoud van absolute winst/verlies, zes thema's en bestaande financiële berekeningen.

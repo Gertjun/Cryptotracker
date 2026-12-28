@@ -54,11 +54,15 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt 3 december 2026. **Gepubliceerde basis v5.7.0** (PR #104, merge `8330f9ae8fcde862423e1caff89aff849b1a43eb`); de acht praktijktests van die versie zijn door de opdrachtgever bevestigd. Dat is geen praktijkbewijs voor de nieuwe kandidaat.
+Bijgewerkt 28 december 2026. **Gepubliceerd: v5.8.0** met PWA-Core v1.6.0 (PR #105).
 
-**Ontwikkelkandidaat v5.8.0** (PR #105, PWA Improvement Program fase 8): officiële Core 1.6.0; privacygrafiek en bestemmingsgebonden synchronisatiebevestiging verbeterd. Financiële rekenmodules, validator, schema, kluisprefix, synchronisatiepad en passkeys behouden. Technisch gevalideerde broncommit `9dfdac2bba04af06132e6479c761f68c1f1ea7f6`: [CI #1220](https://github.com/Gertjun/Cryptotracker/actions/runs/47200473176) groen (96/96 Node, 356 browserpass, 44 profielskips (geen PASS), 8/8 vergelijkende proeven, echte HTTPS-upgrade en offline administratie). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. Core-pin [#1068](https://github.com/Gertjun/Cryptotracker/actions/runs/47200473071) groen. Schema 1, opslagidentiteit en financiële contracten behouden. D1 inclusief beperkingen; oude/nieuwe adapterproef bewijst kascorrectie, stale save, verwijdering/herstel en toekomstige schema-afwijzing. Geen acceptatie of publicatie van 5.8.0.
+**Kandidaat v5.8.1, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.1 herstelt gegevensverlies bij een wachtwoordwijziging terwijl er nog een opslag loopt (D91). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk. Opnieuw koppelen is niet nodig; werk na publicatie wel alle apparaten bij.
 
-De technische fase-8-evidence en grenzen staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md). De eerdere appontwikkeling (D88) blijft afgesloten buiten dit onderhoudsprogramma; historische release-evidence staat in de [CHANGELOG](CHANGELOG.md), resterende wensen in [ROADMAP](ROADMAP.md). Praktijkcontrole van de kandidaat vindt conform de gewijzigde acceptatieroute na expliciet goedgekeurde publicatie plaats, geen voorafgaande fysieke PASS. Geen nieuwe koppeling voorzien; werk alle apparaten bij na vrijgave.
+- **Getest:** de nieuwe browsertest faalt met Core v1.6.0 en slaagt met v1.6.1. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
+- **Nog niet getest:** echte iPhone, iPad en Windows, en synchroniseren tussen echte apparaten.
+- **Tot de update op een apparaat staat:** wijzig het wachtwoord alleen online en houd de app open tot de synchronisatie is geslaagd.
+
+De bewijzen van v5.8.0 staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md), oudere in de [CHANGELOG](CHANGELOG.md), resterende wensen in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.
