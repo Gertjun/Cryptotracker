@@ -28,6 +28,7 @@ let gateBusy = false;
 let pairingOutBusy = false;
 let pairingGeneration = 0;
 let locking = false;
+let archivingLegacy = false;
 
 const $ = (selector) => document.querySelector(selector);
 const clone = (value) => structuredClone(value ?? {});
@@ -621,6 +622,72 @@ function syncNow(silent = true) {
     } while (syncAgain && active);
   })().finally(() => { syncPromise = null; });
   return syncPromise;
+}
+
+
+async function archiveLegacyStorage(password) {
+  if (!active || locking || !vault.isUnlocked()) {
+    throw new Error('Ontgrendel eerst de Core-kluis.');
+  }
+
+  if (!releaseSession || !adapter ||
+      deviceSettings.legacyMigrationVerified !== true) {
+    throw new Error('De eerdere migratie is niet bevestigd.');
+  }
+
+  if (archivingLegacy || restoring || connectionTask ||
+      pairingOutBusy || syncPromise) {
+    throw new Error('Er loopt al een andere handeling.');
+  }
+
+  const settings = appGithubSettings();
+
+  if (!settings.owner || !settings.repo || !settings.token ||
+      deviceSettings.syncEnabled !== true) {
+    throw new Error('Stel eerst Core-synchronisatie in.');
+  }
+
+  const session = releaseSession;
+  const generation = pairingGeneration;
+
+  const assertAuthorized = () => {
+    const current = appGithubSettings();
+
+    if (!active || locking || !vault.isUnlocked() ||
+        releaseSession !== session ||
+        pairingGeneration !== generation ||
+        restoring || connectionTask || pairingOutBusy ||
+        syncPromise ||
+        deviceSettings.legacyMigrationVerified !== true ||
+        deviceSettings.syncEnabled !== true ||
+        current.owner !== settings.owner ||
+        current.repo !== settings.repo ||
+        current.branch !== settings.branch ||
+        current.token !== settings.token) {
+      throw new Error(
+        'De kluissessie of synchronisatie-instellingen zijn gewijzigd.'
+      );
+    }
+  };
+
+  archivingLegacy = true;
+
+  try {
+    assertAuthorized();
+
+    await adapter.flush();
+    await vault.flush();
+
+    assertAuthorized();
+
+    return await window.CryptoPortfolioLegacy.archiveLegacyStorage(
+      password,
+      path => github.createClient({ ...settings, path }),
+      assertAuthorized
+    );
+  } finally {
+    archivingLegacy = false;
+  }
 }
 
 async function cleanupLegacyStorage() {
