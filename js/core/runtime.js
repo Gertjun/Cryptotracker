@@ -109,8 +109,13 @@ function setupScreen(error = '') {
     branch: oldGh.branch || 'main',
   };
   const legacyChoice = hasLegacy ? `<button class="btn" type="button" data-core-action="migrate">Bestaande gegevens op dit apparaat overzetten</button>` : '';
-  show('PWA-Core instellen',
-    'De nieuwe kluis staat los van de oude opslag. De bestaande gegevens en het oude synchronisatiebestand blijven behouden.',
+    show(
+    recoveryRequired
+      ? 'Crypto Portfolio herstellen'
+      : 'PWA-Core instellen',
+    recoveryRequired
+      ? 'Herstel een bestaande kluis of controleer een oud versleuteld archiefbestand.'
+      : 'De nieuwe kluis staat los van de oude opslag. De bestaande gegevens en het oude synchronisatiebestand blijven behouden.',
     `<div class="core-actions">
       <div class="field"><label for="core-pair-code">Koppelcode of QR-link</label><textarea id="core-pair-code" class="pair-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
       <div id="core-pair-legacy" hidden>
@@ -120,6 +125,34 @@ function setupScreen(error = '') {
       <button class="btn" type="button" data-core-action="pair">Koppelen en ophalen</button>
       <div class="core-actions" id="core-manual-setup">
       ${legacyChoice}
+            ${recoveryRequired ? `
+        <details>
+          <summary>Oud versleuteld archief herstellen</summary>
+          <div class="mt-2">
+            <p class="hint">
+              Selecteer het versleutelde archiefbestand
+              dat je eerder vanaf GitHub hebt gedownload.
+            </p>
+            <div class="field">
+              <label for="core-archive-file">Archiefbestand</label>
+              <input id="core-archive-file" type="file"
+                accept=".json,application/json">
+            </div>
+            ${formField(
+              'core-archive-password',
+              'Oud kluiswachtwoord',
+              'password',
+              '',
+              'current-password'
+            )}
+            <button class="btn sec" type="button"
+              data-core-action="verify-archive">
+              Archief controleren
+            </button>
+              <p id="core-archive-result"
+              class="hint" role="status"></p>
+          </div>
+        </details>` : ''}
       <button class="btn sec" type="button" data-core-action="import">Bestaande Core-kluis van GitHub openen</button>
       <details><summary>GitHub-instellingen</summary><div class="mt-2">${githubFields(initial)}</div></details>
       <p class="hint">Gebruik een nieuw Core-wachtwoord van minimaal 12 tekens. Dit is niet het oude synchronisatiewachtwoord.</p>
@@ -906,7 +939,82 @@ function handleGateError(error) {
   } else setError(error);
 }
 
+async function verifyArchiveFile() {
+  const assertRecoveryAllowed = () => {
+    if (
+      active ||
+      hasLocalCoreVault() ||
+      !window.CryptoPortfolioLegacy.legacyRecoveryRequired()
+    ) {
+      throw new Error(
+        'Archiefherstel is in deze toestand niet toegestaan.'
+      );
+    }
+  };
+
+  assertRecoveryAllowed();
+
+  const fileInput = $('#core-archive-file');
+  const passwordInput = $('#core-archive-password');
+  const result = $('#core-archive-result');
+
+  const file = fileInput?.files?.[0];
+  const password = passwordInput?.value || '';
+
+  if (result) result.textContent = '';
+  if (passwordInput) passwordInput.value = '';
+
+  if (!file) {
+    throw new Error('Selecteer eerst een archiefbestand.');
+  }
+
+  if (!password) {
+    throw new Error('Voer het oude kluiswachtwoord in.');
+  }
+
+  if (file.size === 0 || file.size > 16 * 1024 * 1024) {
+    throw new Error(
+      'Het archiefbestand is leeg of te groot.'
+    );
+  }
+
+  let archive;
+
+  try {
+    archive = JSON.parse(await file.text());
+  } catch {
+    throw new Error(
+      'Het geselecteerde bestand is geen geldig archiefbestand.'
+    );
+  }
+
+  assertRecoveryAllowed();
+
+  await window.CryptoPortfolioLegacy.verifyLegacyArchive(
+    archive,
+    password
+  );
+
+  assertRecoveryAllowed();
+
+  if (
+    !result?.isConnected ||
+    fileInput.files?.[0] !== file
+  ) {
+    throw new Error(
+      'De bestandsselectie is tijdens de controle gewijzigd.'
+    );
+  }
+
+  result.textContent =
+    'Archief gecontroleerd. De oude kluis en grafiekcache ' +
+    'zijn leesbaar met het opgegeven wachtwoord. ' +
+    'Er zijn nog geen gegevens teruggezet.';
+
+  $('#core-gate-error').textContent = '';
+}
 async function handleAction(action) {
+  if (action === 'verify-archive') return verifyArchiveFile();
   if (action === 'invalid-recovery') return exportInvalidRecovery();
   if (action === 'migrate') return createFromLegacy();
   if (action === 'confirm-migrate') return confirmLegacyMigration();
