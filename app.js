@@ -3959,6 +3959,29 @@ function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList
   render();refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true)}
 window.CryptoPortfolioLegacy=Object.freeze({
 
+  archiveLegacyStorage: async (
+    password,
+    createArchiveClient,
+    assertAuthorized
+  ) => {
+    const { uploadLegacyArchive } =
+      await import('./js/legacy-archive.js');
+
+    return uploadLegacyArchive(
+      localStorage,
+      password,
+      {
+        kdfRounds,
+        deriveKey,
+        b64ToBuf,
+        aesDec,
+        importAes
+      },
+      createArchiveClient,
+      assertAuthorized
+    );
+  },
+
   verifyLegacyArchive: async (archive, password) => {
     const { verifyLegacyRecovery } =
       await import('./js/legacy-archive.js');
