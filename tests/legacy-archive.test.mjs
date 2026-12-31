@@ -625,3 +625,199 @@ test('recovery rejects missing archive entries', async () => {
     /Ongeldig herstelarchief/
   );
 });
+
+
+test('recovery rejects unexpected lock metadata', async () => {
+  const values = await createEncryptedStorage();
+  const lock = JSON.parse(values['cpt.lock']);
+
+  lock.token = 'synthetic-plaintext-token';
+  values['cpt.lock'] = JSON.stringify(lock);
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects unexpected vault fields', async () => {
+  const values = await createEncryptedStorage();
+  const vault = JSON.parse(values['cpt.vault']);
+
+  vault.plaintext = 'synthetic-sensitive-data';
+  values['cpt.vault'] = JSON.stringify(vault);
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects invalid initialization vector', async () => {
+  const values = await createEncryptedStorage();
+  const vault = JSON.parse(values['cpt.vault']);
+
+  vault.iv = 'YWJj';
+  values['cpt.vault'] = JSON.stringify(vault);
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery accepts historical implicit KDF settings', async () => {
+  const values = await createEncryptedStorage(250000);
+  const lock = JSON.parse(values['cpt.lock']);
+
+  delete lock.pw.it;
+  values['cpt.lock'] = JSON.stringify(lock);
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  assert.equal(
+    await verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    true
+  );
+});
+
+
+function addSyntheticPasskey(values, salt) {
+  const lock = JSON.parse(values['cpt.lock']);
+
+  lock.pks.push({
+    id: 'synthetic-passkey-id',
+    name: 'Windows-pc',
+    salt,
+    iv: lock.pw.iv,
+    ct: lock.pw.ct,
+    created: 1700000000000,
+  });
+
+  values['cpt.lock'] = JSON.stringify(lock);
+}
+
+test('recovery accepts historical random passkey salt', async () => {
+  const values = await createEncryptedStorage();
+
+  addSyntheticPasskey(
+    values,
+    Buffer.alloc(32, 7).toString('base64')
+  );
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  assert.equal(
+    await verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    true
+  );
+});
+
+test('recovery accepts fixed passkey salt', async () => {
+  const values = await createEncryptedStorage();
+
+  addSyntheticPasskey(
+    values,
+    btoa('cpt-passkey-prf-v2')
+  );
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  assert.equal(
+    await verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    true
+  );
+});
+
+test('recovery rejects unknown passkey salt', async () => {
+  const values = await createEncryptedStorage();
+
+  addSyntheticPasskey(
+    values,
+    btoa('unknown-salt')
+  );
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+
+test('recovery uses a stable archive snapshot', async () => {
+  const values = await createEncryptedStorage();
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  const recovery = verifyLegacyRecovery(
+    archive,
+    testPassword,
+    testLegacyCrypto
+  );
+
+  archive.entries[1].value = 'modified-during-recovery';
+  archive.entries[2].value = 'modified-during-recovery';
+
+  assert.equal(await recovery, true);
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /integriteitscontrole/
+  );
+});

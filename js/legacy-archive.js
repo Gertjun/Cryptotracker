@@ -180,9 +180,22 @@ export async function verifyLegacyRecovery(
     throw new Error('Ongeldig herstelarchief.');
   }
 
-  const values = new Map();
+ const snapshot = archive.entries.map((entry) =>
+  entry === null || typeof entry !== 'object'
+    ? null
+    : Object.freeze({
+        key: entry.key,
+        value: entry.value,
+        bytes: entry.bytes,
+        sha256: entry.sha256,
+      })
+);
 
-  for (const entry of archive.entries) {
+Object.freeze(snapshot);
+
+const values = new Map();
+
+for (const entry of snapshot) {
     if (
       !entry ||
       !LEGACY_KEYS.includes(entry.key) ||
@@ -211,6 +224,8 @@ export async function verifyLegacyRecovery(
     const lock = JSON.parse(values.get('cpt.lock'));
     const vault = JSON.parse(values.get('cpt.vault'));
     const charts = JSON.parse(values.get('cpt.vcharts'));
+
+validateLegacyMetadata(lock, vault, charts);
 
     const wrapped = lock.pw;
 
@@ -268,4 +283,111 @@ export async function verifyLegacyRecovery(
       raw.fill(0);
     }
   }
+}
+
+
+function hasOnlyFields(value, allowed) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.keys(value).every(
+      (key) => allowed.includes(key)
+    )
+  );
+}
+
+function validBase64(value, minBytes, maxBytes = Infinity) {
+  if (
+    typeof value !== 'string' ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(value)
+  ) {
+    return false;
+  }
+
+  try {
+    const decoded = atob(value);
+
+    return (
+      btoa(decoded) === value &&
+      decoded.length >= minBytes &&
+      decoded.length <= maxBytes
+    );
+  } catch {
+    return false;
+  }
+}
+
+function validEncryptedBox(box) {
+  return (
+    hasOnlyFields(box, ['iv', 'ct']) &&
+    validBase64(box.iv, 12, 12) &&
+    validBase64(box.ct, 17)
+  );
+}
+
+/**
+ * Reject unexpected plaintext or unsupported metadata.
+ * Does not modify or decrypt the original values.
+ */
+export function validateLegacyMetadata(lock, vault, charts) {
+  const validLock =
+    hasOnlyFields(lock, ['pw', 'pks', 'autoLock']) &&
+    hasOnlyFields(lock.pw, ['salt', 'it', 'iv', 'ct']) &&
+    validBase64(lock.pw.salt, 16, 16) &&
+    validBase64(lock.pw.iv, 12, 12) &&
+    validBase64(lock.pw.ct, 48, 48) &&
+    (
+      lock.pw.it === undefined ||
+      [250000, 600000].includes(lock.pw.it)
+    ) &&
+    (
+      lock.autoLock === undefined ||
+      [-1, 0, 1, 5, 15, 60].includes(lock.autoLock)
+    ) &&
+    (
+      lock.pks === undefined ||
+      Array.isArray(lock.pks)
+    );
+
+  if (!validLock) {
+    throw new Error('Ongeldige herstelmetadata.');
+  }
+
+  for (const pk of lock.pks ?? []) {
+    if (
+      !hasOnlyFields(pk, [
+        'id', 'name', 'salt', 'iv', 'ct', 'created',
+      ]) ||
+      typeof pk.id !== 'string' ||
+      !/^[A-Za-z0-9_-]+$/.test(pk.id) ||
+      ![
+        'iPhone',
+        'iPad',
+        'Mac',
+        'Windows-pc',
+        'Android',
+        'Passkey',
+      ].includes(pk.name) ||
+      !(
+        validBase64(pk.salt, 32, 32) ||
+        pk.salt === btoa('cpt-passkey-prf-v2')
+        ) ||
+      !validBase64(pk.iv, 12, 12) ||
+      !validBase64(pk.ct, 48, 48) ||
+      !Number.isSafeInteger(pk.created) ||
+      pk.created < 0
+    ) {
+      throw new Error('Ongeldige passkeymetadata.');
+    }
+  }
+
+  if (
+    !validEncryptedBox(vault) ||
+    !validEncryptedBox(charts)
+  ) {
+    throw new Error('Ongeldige versleutelde opslag.');
+  }
+
+  return true;
 }
