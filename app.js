@@ -3602,8 +3602,17 @@ function deviceName(){const u=navigator.userAgent;return /iPhone/.test(u)?'iPhon
 
 async function openVault(raw){
   const key=await importAes(raw);
-  const v=JSON.parse(localStorage.getItem(LS_VAULT)||'null');
-  const obj=v?JSON.parse(dec.decode(await aesDec(key,v))):{};
+    const storedVault=localStorage.getItem(LS_VAULT);
+  if(!storedVault){
+    throw new Error(
+      'De oude versleutelde kluis ontbreekt. Herstel is vereist.'
+    );
+  }
+  const v=JSON.parse(storedVault);
+  const obj=JSON.parse(dec.decode(await aesDec(key,v)));
+  if(!obj||typeof obj!=='object'||Array.isArray(obj)){
+    throw new Error('De oude versleutelde kluis is ongeldig.');
+  }
   dekRaw=raw;DEK=key;
   data=Object.assign({txs:[],deleted:[],updated:0},obj.data);
   settings.gh=Object.assign({token:'',repo:'',path:'crypto-portfolio.enc.json',branch:'main',pass:''},obj.gh);
