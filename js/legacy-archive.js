@@ -857,3 +857,137 @@ export async function restoreLegacyArchive(
 
   return Object.freeze({ restored: true });
 }
+/**
+ * Remove only the verified legacy vault and chart cache.
+ * Never remove lock metadata or active Core storage.
+ */
+export async function removeVerifiedLegacyArchive(
+  storage,
+  receipt,
+  password,
+  legacyCrypto,
+  createArchiveClient,
+  assertAuthorized,
+  assertSingleWindow
+) {
+  if (
+    typeof assertAuthorized !== 'function' ||
+    typeof assertSingleWindow !== 'function'
+  ) {
+    throw new Error('De verwijderingsbeveiliging ontbreekt.');
+  }
+
+  assertAuthorized();
+
+  const candidate = structuredClone(receipt);
+
+  const snapshot = await revalidateLegacyArchive(
+    storage,
+    candidate,
+    password,
+    legacyCrypto,
+    createArchiveClient,
+    assertAuthorized
+  );
+
+  const values = new Map(
+    snapshot.map(entry => [
+      entry.key,
+      entry.value
+    ])
+  );
+
+  const lock = values.get('cpt.lock');
+  const vault = values.get('cpt.vault');
+  const charts = values.get('cpt.vcharts');
+
+  const client = createArchiveClient(candidate.path);
+
+  const remote = await client.getText();
+
+  if (
+    !remote ||
+    remote.sha !== candidate.sha
+  ) {
+    throw new Error(
+      'Het GitHub-archief ontbreekt of is gewijzigd.'
+    );
+  }
+
+  const archive = JSON.parse(remote.text);
+
+  await verifyLegacyRecovery(
+    archive,
+    password,
+    legacyCrypto
+  );
+
+  for (const entry of archive.entries) {
+    if (values.get(entry.key) !== entry.value) {
+      throw new Error(
+        'Het GitHub-archief is gewijzigd.'
+      );
+    }
+  }
+
+  if ((await client.checkRepo())?.private !== true) {
+    throw new Error(
+      'De archiefbestemming is niet meer private.'
+    );
+  }
+
+  if (await assertSingleWindow() !== true) {
+    throw new Error(
+      'De venstercontrole kon niet worden bevestigd.'
+    );
+  }
+
+  assertAuthorized();
+
+  if (
+    storage.getItem('cpt.lock') !== lock ||
+    storage.getItem('cpt.vault') !== vault ||
+    storage.getItem('cpt.vcharts') !== charts
+  ) {
+    throw new Error(
+      'De lokale opslag is tijdens de controle gewijzigd.'
+    );
+  }
+
+  try {
+    storage.removeItem('cpt.vault');
+
+    if (
+      storage.getItem('cpt.vault') !== null ||
+      storage.getItem('cpt.lock') !== lock ||
+      storage.getItem('cpt.vcharts') !== charts
+    ) {
+      throw new Error('De verwijderingscontrole is mislukt.');
+    }
+
+    assertAuthorized();
+
+    storage.removeItem('cpt.vcharts');
+
+    if (
+      storage.getItem('cpt.vault') !== null ||
+      storage.getItem('cpt.vcharts') !== null ||
+      storage.getItem('cpt.lock') !== lock
+    ) {
+      throw new Error('De eindcontrole is mislukt.');
+    }
+  } catch {
+    throw new Error(
+      'De verwijdering kon niet volledig worden bevestigd. ' +
+      'Bewaar het versleutelde GitHub-archief. ' +
+      'Er worden geen verdere gegevens automatisch verwijderd.'
+    );
+  }
+
+  return Object.freeze({
+    removed: true,
+    removedBytes:
+      new TextEncoder().encode(vault).byteLength +
+      new TextEncoder().encode(charts).byteLength,
+  });
+}

@@ -1897,3 +1897,252 @@ test('restore rejects expired authorization', async () => {
 
   assert.deepEqual(f.writes, []);
 });
+import { removeVerifiedLegacyArchive } from '../js/legacy-archive.js';
+
+async function createRemovalFixture() {
+  const values = await createEncryptedStorage();
+
+  values['cpt:vault'] = 'synthetic-core-vault';
+  values['cpt:device'] = 'synthetic-core-device';
+  values['cpt:charts'] = 'synthetic-core-charts';
+  values['other-app'] = 'synthetic-other-app';
+
+  const removed = [];
+
+  const storage = {
+    ...createStorage(values),
+
+    removeItem(key) {
+      removed.push(key);
+      delete values[key];
+    },
+  };
+
+  const mock = createMockArchiveClient();
+
+  const receipt = await uploadLegacyArchive(
+    storage,
+    testPassword,
+    testLegacyCrypto,
+    () => mock.client
+  );
+
+  const remove = ({
+    password = testPassword,
+    authorize = () => {},
+    checkWindow = async () => true,
+  } = {}) => removeVerifiedLegacyArchive(
+    storage,
+    receipt,
+    password,
+    testLegacyCrypto,
+    () => mock.client,
+    authorize,
+    checkWindow
+  );
+
+  return {
+    values,
+    removed,
+    storage,
+    mock,
+    receipt,
+    remove,
+  };
+}
+
+test('removal preserves lock and all Core storage', async () => {
+  const f = await createRemovalFixture();
+  const expected = { ...f.values };
+
+  const bytes = new TextEncoder()
+    .encode(expected['cpt.vault']).byteLength +
+    new TextEncoder()
+      .encode(expected['cpt.vcharts']).byteLength;
+
+  delete expected['cpt.vault'];
+  delete expected['cpt.vcharts'];
+
+  const result = await f.remove();
+
+  assert.equal(result.removed, true);
+  assert.equal(result.removedBytes, bytes);
+  assert.deepEqual(f.values, expected);
+
+  assert.deepEqual(f.removed, [
+    'cpt.vault',
+    'cpt.vcharts',
+  ]);
+
+  assert.equal(f.mock.calls.putFile, 1);
+});
+
+test('removal rejects incorrect password', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  await assert.rejects(
+    f.remove({ password: 'incorrect-password' })
+  );
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects changed local storage', async () => {
+  const f = await createRemovalFixture();
+
+  f.values['cpt.vault'] += 'changed';
+
+  const before = { ...f.values };
+
+  await assert.rejects(f.remove());
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects changed remote SHA', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  f.mock.client.getText = async () => ({
+    sha: 'b'.repeat(40),
+    text: f.mock.getUploaded(),
+  });
+
+  await assert.rejects(f.remove());
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects missing remote archive', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  f.mock.client.getText = async () => null;
+
+  await assert.rejects(f.remove());
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects public repository', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  f.mock.client.checkRepo = async () => ({
+    private: false,
+  });
+
+  await assert.rejects(f.remove());
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects other open windows', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  await assert.rejects(f.remove({
+    checkWindow: async () => {
+      throw new Error('Other window open');
+    },
+  }));
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal requires positive window confirmation', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  await assert.rejects(f.remove({
+    checkWindow: async () => false,
+  }));
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects expired authorization', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  let authorized = true;
+
+  await assert.rejects(f.remove({
+    authorize: () => {
+      if (!authorized) {
+        throw new Error('Session expired');
+      }
+    },
+    checkWindow: async () => {
+      authorized = false;
+      return true;
+    },
+  }));
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal rejects storage changes during window check', async () => {
+  const f = await createRemovalFixture();
+
+  await assert.rejects(f.remove({
+    checkWindow: async () => {
+      f.values['cpt.vcharts'] += 'changed';
+      return true;
+    },
+  }));
+
+  assert.deepEqual(f.removed, []);
+});
+
+test('removal stops after first storage failure', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  f.storage.removeItem = key => {
+    f.removed.push(key);
+    throw new Error('Storage failure');
+  };
+
+  await assert.rejects(f.remove());
+
+  assert.deepEqual(f.values, before);
+  assert.deepEqual(f.removed, ['cpt.vault']);
+});
+
+test('partial removal preserves recovery metadata', async () => {
+  const f = await createRemovalFixture();
+  const before = { ...f.values };
+
+  f.storage.removeItem = key => {
+    f.removed.push(key);
+
+    if (key === 'cpt.vcharts') {
+      throw new Error('Storage failure');
+    }
+
+    delete f.values[key];
+  };
+
+  await assert.rejects(f.remove());
+
+  delete before['cpt.vault'];
+
+  assert.deepEqual(f.values, before);
+
+  assert.deepEqual(f.removed, [
+    'cpt.vault',
+    'cpt.vcharts',
+  ]);
+
+  assert.equal(f.mock.calls.putFile, 1);
+});
