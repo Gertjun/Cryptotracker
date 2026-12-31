@@ -679,3 +679,75 @@ test('Core sync retains an offline edit across reload and merges a remote device
   await contextA.close();
   await contextB.close();
 });
+test('ontbrekende legacykluis opent veilige herstelmodus', async ({page}) => {
+  const githubCalls = [];
+
+  await page.addInitScript(() => {
+    localStorage.setItem('cpt.lock', JSON.stringify({
+      pw: null,
+      pks: [],
+      autoLock: 5
+    }));
+  });
+
+  await page.route('https://api.github.com/**', route => {
+    githubCalls.push(route.request().url());
+    return route.fulfill({
+      status: 404,
+      json: {message: 'Not Found'}
+    });
+  });
+
+  await page.goto('/index.html');
+
+  await expect(page.locator('#core-gate')).toBeVisible();
+
+  await expect(page.locator('#core-gate')).toContainText(
+    'De oude lokale kluis ontbreekt'
+  );
+
+  await expect(
+    page.locator('[data-core-action=empty]')
+  ).toHaveCount(0);
+
+  await expect(
+    page.locator('[data-core-action=migrate]')
+  ).toHaveCount(0);
+
+  await expect(
+    page.locator('[data-core-action=import]')
+  ).toHaveCount(1);
+
+  await expect(
+    page.locator('[data-core-action=pair]')
+  ).toHaveCount(1);
+
+  const state = await page.evaluate(() => ({
+    lockPresent: localStorage.getItem('cpt.lock') !== null,
+    legacyVault: localStorage.getItem('cpt.vault'),
+    coreVault: localStorage.getItem('cpt:vault')
+  }));
+
+  expect(state).toEqual({
+    lockPresent: true,
+    legacyVault: null,
+    coreVault: null
+  });
+
+  expect(githubCalls).toEqual([]);
+});
+
+
+test('nieuwe installatie zonder legacykluis behoudt normale setup', async ({page}) => {
+  await page.goto('/index.html');
+
+  await expect(page.locator('#core-gate')).toBeVisible();
+
+  await expect(
+    page.locator('[data-core-action=empty]')
+  ).toHaveCount(1);
+
+  expect(await page.evaluate(() =>
+    window.CryptoPortfolioLegacy.legacyRecoveryRequired()
+  )).toBe(false);
+});

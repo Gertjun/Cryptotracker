@@ -93,7 +93,13 @@ function setupScreen(error = '') {
   const incoming = incomingPair;
   incomingPair = null;
   if (incoming?.invalid) error = 'Deze koppellink is ongeldig. Maak een nieuwe koppelcode.';
-  const hasLegacy = core.legacyAdapter && window.CryptoPortfolioLegacy.hasLegacyData();
+    const recoveryRequired =
+    window.CryptoPortfolioLegacy.legacyRecoveryRequired();
+
+  const hasLegacy =
+    !recoveryRequired &&
+    core.legacyAdapter &&
+    window.CryptoPortfolioLegacy.hasLegacyData();
   const oldGh = hasLegacy ? window.CryptoPortfolioLegacy.snapshot().settings?.gh || {} : {};
   const repo = typeof oldGh.repo === 'string' ? oldGh.repo.split('/') : [];
   const initial = {
@@ -119,7 +125,9 @@ function setupScreen(error = '') {
       <p class="hint">Gebruik een nieuw Core-wachtwoord van minimaal 12 tekens. Dit is niet het oude synchronisatiewachtwoord.</p>
       ${formField('core-password', 'Core-wachtwoord (nieuw bij migratie, bestaand bij koppelen)', 'password', '', 'current-password')}
       ${formField('core-password-confirm', 'Herhaal Core-wachtwoord', 'password', '', 'new-password')}
-      <button class="btn sec" type="button" data-core-action="empty">Nieuwe lege kluis maken</button>
+      ${recoveryRequired
+  ? '<p class="hint">Herstel eerst een bestaande kluis. Het aanmaken van een lege kluis is geblokkeerd.</p>'
+  : '<button class="btn sec" type="button" data-core-action="empty">Nieuwe lege kluis maken</button>'}
       </div>
     </div>`, error);
   const input = $('#core-pair-code');
@@ -199,6 +207,9 @@ async function activate() {
 }
 
 async function createFromLegacy() {
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const pw = $('#core-password')?.value || '';
   const confirm = $('#core-password-confirm')?.value || '';
   if (pw.length < 12) throw new Error('Kies een Core-wachtwoord van minimaal 12 tekens.');
@@ -239,9 +250,15 @@ async function createFromLegacy() {
 }
 
 async function confirmLegacyMigration() {
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   if (!pendingMigration) throw new Error('Er staat geen migratie ter bevestiging klaar. Begin opnieuw.');
   const pending = pendingMigration;
   await acquireSession();
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const migrationSnapshot = {
     ...pending.snapshot,
     data: pending.migrationData,
@@ -271,11 +288,17 @@ async function confirmLegacyMigration() {
 }
 
 async function createEmpty() {
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const pw = $('#core-password')?.value || '';
   const confirm = $('#core-password-confirm')?.value || '';
   if (pw.length < 12) throw new Error('Kies een Core-wachtwoord van minimaal 12 tekens.');
   if (pw !== confirm) throw new Error('De wachtwoorden zijn niet gelijk.');
-  await acquireSession();
+    await acquireSession();
+  if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const settingsBox = {
     autoLockMinutes: 5,
     syncEnabled: false,
@@ -373,7 +396,10 @@ function receivePairLink() {
   }
   if (gateBusy) { setError('Er loopt al een handeling. Open de koppellink opnieuw zodra deze klaar is.'); return; }
   incomingPair = incoming;
-  if (!window.CryptoPortfolioLegacy.legacyLocked()) setupScreen();
+    if (
+    window.CryptoPortfolioLegacy.legacyRecoveryRequired() ||
+    !window.CryptoPortfolioLegacy.legacyLocked()
+  ) setupScreen();
 }
 
 async function openPairOut() {
@@ -945,6 +971,9 @@ export async function initialize(coreModules) {
     const message = incomingPair ? 'Op dit apparaat bestaat al een kluis. Er is niets gewijzigd.' : '';
     incomingPair = null;
     unlockScreen(message);
+  }
+    else if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    setupScreen('De oude lokale kluis ontbreekt. Herstel een bestaande kluis.');
   }
   else if (window.CryptoPortfolioLegacy.legacyLocked()) window.CryptoPortfolioLegacy.startLegacy({ allowSync: false, coreHandoff: true });
   else setupScreen();
