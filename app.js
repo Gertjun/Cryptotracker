@@ -3958,6 +3958,20 @@ function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList
   if(settings.gh.cgKey){if(!data.cfg?.cgKey){data.cfg=updateConfigField(data.cfg,'cgKey',settings.gh.cgKey);saveData()}settings.gh.cgKey='';saveSettings()}
   render();refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true)}
 window.CryptoPortfolioLegacy=Object.freeze({
+
+  verifyLegacyArchive: async (archive, password) => {
+    const { verifyLegacyRecovery } =
+      await import('./js/legacy-archive.js');
+
+    return verifyLegacyRecovery(archive, password, {
+      kdfRounds,
+      deriveKey,
+      b64ToBuf,
+      aesDec,
+      importAes
+    });
+  },
+
   snapshot:()=>({data:structuredClone(data),settings:structuredClone(settings),prices:structuredClone(prices),visit:settings.visit??null,chartCache:structuredClone(chartCache)}),
   // Eenmalige legacy-import: uitsluitend GET; de oude remote wordt nooit aangepast.
   readLegacyRemote:async()=>{
