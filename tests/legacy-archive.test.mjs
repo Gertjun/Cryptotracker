@@ -1,3 +1,9 @@
+import { createClient } from '../js/core/github.js';
+import {
+  createLegacyArchivePath,
+  uploadLegacyArchive,
+} from '../js/legacy-archive.js';
+import { prepareVerifiedArchive } from '../js/legacy-archive.js';
 import { verifyLegacyRecovery } from '../js/legacy-archive.js';
 import { validateLegacyContents } from '../js/legacy-archive.js';
 import { buildLegacyArchive } from '../js/legacy-archive.js';
@@ -820,4 +826,455 @@ test('recovery uses a stable archive snapshot', async () => {
     ),
     /integriteitscontrole/
   );
+});
+
+test('prepared archive is immutable', async () => {
+  const values = await createEncryptedStorage();
+
+  const prepared = await prepareVerifiedArchive(
+    createStorage(values),
+    testPassword,
+    testLegacyCrypto
+  );
+
+  assert.equal(Object.isFrozen(prepared), true);
+  assert.equal(Object.isFrozen(prepared.archive), true);
+  assert.equal(
+    Object.isFrozen(prepared.archive.entries),
+    true
+  );
+
+  for (const entry of prepared.archive.entries) {
+    assert.equal(Object.isFrozen(entry), true);
+  }
+
+  assert.throws(() => {
+    prepared.archive.entries[1].value = 'modified';
+  }, TypeError);
+});
+
+test('prepared archive text matches verified contents', async () => {
+  const values = await createEncryptedStorage();
+
+  const prepared = await prepareVerifiedArchive(
+    createStorage(values),
+    testPassword,
+    testLegacyCrypto
+  );
+
+  assert.equal(
+    prepared.text,
+    JSON.stringify(prepared.archive, null, 2)
+  );
+
+  assert.deepEqual(
+    JSON.parse(prepared.text),
+    prepared.archive
+  );
+});
+
+test('archive preparation rejects incorrect password', async () => {
+  const values = await createEncryptedStorage();
+
+  await assert.rejects(
+    prepareVerifiedArchive(
+      createStorage(values),
+      'incorrect-password',
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+
+test('archive preparation rejects storage changes during recovery', async () => {
+  const values = await createEncryptedStorage();
+
+  const changingCrypto = {
+    ...testLegacyCrypto,
+
+    async deriveKey(password, salt, iterations) {
+      values['cpt.vault'] = 'modified-during-recovery';
+
+      return testLegacyCrypto.deriveKey(
+        password,
+        salt,
+        iterations
+      );
+    },
+  };
+
+  await assert.rejects(
+    prepareVerifiedArchive(
+      createStorage(values),
+      testPassword,
+      changingCrypto
+    ),
+    /De oude opslag is tijdens de herstelcontrole gewijzigd/
+  );
+});
+
+
+function createMockArchiveClient({
+  privateRepo = true,
+  existing = null,
+  corruptReadback = false,
+} = {}) {
+  const sha = 'a'.repeat(40);
+  let uploaded = null;
+
+  const calls = {
+    checkRepo: 0,
+    getText: 0,
+    putFile: 0,
+  };
+
+  const client = {
+    async checkRepo() {
+      calls.checkRepo++;
+      return { private: privateRepo };
+    },
+
+    async getText() {
+      calls.getText++;
+
+      if (uploaded === null) {
+        return existing;
+      }
+
+      return {
+        sha,
+        text: corruptReadback
+          ? uploaded + 'modified'
+          : uploaded,
+      };
+    },
+
+    async putFile(archive, previousSha) {
+      calls.putFile++;
+
+      assert.equal(previousSha, undefined);
+
+      uploaded = JSON.stringify(
+        archive,
+        null,
+        2
+      );
+
+      return sha;
+    },
+  };
+
+  return {
+    client,
+    calls,
+    getUploaded: () => uploaded,
+  };
+}
+
+test('archive paths are unique and correctly scoped', () => {
+  const first = createLegacyArchivePath();
+  const second = createLegacyArchivePath();
+
+  assert.notEqual(first, second);
+
+  assert.match(
+    first,
+    /^Archive\/Cryptotracker\/legacy-[\w-]+\.enc\.json$/
+  );
+});
+
+test('archive upload succeeds with verified readback', async () => {
+  const values = await createEncryptedStorage();
+  const original = { ...values };
+  const mock = createMockArchiveClient();
+
+  const result = await uploadLegacyArchive(
+    createStorage(values),
+    testPassword,
+    testLegacyCrypto,
+    () => mock.client
+  );
+
+  assert.equal(result.verified, true);
+  assert.equal(result.sha, 'a'.repeat(40));
+  assert.equal(mock.calls.checkRepo, 1);
+  assert.equal(mock.calls.putFile, 1);
+  assert.equal(mock.calls.getText, 2);
+
+  assert.deepEqual(values, original);
+});
+
+test('archive upload rejects public repository', async () => {
+  const values = await createEncryptedStorage();
+
+  const mock = createMockArchiveClient({
+    privateRepo: false,
+  });
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      createStorage(values),
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client
+    ),
+    /private repository/
+  );
+
+  assert.equal(mock.calls.putFile, 0);
+});
+
+test('archive upload refuses existing file', async () => {
+  const values = await createEncryptedStorage();
+
+  const mock = createMockArchiveClient({
+    existing: {
+      sha: 'b'.repeat(40),
+      text: 'existing-archive',
+    },
+  });
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      createStorage(values),
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client
+    ),
+    /bestaat al/
+  );
+
+  assert.equal(mock.calls.putFile, 0);
+});
+
+test('archive upload rejects corrupted readback', async () => {
+  const values = await createEncryptedStorage();
+  const original = { ...values };
+
+  const mock = createMockArchiveClient({
+    corruptReadback: true,
+  });
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      createStorage(values),
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client
+    ),
+    /terugleescontrole/
+  );
+
+  assert.equal(mock.calls.putFile, 1);
+  assert.deepEqual(values, original);
+});
+
+test('Core archive client creates files without previous SHA', async (t) => {
+  let request;
+
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    request = {
+      url,
+      method: options.method,
+      body: JSON.parse(options.body),
+    };
+
+    return new Response(
+      JSON.stringify({
+        content: { sha: 'a'.repeat(40) },
+      }),
+      { status: 201 }
+    );
+  });
+
+  const client = createClient({
+    owner: 'synthetic-owner',
+    repo: 'synthetic-repo',
+    branch: 'main',
+    path: 'Archive/Cryptotracker/test.enc.json',
+    token: 'synthetic-test-token',
+  });
+
+  const archive = { synthetic: true };
+
+  const sha = await client.putFile(
+    archive,
+    undefined,
+    'Synthetic archive test'
+  );
+
+  assert.equal(sha, 'a'.repeat(40));
+  assert.equal(request.method, 'PUT');
+  assert.equal(Object.hasOwn(request.body, 'sha'), false);
+  assert.equal(request.body.branch, 'main');
+
+  assert.equal(
+    Buffer.from(
+      request.body.content,
+      'base64'
+    ).toString('utf8'),
+    JSON.stringify(archive, null, 2)
+  );
+
+  assert.equal(
+    request.url,
+    'https://api.github.com/repos/synthetic-owner/' +
+    'synthetic-repo/contents/Archive/Cryptotracker/test.enc.json'
+  );
+});
+
+test('Core archive client rejects creation conflicts', async (t) => {
+  let requests = 0;
+
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++;
+
+    return new Response(
+      JSON.stringify({ message: 'Conflict' }),
+      { status: 409 }
+    );
+  });
+
+  const client = createClient({
+    owner: 'synthetic-owner',
+    repo: 'synthetic-repo',
+    branch: 'main',
+    path: 'Archive/Cryptotracker/test.enc.json',
+    token: 'synthetic-test-token',
+  });
+
+  await assert.rejects(
+    client.putFile(
+      { synthetic: true },
+      undefined,
+      'Synthetic archive test'
+    ),
+    { name: 'ConflictError' }
+  );
+
+  assert.equal(requests, 1);
+});
+
+test('Core archive client rejects network failure', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Synthetic network failure');
+  });
+
+  const client = createClient({
+    owner: 'synthetic-owner',
+    repo: 'synthetic-repo',
+    branch: 'main',
+    path: 'Archive/Cryptotracker/test.enc.json',
+    token: 'synthetic-test-token',
+  });
+
+  await assert.rejects(
+    client.putFile(
+      { synthetic: true },
+      undefined,
+      'Synthetic archive test'
+    ),
+    /Geen verbinding met GitHub/
+  );
+});
+
+
+test('Core archive client reads files larger than 1 MiB', async (t) => {
+  const sha = 'a'.repeat(40);
+
+  const original = JSON.stringify({
+    synthetic: 'x'.repeat(2 * 1024 * 1024),
+  }, null, 2);
+
+  const requests = [];
+
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push(url);
+
+    assert.equal(options.method, 'GET');
+
+    if (url.includes('/contents/')) {
+      return new Response(
+        JSON.stringify({
+          sha,
+          size: Buffer.byteLength(original),
+          encoding: 'none',
+          content: '',
+        }),
+        { status: 200 }
+      );
+    }
+
+    if (url.endsWith('/git/blobs/' + sha)) {
+      return new Response(
+        JSON.stringify({
+          sha,
+          encoding: 'base64',
+          content: Buffer.from(original, 'utf8')
+            .toString('base64'),
+        }),
+        { status: 200 }
+      );
+    }
+
+    throw new Error('Unexpected synthetic request');
+  });
+
+  const client = createClient({
+    owner: 'synthetic-owner',
+    repo: 'synthetic-repo',
+    branch: 'main',
+    path: 'Archive/Cryptotracker/test.enc.json',
+    token: 'synthetic-test-token',
+  });
+
+  const remote = await client.getText();
+
+  assert.equal(remote.sha, sha);
+  assert.equal(remote.text, original);
+  assert.equal(requests.length, 2);
+
+  assert.equal(
+    requests[1],
+    'https://api.github.com/repos/synthetic-owner/' +
+    'synthetic-repo/git/blobs/' + sha
+  );
+});
+
+test('Core archive client rejects missing SHA on update conflict', async (t) => {
+  let requests = 0;
+
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests++;
+
+    const body = JSON.parse(options.body);
+    assert.equal(Object.hasOwn(body, 'sha'), false);
+
+    return new Response(
+      JSON.stringify({
+        message: 'sha was not supplied',
+      }),
+      { status: 422 }
+    );
+  });
+
+  const client = createClient({
+    owner: 'synthetic-owner',
+    repo: 'synthetic-repo',
+    branch: 'main',
+    path: 'Archive/Cryptotracker/test.enc.json',
+    token: 'synthetic-test-token',
+  });
+
+  await assert.rejects(
+    client.putFile(
+      { synthetic: true },
+      undefined,
+      'Synthetic archive test'
+    ),
+    { name: 'ConflictError' }
+  );
+
+  assert.equal(requests, 1);
 });

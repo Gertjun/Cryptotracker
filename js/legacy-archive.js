@@ -391,3 +391,144 @@ export function validateLegacyMetadata(lock, vault, charts) {
 
   return true;
 }
+
+/**
+ * Prepare an immutable, verified archive for upload.
+ * No network or storage writes are performed.
+ */
+export async function prepareVerifiedArchive(
+  storage,
+  password,
+  legacyCrypto
+) {
+  const archive = await buildLegacyArchive(storage);
+
+  for (const entry of archive.entries) {
+    Object.freeze(entry);
+  }
+
+  Object.freeze(archive.entries);
+  Object.freeze(archive);
+
+  await verifyLegacyRecovery(
+    archive,
+    password,
+    legacyCrypto
+  );
+
+  for (const entry of archive.entries) {
+    if (storage.getItem(entry.key) !== entry.value) {
+      throw new Error(
+        'De oude opslag is tijdens de herstelcontrole gewijzigd.'
+      );
+    }
+  }
+
+  return Object.freeze({
+    archive,
+    text: JSON.stringify(archive, null, 2),
+  });
+}
+
+
+/**
+ * Create a separate, unique archive path.
+ */
+export function createLegacyArchivePath() {
+  const timestamp = new Date()
+    .toISOString()
+    .replace(/[:.]/g, '-');
+
+  return (
+    'Archive/Cryptotracker/' +
+    'legacy-' +
+    timestamp +
+    '-' +
+    crypto.randomUUID() +
+    '.enc.json'
+  );
+}
+
+/**
+ * Upload and verify a legacy archive.
+ * Never modifies or removes local storage.
+ */
+export async function uploadLegacyArchive(
+  storage,
+  password,
+  legacyCrypto,
+  createArchiveClient
+) {
+  const prepared = await prepareVerifiedArchive(
+    storage,
+    password,
+    legacyCrypto
+  );
+
+  const path = createLegacyArchivePath();
+  const client = createArchiveClient(path);
+
+  const repo = await client.checkRepo();
+
+  if (repo?.private !== true) {
+    throw new Error(
+      'Archivering is uitsluitend toegestaan in een private repository.'
+    );
+  }
+
+  const existing = await client.getText();
+
+  if (existing !== null) {
+    throw new Error(
+      'Het archiefbestand bestaat al. Er wordt niets overschreven.'
+    );
+  }
+
+  for (const entry of prepared.archive.entries) {
+    if (storage.getItem(entry.key) !== entry.value) {
+      throw new Error(
+        'De oude opslag is vóór de upload gewijzigd.'
+      );
+    }
+  }
+
+  const sha = await client.putFile(
+    prepared.archive,
+    undefined,
+    'Archive encrypted Cryptotracker legacy storage'
+  );
+
+  const remote = await client.getText();
+
+  if (
+    typeof sha !== 'string' ||
+    !/^[a-f0-9]{40}$/.test(sha) ||
+    !remote ||
+    remote.sha !== sha ||
+    remote.text !== prepared.text
+  ) {
+    throw new Error(
+      'De terugleescontrole van het archief is mislukt.'
+    );
+  }
+
+  await verifyLegacyRecovery(
+    JSON.parse(remote.text),
+    password,
+    legacyCrypto
+  );
+
+  for (const entry of prepared.archive.entries) {
+    if (storage.getItem(entry.key) !== entry.value) {
+      throw new Error(
+        'De oude opslag is tijdens de archivering gewijzigd.'
+      );
+    }
+  }
+
+  return Object.freeze({
+    path,
+    sha,
+    verified: true,
+  });
+}
