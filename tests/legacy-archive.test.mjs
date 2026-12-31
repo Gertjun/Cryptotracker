@@ -1,3 +1,4 @@
+import { revalidateLegacyArchive } from '../js/legacy-archive.js';
 import { createClient } from '../js/core/github.js';
 import {
   createLegacyArchivePath,
@@ -1441,4 +1442,135 @@ test('archive upload rejects session expiry after upload', async () => {
 
   assert.equal(mock.calls.putFile, 1);
   assert.deepEqual(values, original);
+});
+async function createRevalidationFixture() {
+  const storage = createStorage(
+  await createEncryptedStorage()
+);
+  const mock = createMockArchiveClient();
+
+  const receipt = await uploadLegacyArchive(
+    storage,
+    testPassword,
+    testLegacyCrypto,
+    () => mock.client,
+    () => {}
+  );
+
+  return { storage, mock, receipt };
+}
+
+test('archive receipt contains immutable fingerprints only', async () => {
+  const { receipt } = await createRevalidationFixture();
+
+  assert.equal(receipt.entries.length, 3);
+  assert.ok(Object.isFrozen(receipt));
+  assert.ok(Object.isFrozen(receipt.entries));
+
+  for (const entry of receipt.entries) {
+    assert.ok(Object.isFrozen(entry));
+    assert.match(entry.sha256, /^[a-f0-9]{64}$/);
+    assert.ok(entry.bytes > 0);
+    assert.equal(Object.hasOwn(entry, 'value'), false);
+  }
+});
+
+test('archive revalidation accepts unchanged storage', async () => {
+  const { storage, mock, receipt } =
+    await createRevalidationFixture();
+
+  const snapshot = await revalidateLegacyArchive(
+    storage,
+    receipt,
+    testPassword,
+    testLegacyCrypto,
+    () => mock.client,
+    () => {}
+  );
+
+  assert.equal(snapshot.length, 3);
+  assert.ok(Object.isFrozen(snapshot));
+
+  for (const entry of snapshot) {
+    assert.equal(storage.getItem(entry.key), entry.value);
+  }
+});
+
+test('archive revalidation rejects changed local storage', async () => {
+  const { storage, mock, receipt } =
+    await createRevalidationFixture();
+
+  const changedStorage = {
+    getItem(key) {
+      return key === 'cpt.vault'
+        ? 'changed'
+        : storage.getItem(key);
+    },
+  };
+
+  await assert.rejects(() =>
+    revalidateLegacyArchive(
+      changedStorage,
+      receipt,
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client,
+      () => {}
+    )
+  );
+});
+
+test('archive revalidation rejects changed remote SHA', async () => {
+  const { storage, mock, receipt } =
+    await createRevalidationFixture();
+
+  await assert.rejects(() =>
+    revalidateLegacyArchive(
+      storage,
+      { ...receipt, sha: 'b'.repeat(40) },
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client,
+      () => {}
+    )
+  );
+});
+
+test('archive revalidation rejects expired session', async () => {
+  const { storage, mock, receipt } =
+    await createRevalidationFixture();
+
+  let checks = 0;
+
+  await assert.rejects(() =>
+    revalidateLegacyArchive(
+      storage,
+      receipt,
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client,
+      () => {
+        if (++checks > 1) {
+          throw new Error('Session expired');
+        }
+      }
+    ),
+    /Session expired/
+  );
+});
+
+test('archive revalidation rejects wrong password', async () => {
+  const { storage, mock, receipt } =
+    await createRevalidationFixture();
+
+  await assert.rejects(() =>
+    revalidateLegacyArchive(
+      storage,
+      receipt,
+      'incorrect-test-password',
+      testLegacyCrypto,
+      () => mock.client,
+      () => {}
+    )
+  );
 });

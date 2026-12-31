@@ -575,9 +575,114 @@ for (const entry of prepared.archive.entries) {
   }
 }
   assertAuthorized();
-  return Object.freeze({
+    return Object.freeze({
     path,
     sha,
     verified: true,
+    entries: Object.freeze(
+      prepared.archive.entries.map((entry) =>
+        Object.freeze({
+          key: entry.key,
+          bytes: entry.bytes,
+          sha256: entry.sha256,
+        })
+      )
+    ),
   });
+}
+/**
+ * Revalidate a previously uploaded archive.
+ * Never modifies local or remote storage.
+ */
+export async function revalidateLegacyArchive(
+  storage,
+  receipt,
+  password,
+  legacyCrypto,
+  createArchiveClient,
+  assertAuthorized
+) {
+  if (typeof assertAuthorized !== 'function') {
+    throw new Error('Sessiecontrole ontbreekt.');
+  }
+
+  assertAuthorized();
+
+  if (
+    receipt?.verified !== true ||
+    typeof receipt.path !== 'string' ||
+    !/^Archive\/Cryptotracker\/legacy-[a-zA-Z0-9-]+\.enc\.json$/.test(receipt.path) ||
+    !/^[a-f0-9]{40}$/.test(receipt.sha) ||
+    !Array.isArray(receipt.entries) ||
+    receipt.entries.length !== LEGACY_KEYS.length
+  ) {
+    throw new Error('Ongeldig archiefbewijs.');
+  }
+
+  const client = createArchiveClient(receipt.path);
+
+  if ((await client.checkRepo())?.private !== true) {
+    throw new Error('De archiefbestemming is niet private.');
+  }
+
+  const remote = await client.getText();
+
+  if (!remote || remote.sha !== receipt.sha) {
+    throw new Error('Het GitHub-archief ontbreekt of is gewijzigd.');
+  }
+
+  const archive = JSON.parse(remote.text);
+
+  await verifyLegacyRecovery(
+    archive,
+    password,
+    legacyCrypto
+  );
+
+  const snapshot = [];
+
+  for (const key of LEGACY_KEYS) {
+    const entry = archive.entries.find(
+      (item) => item.key === key
+    );
+
+    const proof = receipt.entries.find(
+      (item) => item.key === key
+    );
+
+    if (
+      !entry ||
+      !proof ||
+      entry.sha256 !== proof.sha256 ||
+      entry.bytes !== proof.bytes ||
+      storage.getItem(key) !== entry.value
+    ) {
+      throw new Error(
+        'De lokale opslag komt niet overeen met het archief.'
+      );
+    }
+
+    snapshot.push(
+      Object.freeze({
+        key,
+        value: entry.value,
+      })
+    );
+  }
+
+  if ((await client.checkRepo())?.private !== true) {
+    throw new Error('De archiefbestemming is niet meer private.');
+  }
+
+  assertAuthorized();
+
+  for (const entry of snapshot) {
+    if (storage.getItem(entry.key) !== entry.value) {
+      throw new Error(
+        'De lokale opslag is tijdens de controle gewijzigd.'
+      );
+    }
+  }
+
+  return Object.freeze(snapshot);
 }
