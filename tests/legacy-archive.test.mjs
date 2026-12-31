@@ -1371,3 +1371,74 @@ test('archive upload rejects privacy change after upload', async () => {
   assert.equal(mock.calls.putFile, 1);
   assert.deepEqual(values, original);
 });
+
+test('archive upload rejects unauthorized session at start', async () => {
+  const values = await createEncryptedStorage();
+  const storage = createStorage(values);
+  const mock = createMockArchiveClient();
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      storage,
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client,
+      () => {
+        throw new Error('Session expired');
+      }
+    ),
+    /Session expired/
+  );
+
+  assert.equal(mock.calls.putFile, 0);
+});
+
+test('archive upload rejects session expiry before upload', async () => {
+  const values = await createEncryptedStorage();
+  const storage = createStorage(values);
+  const mock = createMockArchiveClient();
+  let checks = 0;
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      storage,
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client,
+      () => {
+        if (++checks >= 3) {
+          throw new Error('Session expired');
+        }
+      }
+    ),
+    /Session expired/
+  );
+
+  assert.equal(mock.calls.putFile, 0);
+});
+
+test('archive upload rejects session expiry after upload', async () => {
+  const values = await createEncryptedStorage();
+  const storage = createStorage(values);
+  const original = { ...values };
+  const mock = createMockArchiveClient();
+  let checks = 0;
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      storage,
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client,
+      () => {
+        if (++checks >= 4) {
+          throw new Error('Session expired');
+        }
+      }
+    ),
+    /Session expired/
+  );
+
+  assert.equal(mock.calls.putFile, 1);
+  assert.deepEqual(values, original);
+});

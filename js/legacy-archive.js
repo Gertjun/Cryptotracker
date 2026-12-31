@@ -472,14 +472,17 @@ export async function uploadLegacyArchive(
   storage,
   password,
   legacyCrypto,
-  createArchiveClient
+  createArchiveClient,
+  assertAuthorized = () => {}
 ) {
+  assertAuthorized();
   const prepared = await prepareVerifiedArchive(
     storage,
     password,
     legacyCrypto
   );
 
+  assertAuthorized();
   const path = createLegacyArchivePath();
   const client = createArchiveClient(path);
 
@@ -522,6 +525,7 @@ for (const entry of prepared.archive.entries) {
   }
 }
 
+  assertAuthorized();
   const sha = await client.putFile(
     prepared.archive,
     undefined,
@@ -570,7 +574,7 @@ for (const entry of prepared.archive.entries) {
     );
   }
 }
-
+  assertAuthorized();
   return Object.freeze({
     path,
     sha,
