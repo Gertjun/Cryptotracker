@@ -3739,6 +3739,8 @@ async function securityAction(act,el){
         try{
           const info=await window.CryptoPortfolioLegacy.inspectLegacyArchive();
           if(!coreMode||!coreRuntime.isActive())return;
+          const reference=coreRuntime.archiveReference();
+          const partial=info.entries.filter(e=>e.key!=='cpt.lock'&&e.present).length===1;
           const size=(info.removableBytes/1000000).toLocaleString('nl-NL',{
             minimumFractionDigits:2,
             maximumFractionDigits:2
@@ -3746,6 +3748,10 @@ async function securityAction(act,el){
 
           openSheet(`
             <h2 class="h3">Opslagbeheer</h2>
+            ${partial?'<p role="alert">Oude opslag onvolledig. Mogelijk is de verwijdering onderbroken. Bewaar het archief en de actieve kluis. Herstel alleen in een leeg apart browserprofiel.</p>':''}
+            ${reference?`<p>Bewaar deze gegevens vóór verwijdering. Houd de repository privé en wijzig of verwijder het archief niet.</p>
+              <p>Repository ${esc(reference.owner)}/${esc(reference.repo)} • branch ${esc(reference.branch)}</p>
+              <p>Download <code>${esc(reference.path)}</code> en bewaar de Git-blob-SHA <code>${esc(reference.sha)}</code>.</p>`:''}
             <p class="hint">Potentieel vrij te maken opslagruimte:</p>
             <h3>${size} MB</h3>
             <p>De actieve Core-kluis blijft ongewijzigd.</p>
@@ -3762,7 +3768,7 @@ async function securityAction(act,el){
                 Het versleutelde GitHub-archief is gecontroleerd.
               </p>
               <h3 class="h3">Lokale opslag vrijmaken</h3>
-              <p>Sluit eerst alle andere Cryptotracker-vensters.
+              <p>Sluit eerst alle andere Cryptotracker-vensters. Controleer de appversie en open oude installaties pas na het onderhoud en na verversen.
               Het archief wordt opnieuw gecontroleerd voordat
               lokale gegevens worden verwijderd.</p>
               <div class="field">
@@ -4210,9 +4216,11 @@ window.CryptoPortfolioLegacy=Object.freeze({
 ) => {
   const {
     restoreLegacyArchive,
-    assertSingleArchiveWindow
+    assertSingleArchiveWindow,
+    prepareArchiveUpdateGuard
   } = await import('./js/legacy-archive.js');
 
+  const assertCurrent = await prepareArchiveUpdateGuard(navigator.serviceWorker, () => updReady);
   return restoreLegacyArchive(
     localStorage,
     archive,
@@ -4224,7 +4232,7 @@ window.CryptoPortfolioLegacy=Object.freeze({
       aesDec,
       importAes
     },
-    assertAuthorized,
+    () => { assertAuthorized(); assertCurrent(); },
     assertSingleArchiveWindow
   );
 },

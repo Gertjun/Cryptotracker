@@ -20,6 +20,8 @@ let syncAgain = false;
 let connectionTask = null;
 let restoring = false;
 let dataSaveSequence = 0;
+// Ook apparaat- en grafiekwrites kunnen nog vóór de Core-queue wachten.
+let adapterSequence = 0;
 let lastHiddenAt = 0;
 let lockTimer = null;
 let pendingMigration = null;
@@ -90,6 +92,14 @@ function updatePairingFields() {
   $('#core-manual-setup').hidden = Boolean(code);
 }
 
+// Alleen een schoon profiel of een afgebroken herstel met lokale lock.
+function canRecoverArchive() {
+  const keys = Object.keys(localStorage).filter(key => key !== 'cpt:nav-collapsed' && /^cpt[.:]/.test(key));
+  return !hasLocalCoreVault() && (keys.length === 0 ||
+    (window.CryptoPortfolioLegacy.legacyRecoveryRequired() &&
+     keys.every(key => key === 'cpt.lock' || key === 'cpt.vcharts')));
+}
+
 function setupScreen(error = '') {
   const incoming = incomingPair;
   incomingPair = null;
@@ -126,7 +136,7 @@ function setupScreen(error = '') {
       <button class="btn" type="button" data-core-action="pair">Koppelen en ophalen</button>
       <div class="core-actions" id="core-manual-setup">
       ${legacyChoice}
-            ${recoveryRequired ? `
+            ${canRecoverArchive() ? `
         <details>
           <summary>Oud versleuteld archief herstellen</summary>
           <div class="mt-2">
@@ -833,6 +843,12 @@ async function removeLegacyArchive(password) {
 
   const settings = appGithubSettings();
   const currentAdapter = adapter;
+  const sequence = adapterSequence;
+  const revision = vault.getRevision();
+  const envelope = vault.getEnvelope();
+  vault.validateEnvelope(envelope);
+  const storedEnvelope = JSON.stringify(envelope);
+  const deviceBox = localStorage.getItem(vault.KEYS.device);
 
   const assertAuthorized = () => {
     const current = appGithubSettings();
@@ -842,6 +858,8 @@ async function removeLegacyArchive(password) {
       !active || locking || !vault.isUnlocked() ||
       releaseSession !== proof.session ||
       adapter !== currentAdapter ||
+      sequence !== adapterSequence ||
+      revision !== vault.getRevision() ||
       pairingGeneration !== proof.generation ||
       archiveGeneration !== proof.archiveEpoch ||
       restoring || connectionTask || pairingOutBusy ||
@@ -878,6 +896,10 @@ async function removeLegacyArchive(password) {
     if (
       !storedSettings ||
       storedSettings.legacyMigrationVerified !== true ||
+      storedSettings.syncEnabled !== true ||
+      !storedSettings.app ||
+      ['owner', 'repo', 'branch', 'token'].some(key =>
+        storedSettings.github?.[key] !== settings[key]) ||
       !vault.getData()
     ) {
       throw new Error(
@@ -891,6 +913,11 @@ async function removeLegacyArchive(password) {
       const status = vault.getStorageStatus();
 
       if (
+        !deviceBox ||
+        localStorage.getItem(vault.KEYS.device) !== deviceBox ||
+        localStorage.getItem(vault.KEYS.vault) !== storedEnvelope ||
+        JSON.stringify(vault.getEnvelope()) !== storedEnvelope ||
+        status.requestedRevision !== revision ||
         status.pending !== false ||
         status.lastError !== null ||
         !Number.isInteger(status.requestedRevision) ||
@@ -955,6 +982,7 @@ async function cleanupLegacyStorageInternal() {
 }
 
 async function saveChartCache(chartCache) {
+  adapterSequence++;
   if (connectionTask) await connectionTask.catch(() => {});
   if (!active || !adapter) return;
   try {
@@ -966,6 +994,7 @@ async function saveChartCache(chartCache) {
 }
 
 async function save(snapshot, {dataChanged = true} = {}) {
+  adapterSequence++;
   // Bewaar de snapshot ook bij een mislukte bestemmingswijziging; gebruik
   // steeds de daadwerkelijk geïnstalleerde configuratie ná de overgang.
   if (connectionTask) await connectionTask.catch(() => {});
@@ -1063,6 +1092,11 @@ const runtime = Object.freeze({
   cleanupLegacyStorage,
   archiveLegacyStorage,
   hasVerifiedLegacyArchive,
+  archiveReference() {
+    if (!hasVerifiedLegacyArchive()) return null;
+    const { destination, receipt } = verifiedArchiveReceipt;
+    return { ...destination, path: receipt.path, sha: receipt.sha };
+  },
   removeLegacyArchive,
   isLegacyMigrationVerified: () => active && deviceSettings.legacyMigrationVerified === true,
   getInfo,
@@ -1108,7 +1142,7 @@ async function verifyArchiveFile() {
     if (
       active ||
       hasLocalCoreVault() ||
-      !window.CryptoPortfolioLegacy.legacyRecoveryRequired()
+      !canRecoverArchive()
     ) {
       throw new Error(
         'Archiefherstel is in deze toestand niet toegestaan.'
@@ -1178,11 +1212,13 @@ async function verifyArchiveFile() {
   $('#core-gate-error').textContent = '';
 }
 async function restoreArchiveFile() {
+  const generation = pairingGeneration;
+  const controller = navigator.serviceWorker?.controller;
   const assertRecoveryAllowed = () => {
     if (
       active ||
       hasLocalCoreVault() ||
-      !window.CryptoPortfolioLegacy.legacyRecoveryRequired()
+      !canRecoverArchive()
     ) {
       throw new Error(
         'Archiefherstel is in deze toestand niet toegestaan.'
@@ -1252,6 +1288,8 @@ async function restoreArchiveFile() {
       assertRecoveryAllowed();
 
       if (
+        !controller || navigator.serviceWorker?.controller !== controller ||
+        generation !== pairingGeneration ||
         !recoverySession ||
         releaseSession !== recoverySession ||
         !result?.isConnected ||
@@ -1282,6 +1320,10 @@ async function restoreArchiveFile() {
 
     $('#core-gate-error').textContent = '';
 
+    // Een schoon profiel bood ook lege setup aan. Na herstel eerst herladen.
+    for (const control of document.querySelectorAll('#core-gate [data-core-action]')) {
+      if (control.dataset.coreAction !== 'restore-archive') control.disabled = true;
+    }
     fileInput.disabled = true;
 
     const button = $(

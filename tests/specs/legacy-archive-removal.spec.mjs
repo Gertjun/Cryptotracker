@@ -920,3 +920,67 @@ test('werkelijke browserquota: archivering maakt opslagruimte vrij',
     }
   }
 );
+for (const [key,value] of [['cpt:vault',null],['cpt:vault','{}'],['cpt:device',null],['cpt:device','{}']]) {
+  test('verwijdering stopt bij externe wijziging '+key+' '+value, async ({page}) => {
+    await prepareApp(page);
+    const before = await readLegacy(page);
+    await archiveStorage(page);
+    const rejected = await page.evaluate(async ({key,value,password}) => {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key,value);
+      try { await window.PWACoreV1.runtime.removeLegacyArchive(password); }
+      catch (error) { return error.message; }
+    }, {key,value,password});
+    expect(rejected).toMatch(/Core/);
+    expect(await readLegacy(page)).toEqual(before);
+    expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(value);
+  });
+}
+
+for (const change of ['vault','save','sync','lock','connection','update']) {
+  test('laatste externe verificatie tijdens '+change, async ({page}) => {
+    const {archiveWrites,files} = await prepareApp(page);
+    const before = await readLegacy(page);
+    await archiveStorage(page);
+    const ref = await page.evaluate(() => window.PWACoreV1.runtime.archiveReference());
+    expect(ref.path).toBe(archiveWrites[0].path);
+    expect(ref.sha).toBe(files.get(ref.path).sha);
+    const result = await page.evaluate(async ({change,password}) => {
+      const {runtime,vault} = window.PWACoreV1;
+      const fetchOriginal = window.fetch;
+      let reads = 0;
+      let saved;
+      window.fetch = async (...args) => {
+        const response = await fetchOriginal(...args);
+        if (decodeURIComponent(String(args[0])).includes('Archive/Cryptotracker/') && ++reads === 2) {
+          if (change === 'vault') localStorage.removeItem('cpt:vault');
+          if (change === 'save') saved = runtime.saveChartCache({synthetic:true});
+          if (change === 'sync') await runtime.syncNow(false);
+          if (change === 'lock') await runtime.lock();
+          if (change === 'update') updReady = true;
+          if (change === 'connection') {
+            try { await runtime.updateGitHub({owner:'synthetic',repo:'other',token:'synthetic'}); }
+            catch (error) {
+              if (!error.message.includes('koppelhandeling')) throw error;
+              // De geweigerde wijziging heeft geen effect op de geldige bestemming.
+              return response;
+            }
+            throw new Error('Bestemmingswijziging niet geweigerd');
+          }
+        }
+        return response;
+      };
+      let removed = false;
+      try { removed = (await runtime.removeLegacyArchive(password)).removed; }
+      catch { /* controleer de feitelijke opslag hieronder */ }
+      finally { window.fetch = fetchOriginal; }
+      await saved;
+      return {reads,removed,saved:change === 'save' &&
+        (await vault.getDeviceSettings()).app.chartCache.synthetic};
+    }, {change,password});
+    expect(result.reads).toBe(2);
+    expect(result.removed).toBe(change === 'connection');
+    if (change !== 'connection') expect(await readLegacy(page)).toEqual(before);
+    if (change === 'save') expect(result.saved).toBe(true);
+  });
+}

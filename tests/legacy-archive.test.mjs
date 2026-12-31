@@ -2307,3 +2307,32 @@ test('archive update guard rejects redundant worker',
     assert.throws(guard, /Vernieuw eerst/);
   }
 );
+for (const failedKey of ['cpt.lock','cpt.vcharts','cpt.vault']) {
+  test('empty profile resumes after quota failure at '+failedKey, async () => {
+    const f = await createRestoreFixture();
+    f.local.delete('cpt.lock');
+    f.failOn(failedKey);
+    await assert.rejects(f.restore(), /niet volledig/);
+    assert.equal(f.local.has('cpt.vault'), false);
+    f.failOn(null);
+    await f.restore();
+    assert.deepEqual(f.writes, ['cpt.lock','cpt.vcharts','cpt.vault']);
+    for (const [key,value] of Object.entries(f.values)) assert.equal(f.local.get(key),value);
+  });
+}
+
+test('disappearing lock cannot switch restore to empty profile', async () => {
+  const f = await createRestoreFixture();
+  await assert.rejects(f.restore(undefined, undefined, async () => {
+    f.local.delete('cpt.lock');
+    return true;
+  }), /gewijzigd/);
+  assert.deepEqual(f.writes, []);
+});
+
+test('empty profile requires positive window confirmation', async () => {
+  const f = await createRestoreFixture();
+  f.local.delete('cpt.lock');
+  await assert.rejects(f.restore(undefined, undefined, async () => false), /venstercontrole/);
+  assert.deepEqual(f.writes, []);
+});

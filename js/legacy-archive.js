@@ -483,6 +483,9 @@ export async function uploadLegacyArchive(
   );
 
   assertAuthorized();
+  if (new TextEncoder().encode(prepared.text).byteLength > 16 * 1024 * 1024) {
+    throw new Error('Het archief overschrijdt de herstelgrens van 16 MiB.');
+  }
   const path = createLegacyArchivePath();
   const client = createArchiveClient(path);
 
@@ -824,6 +827,7 @@ export async function restoreLegacyArchive(
 
   assertAuthorized();
 
+  const initial = LEGACY_KEYS.map(key => storage.getItem(key));
   const candidate = structuredClone(archive);
 
   await verifyLegacyRecovery(
@@ -839,14 +843,20 @@ export async function restoreLegacyArchive(
     ])
   );
 
-  await assertSingleWindow();
+  if (await assertSingleWindow() !== true) {
+    throw new Error('De venstercontrole kon niet worden bevestigd.');
+  }
   assertAuthorized();
 
   const lock = values.get('cpt.lock');
   const vault = values.get('cpt.vault');
   const charts = values.get('cpt.vcharts');
 
-  if (storage.getItem('cpt.lock') !== lock) {
+  if (LEGACY_KEYS.some((key, index) => storage.getItem(key) !== initial[index])) {
+    throw new Error('De lokale opslag is tijdens het herstel gewijzigd.');
+  }
+  const fresh = storage.getItem('cpt.lock') === null;
+  if (!fresh && storage.getItem('cpt.lock') !== lock) {
     throw new Error(
       'De lokale sleutelgegevens komen niet overeen met het archief.'
     );
@@ -862,7 +872,7 @@ export async function restoreLegacyArchive(
 
   if (
     existingCharts !== null &&
-    existingCharts !== charts
+    (fresh || existingCharts !== charts)
   ) {
     throw new Error(
       'Er bestaat al een afwijkende lokale grafiekcache.'
@@ -870,6 +880,16 @@ export async function restoreLegacyArchive(
   }
 
   try {
+    // Schrijf de lock eerst. Bij uitval blijft de app in herstelmodus.
+    if (fresh) {
+      storage.setItem('cpt.lock', lock);
+      assertAuthorized();
+      if (storage.getItem('cpt.lock') !== lock ||
+          storage.getItem('cpt.vault') !== null ||
+          storage.getItem('cpt.vcharts') !== null) {
+        throw new Error('De lokale opslag is gewijzigd.');
+      }
+    }
     if (existingCharts === null) {
       storage.setItem('cpt.vcharts', charts);
     }

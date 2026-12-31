@@ -452,3 +452,41 @@ for (const entry of archive.entries) {
 expect(unlocked['cpt:vault']).toBeUndefined();
   }
 );
+test('leeg profiel herstelt offline met originele sleutelmetadata', async ({page, browser}) => {
+  const archive = await prepareRecovery(page);
+  const target = await browser.newContext();
+  try {
+    const fresh = await target.newPage();
+    const requests = [];
+    await target.route('https://api.github.com/**', route => {
+      requests.push(route.request().method());
+      return route.abort();
+    });
+    await fresh.goto('/index.html');
+    await fresh.evaluate(() => navigator.serviceWorker.register('/sw.js'));
+    await expect.poll(() => fresh.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await fresh.getByText('Oud versleuteld archief herstellen', {exact:true}).click();
+    await target.setOffline(true);
+    await selectArchive(fresh, archive);
+    await fresh.locator('#core-archive-password').fill(password);
+    fresh.once('dialog', dialog => dialog.accept());
+    await fresh.locator('[data-core-action=restore-archive]').click();
+    await expect(fresh.locator('#core-archive-result')).toContainText('is hersteld');
+    await fresh.reload();
+    const stored = await readStorage(fresh);
+    for (const {key,value} of archive.entries) expect(stored[key]).toBe(value);
+    expect(stored['cpt:vault']).toBeUndefined();
+    expect(requests).toEqual([]);
+  } finally { await target.close(); }
+});
+
+test('wachtende update blokkeert herstel vóór alle writes', async ({page}) => {
+  await prepareRestorableArchive(page);
+  const before = await readStorage(page);
+  await page.evaluate(() => { updReady = true; });
+  await page.locator('#core-archive-password').fill(password);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-core-action=restore-archive]').click();
+  await expect(page.locator('#core-gate-error')).toContainText('Vernieuw');
+  expect(await readStorage(page)).toEqual(before);
+});
