@@ -22,6 +22,7 @@ const PRECACHE = [
   "js/core/runtime.js",
   "js/config.js",
   "js/payload-validation.js",
+  "js/legacy-archive.js",
   "core-manifest.json",
   "pwa-core.lock.json",
   "css/base.css",

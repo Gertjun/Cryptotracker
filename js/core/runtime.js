@@ -840,6 +840,7 @@ const runtime = Object.freeze({
   save,
   saveChartCache,
   cleanupLegacyStorage,
+  archiveLegacyStorage,
   isLegacyMigrationVerified: () => active && deviceSettings.legacyMigrationVerified === true,
   getInfo,
   getSyncInfo,
