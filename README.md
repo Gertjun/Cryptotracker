@@ -54,21 +54,25 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt 28 december 2026. **Gepubliceerd: v5.8.0** met PWA-Core v1.6.0 (PR #105).
+Bijgewerkt 31 december 2026. **Gepubliceerd: v5.8.1** met PWA-Core v1.6.1 (PR #115, D91).
 
-**Kandidaat v5.8.1, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.1 herstelt gegevensverlies bij een wachtwoordwijziging terwijl er nog een opslag loopt (D91). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk. Opnieuw koppelen is niet nodig; werk na publicatie wel alle apparaten bij.
+**Onderhoudskandidaat W70 – nog niet gepubliceerd:** veilige archivering van oude versleutelde opslag om lokale opslagruimte vrij te maken (D92).
 
-- **Getest:** de nieuwe browsertest faalt met Core v1.6.0 en slaagt met v1.6.1. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
-- **Nog niet getest:** echte iPhone, iPad en Windows, en synchroniseren tussen echte apparaten.
-- **Tot de update op een apparaat staat:** wijzig het wachtwoord alleen online en houd de app open tot de synchronisatie is geslaagd.
+De nieuwe functionaliteit maakt het mogelijk de oude versleutelde kluis en grafiekcache gecontroleerd te archiveren in de bestaande private synchronisatierepository. Lokale verwijdering vereist afzonderlijke bevestiging en hernieuwde verificatie van het archief.
 
-De bewijzen van v5.8.0 staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md), oudere in de [CHANGELOG](CHANGELOG.md), resterende wensen in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
+- **Getest:** 197/197 unittests op de voorafgaande implementatiecommit en 34/34 gerichte verwijderingsbrowsertests op de huidige implementatiecommit, inclusief de werkelijke Chromium-opslaglimiet. Alle archiveringstests gebruiken synthetische gegevens.
+- **Ongewijzigd:** PWA-Core v1.6.1, financiële berekeningen, gegevensschema, actieve synchronisatie en app-identiteit.
+- **Acceptatie:** de definitieve technische beoordeling, volledige CI, centrale veiligheidsbeoordeling en fysieke praktijkacceptatie staan nog open. Zie W70 in de ROADMAP.
+
+De eerdere bewijzen staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md) en de [CHANGELOG](CHANGELOG.md). De resterende werkzaamheden staan uitsluitend in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.
 - De bescherming met de gegevensversie (D32) werkt alleen op apparaten met 3.19.0 of nieuwer. Werk alle apparaten bij voordat `DATA_V` ooit omhoog gaat.
 - De app draait bewust niet op het PWA-template, wel op PWA-Core (D36).
 - Controleer bij een screenshot met een "bug" eerst het versienummer in Instellingen: een oude versie uit de cache was eerder de oorzaak.
+- Werk alle apparaten bij naar v5.8.1 of nieuwer voordat je het wachtwoord wijzigt. Opnieuw koppelen is voor deze Core-update niet nodig.
+
 
 ## Koersen
 

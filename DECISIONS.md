@@ -525,3 +525,27 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 - **Besluit:** neem de officiële onderhoudsversie v1.6.1 over in een eigen distributie-PR. De opdrachtgever koos op 28 december 2026 voor voorbereiding; merge en publicatie vragen apart akkoord.
 - **Waarom:** in v1.6.0 kan een wachtwoordwijziging tijdens een lopende opslag nieuwe gegevens met oude overschrijven. De onderhoudsversie wijzigt alleen `js/core/vault-factory.js`.
 - **Niet gekozen:** overstap naar de nieuwste Core-reeks, omdat die meer wijzigt dan deze reparatie; een lokale aanpassing van het Core-bestand. D85 en D88 blijven gelden.
+
+### D92 – Geverifieerde archivering van oude versleutelde opslag (31 december 2026)
+
+**Aanleiding:** de gedeelde localStorage-limiet kan synchronisatie blokkeren wanneer zowel de oude versleutelde kluis als de actieve Core-kluis lokaal aanwezig zijn.
+
+**Besluit:** D59 wordt uitsluitend aangevuld en gedeeltelijk vervangen voor de permanente lokale bewaring van `cpt.vault` en `cpt.vcharts`. Deze mogen na afzonderlijke gebruikersbevestiging worden verwijderd wanneer een volledig, gecontroleerd en herstelbaar versleuteld archief beschikbaar is.
+
+- Archivering vindt uitsluitend plaats in de bestaande private synchronisatierepository, onder `Archive/Cryptotracker/`, met een unieke bestandsnaam en zonder overschrijving.
+- Het archief bevat de oorspronkelijke versleutelde kluis, grafiekcache en bijbehorende sleutelmetadata.
+- Beide versleutelde onderdelen worden afzonderlijk gecontroleerd met het bestaande herstelwachtwoord. De bestaande cryptografische functies blijven leidend.
+- Archivering en lokale verwijdering zijn afzonderlijke handelingen.
+- Verwijdering vereist een opnieuw gecontroleerd extern archief, ongewijzigde lokale brongegevens, een geldige sessie, bevestigde Core-opslag, geen andere appvensters en geen bekende wachtende appupdate.
+- `cpt.lock` en alle Core-opslagsleutels blijven behouden.
+- Bij ontbrekend bewijs, opslagfouten, conflicten of ongeldige sessies wordt verwijdering geblokkeerd.
+- Herstel vanuit een lokaal archiefbestand is offline mogelijk bij passende bestaande sleutelmetadata en afwezigheid van een actieve Core-kluis. Bestaande afwijkende gegevens worden niet overschreven.
+- PWA-Core v1.6.1, het actieve synchronisatiepad, het gegevensschema, de financiële berekeningen en de app-identiteit blijven ongewijzigd.
+
+**Autorisatie:** issue #116, comments 8248542432 en 8248951997; Governance-reservering A-CPT-ARCHIVE, comment 8248989493.
+
+**Technisch bewijs:** commit `dffa7d34298c1c8ec5d9cd11e7b55da2986cecc9`, tree `f8608350a92bfa9fcb215212a8c072685e0d2d31`. De 34 gerichte verwijderingsbrowsertests zijn geslaagd, inclusief twee tests met de werkelijke Chromium-opslaglimiet.
+
+**Beperkingen:** het restrisico van een oud appvenster dat na de venstercontrole wordt geopend, vereist centrale beoordeling. Een eerder mislukte Core-opslaghandeling blijft een blokkade. De fysieke praktijkacceptatie en definitieve releasevalidatie staan nog open.
+
+Dit afzonderlijk geautoriseerde onderhoud heropent de functionele roadmap uit D88 niet. Het besluit vormt geen toestemming voor merge, publicatie of verwijdering van productiegegevens.

@@ -3,10 +3,10 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 28 december 2026 · gepubliceerd 5.8.0 · kandidaat 5.8.1 (niet gepubliceerd) · eerdere functionele roadmap afgesloten; onderhoudsprogramma afzonderlijk
+Bijgewerkt: 31 december 2026 · gepubliceerd 5.8.1 · onderhoudskandidaat W70 in ontwikkeling · eerdere functionele roadmap afgesloten
 
 **Zo werkt deze lijst**
-- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W70.
+- Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W71.
 - Wordt een punt gebouwd of afgerond, dan verdwijnt het hier (`python3 tools/wish.py W3`). In de [changelog](CHANGELOG.md) staat dan bij die versie "(wens W3)", zodat je kunt terugvinden wat ervan is geworden.
 
 ---
@@ -146,3 +146,28 @@ Een plaatje van je verdeling en je rendement in procenten, zonder bedragen, om t
 
 - **Melding bij een prijsalert terwijl de app dicht is:** daarvoor is een eigen server nodig, en die heeft GitHub Pages niet.
 - **Automatisch transacties ophalen bij exchanges:** daarvoor zou de app geheime API-sleutels moeten beheren en afhankelijk zijn van exchange-API's. Dat past niet bij de statische, client-side architectuur.
+
+## Afzonderlijk geautoriseerd onderhoud
+
+### W70 – Veilige archivering van oude versleutelde opslag
+
+**Aanleiding:** synchronisatie kan worden geblokkeerd door de gedeelde localStorage-limiet.
+
+**Besluit:** D92, issue #116, Governance-reservering A-CPT-ARCHIVE.
+
+**Status:** implementatie lokaal uitgevoerd; technische eindacceptatie en publicatie open.
+
+- [x] Versleutelde archivering in een afzonderlijk archiefpad.
+- [x] Controle van herstelbaarheid en externe archiefintegriteit.
+- [x] Afzonderlijk bevestigde lokale verwijdering.
+- [x] Offline herstel vanuit een archiefbestand.
+- [x] Bescherming van de actieve Core-kluis.
+- [x] Venster- en updatecontroles.
+- [x] Gerichte browsertests: 34/34 PASS, inclusief de werkelijke browseropslaglimiet.
+- [ ] Centrale beoordeling van het resterende risico met oude appvensters.
+- [ ] Beoordeling van de incidentele synchronisatietestfout.
+- [ ] Beoordeling van de syntaxprocedureafwijking en afhankelijkheidswaarschuwing.
+- [ ] Definitieve releasekandidaat, volledige CI en onafhankelijke beoordeling.
+- [ ] Formele acceptatie, afzonderlijke publicatietoestemming en fysieke praktijktests.
+
+De bestaande Core-pin, financiële berekeningen, het gegevensschema en het actieve synchronisatiepad blijven ongewijzigd. Dit onderhoud heropent de afgesloten functionele roadmap niet.
