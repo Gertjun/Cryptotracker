@@ -221,9 +221,24 @@ for (const entry of snapshot) {
   let raw;
 
   try {
-    const lock = JSON.parse(values.get('cpt.lock'));
-    const vault = JSON.parse(values.get('cpt.vault'));
-    const charts = JSON.parse(values.get('cpt.vcharts'));
+
+const parseOriginal = (key) => {
+  const original = values.get(key);
+  const parsed = JSON.parse(original);
+
+  if (JSON.stringify(parsed) !== original) {
+    throw new Error(
+      'De oorspronkelijke opslag heeft een afwijkend JSON-formaat.'
+    );
+  }
+
+  return parsed;
+};
+
+const lock = parseOriginal('cpt.lock');
+const vault = parseOriginal('cpt.vault');
+const charts = parseOriginal('cpt.vcharts');
+
 
 validateLegacyMetadata(lock, vault, charts);
 
@@ -492,6 +507,21 @@ export async function uploadLegacyArchive(
     }
   }
 
+
+if ((await client.checkRepo())?.private !== true) {
+  throw new Error(
+    'De archiefbestemming is niet meer private.'
+  );
+}
+
+for (const entry of prepared.archive.entries) {
+  if (storage.getItem(entry.key) !== entry.value) {
+    throw new Error(
+      'De oude opslag is vóór de upload gewijzigd.'
+    );
+  }
+}
+
   const sha = await client.putFile(
     prepared.archive,
     undefined,
@@ -525,6 +555,21 @@ export async function uploadLegacyArchive(
       );
     }
   }
+
+
+if ((await client.checkRepo())?.private !== true) {
+  throw new Error(
+    'De archiefbestemming is niet meer private.'
+  );
+}
+
+for (const entry of prepared.archive.entries) {
+  if (storage.getItem(entry.key) !== entry.value) {
+    throw new Error(
+      'De oude opslag is tijdens de archivering gewijzigd.'
+    );
+  }
+}
 
   return Object.freeze({
     path,

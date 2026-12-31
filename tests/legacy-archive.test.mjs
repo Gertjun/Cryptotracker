@@ -998,7 +998,7 @@ test('archive upload succeeds with verified readback', async () => {
 
   assert.equal(result.verified, true);
   assert.equal(result.sha, 'a'.repeat(40));
-  assert.equal(mock.calls.checkRepo, 1);
+  assert.equal(mock.calls.checkRepo, 3);
   assert.equal(mock.calls.putFile, 1);
   assert.equal(mock.calls.getText, 2);
 
@@ -1277,4 +1277,97 @@ test('Core archive client rejects missing SHA on update conflict', async (t) => 
   );
 
   assert.equal(requests, 1);
+});
+
+
+test('recovery rejects duplicate JSON fields', async () => {
+  const values = await createEncryptedStorage();
+
+  values['cpt.vault'] =
+    '{"iv":"synthetic-hidden-value",' +
+    values['cpt.vault'].slice(1);
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects noncanonical JSON storage', async () => {
+  const values = await createEncryptedStorage();
+
+  values['cpt.vault'] = JSON.stringify(
+    JSON.parse(values['cpt.vault']),
+    null,
+    2
+  );
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('archive upload rejects privacy change before upload', async () => {
+  const values = await createEncryptedStorage();
+  const mock = createMockArchiveClient();
+
+  let checks = 0;
+
+  mock.client.checkRepo = async () => ({
+    private: ++checks === 1,
+  });
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      createStorage(values),
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client
+    ),
+    /niet meer private/
+  );
+
+  assert.equal(mock.calls.putFile, 0);
+});
+
+test('archive upload rejects privacy change after upload', async () => {
+  const values = await createEncryptedStorage();
+  const original = { ...values };
+  const mock = createMockArchiveClient();
+
+  let checks = 0;
+
+  mock.client.checkRepo = async () => ({
+    private: ++checks < 3,
+  });
+
+  await assert.rejects(
+    uploadLegacyArchive(
+      createStorage(values),
+      testPassword,
+      testLegacyCrypto,
+      () => mock.client
+    ),
+    /niet meer private/
+  );
+
+  assert.equal(mock.calls.putFile, 1);
+  assert.deepEqual(values, original);
 });
