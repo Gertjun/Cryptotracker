@@ -4073,6 +4073,31 @@ window.CryptoPortfolioLegacy=Object.freeze({
     );
   },
 
+  restoreLegacyArchive: async (
+  archive,
+  password,
+  assertAuthorized
+) => {
+  const {
+    restoreLegacyArchive,
+    assertSingleArchiveWindow
+  } = await import('./js/legacy-archive.js');
+
+  return restoreLegacyArchive(
+    localStorage,
+    archive,
+    password,
+    {
+      kdfRounds,
+      deriveKey,
+      b64ToBuf,
+      aesDec,
+      importAes
+    },
+    assertAuthorized,
+    assertSingleArchiveWindow
+  );
+},
   verifyLegacyArchive: async (archive, password) => {
     const { verifyLegacyRecovery } =
       await import('./js/legacy-archive.js');

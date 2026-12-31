@@ -151,6 +151,15 @@ function setupScreen(error = '') {
             </button>
               <p id="core-archive-result"
               class="hint" role="status"></p>
+              <button class="btn sec" type="button"
+               data-core-action="restore-archive">
+               Archief herstellen
+              </button>
+              <p class="hint">
+               Voor herstel moet je het oude kluiswachtwoord
+               opnieuw invoeren. Bestaande gegevens worden
+               niet overschreven.
+              </p>
           </div>
         </details>` : ''}
       <button class="btn sec" type="button" data-core-action="import">Bestaande Core-kluis van GitHub openen</button>
@@ -1013,8 +1022,129 @@ async function verifyArchiveFile() {
 
   $('#core-gate-error').textContent = '';
 }
+async function restoreArchiveFile() {
+  const assertRecoveryAllowed = () => {
+    if (
+      active ||
+      hasLocalCoreVault() ||
+      !window.CryptoPortfolioLegacy.legacyRecoveryRequired()
+    ) {
+      throw new Error(
+        'Archiefherstel is in deze toestand niet toegestaan.'
+      );
+    }
+  };
+
+  assertRecoveryAllowed();
+
+  const fileInput = $('#core-archive-file');
+  const passwordInput = $('#core-archive-password');
+  const result = $('#core-archive-result');
+
+  const file = fileInput?.files?.[0];
+  const password = passwordInput?.value || '';
+
+  if (result) result.textContent = '';
+  if (passwordInput) passwordInput.value = '';
+
+  if (!file || !password) {
+    throw new Error(
+      'Selecteer het archief en voer het oude kluiswachtwoord in.'
+    );
+  }
+
+  if (file.size === 0 || file.size > 16 * 1024 * 1024) {
+    throw new Error(
+      'Het archiefbestand is leeg of te groot.'
+    );
+  }
+
+  let archive;
+
+  try {
+    archive = JSON.parse(await file.text());
+  } catch {
+    throw new Error('Ongeldig archiefbestand.');
+  }
+
+  assertRecoveryAllowed();
+
+  await window.CryptoPortfolioLegacy.verifyLegacyArchive(
+    archive,
+    password
+  );
+
+  assertRecoveryAllowed();
+
+  if (!confirm(
+    'Wil je de oude versleutelde kluis en grafiekcache ' +
+    'terugplaatsen op dit apparaat? ' +
+    'Bestaande gegevens worden niet overschreven.'
+  )) {
+    return;
+  }
+
+  if (releaseSession || sessionTask) {
+    throw new Error('Er is al een andere sessie actief.');
+  }
+
+  await acquireSession();
+
+  const recoverySession = releaseSession;
+
+  try {
+    const assertAuthorized = () => {
+      assertRecoveryAllowed();
+
+      if (
+        !recoverySession ||
+        releaseSession !== recoverySession ||
+        !result?.isConnected ||
+        fileInput.files?.[0] !== file
+      ) {
+        throw new Error(
+          'De herstelsessie is niet meer geldig.'
+        );
+      }
+    };
+
+    assertAuthorized();
+
+    const restored =
+      await window.CryptoPortfolioLegacy.restoreLegacyArchive(
+        archive,
+        password,
+        assertAuthorized
+      );
+
+    if (restored?.restored !== true) {
+      throw new Error('Het herstel is niet bevestigd.');
+    }
+
+    result.textContent =
+      'De oude versleutelde kluis is hersteld. ' +
+      'Herlaad de app om verder te gaan.';
+
+    $('#core-gate-error').textContent = '';
+
+    fileInput.disabled = true;
+
+    const button = $(
+      '[data-core-action="restore-archive"]'
+    );
+
+    if (button) button.hidden = true;
+
+  } finally {
+  if (releaseSession === recoverySession) {
+    releaseSession = null;
+    await recoverySession?.();
+  }
+  }
+}
 async function handleAction(action) {
   if (action === 'verify-archive') return verifyArchiveFile();
+  if (action === 'restore-archive') return restoreArchiveFile();
   if (action === 'invalid-recovery') return exportInvalidRecovery();
   if (action === 'migrate') return createFromLegacy();
   if (action === 'confirm-migrate') return confirmLegacyMigration();
