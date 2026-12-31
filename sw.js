@@ -101,3 +101,50 @@ self.addEventListener('fetch', e => {
     return res;
   })());
 });
+// App-specific window check for legacy archive operations.
+self.addEventListener('message', e => {
+  if (e.data?.type !== 'CPT_ARCHIVE_CHECK_WINDOWS') return;
+
+  const port = e.ports?.[0];
+  if (!port) return;
+
+  e.waitUntil((async () => {
+    try {
+      const source = e.source;
+      const scope = self.registration.scope;
+
+      if (
+        !source?.id ||
+        !source.url?.startsWith(scope)
+      ) {
+        throw new Error('Invalid requesting client');
+      }
+
+      const windows = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+
+      const ownWindows = windows.filter(
+        client => client.url.startsWith(scope)
+      );
+
+      const requesterPresent = ownWindows.some(
+        client => client.id === source.id
+      );
+
+      port.postMessage({
+        type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+        ok: requesterPresent,
+        otherWindows: ownWindows.filter(
+          client => client.id !== source.id
+        ).length,
+      });
+    } catch {
+      port.postMessage({
+        type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+        ok: false,
+      });
+    }
+  })());
+});

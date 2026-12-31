@@ -1,3 +1,4 @@
+import { assertSingleArchiveWindow } from '../js/legacy-archive.js';
 import { revalidateLegacyArchive } from '../js/legacy-archive.js';
 import { createClient } from '../js/core/github.js';
 import {
@@ -1572,5 +1573,132 @@ test('archive revalidation rejects wrong password', async () => {
       () => mock.client,
       () => {}
     )
+  );
+});
+function createWindowCheckWorker(result) {
+  return {
+    controller: {
+      postMessage(message, ports) {
+        assert.equal(
+          message.type,
+          'CPT_ARCHIVE_CHECK_WINDOWS'
+        );
+
+        ports[0].postMessage(result);
+        ports[0].close();
+      },
+    },
+  };
+}
+
+test('window check accepts single app window', async () => {
+  const worker = createWindowCheckWorker({
+    type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+    ok: true,
+    otherWindows: 0,
+  });
+
+  assert.equal(
+    await assertSingleArchiveWindow(worker),
+    true
+  );
+});
+
+test('window check rejects other app windows', async () => {
+  const worker = createWindowCheckWorker({
+    type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+    ok: true,
+    otherWindows: 1,
+  });
+
+  await assert.rejects(
+    () => assertSingleArchiveWindow(worker),
+    /Sluit alle andere/
+  );
+});
+
+test('window check rejects missing controller', async () => {
+  await assert.rejects(
+    () => assertSingleArchiveWindow({}),
+    /niet beschikbaar/
+  );
+});
+
+test('window check rejects failed confirmation', async () => {
+  const worker = createWindowCheckWorker({
+    type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+    ok: false,
+    otherWindows: 0,
+  });
+
+  await assert.rejects(
+    () => assertSingleArchiveWindow(worker),
+    /niet worden bevestigd/
+  );
+});
+
+test('window check rejects invalid window count', async () => {
+  for (const count of [-1, 0.5, '0', null]) {
+    const worker = createWindowCheckWorker({
+      type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+      ok: true,
+      otherWindows: count,
+    });
+
+    await assert.rejects(
+      () => assertSingleArchiveWindow(worker),
+      /niet worden bevestigd/
+    );
+  }
+});
+
+test('window check rejects timeout', async () => {
+  const worker = {
+    controller: {
+      postMessage() {},
+    },
+  };
+
+  await assert.rejects(
+    () => assertSingleArchiveWindow(worker, 20),
+    /reageert niet/
+  );
+});
+
+test('window check rejects controller replacement', async () => {
+  const worker = {
+    controller: {
+      postMessage(message, ports) {
+        worker.controller = {};
+
+        ports[0].postMessage({
+          type: 'CPT_ARCHIVE_WINDOWS_RESULT',
+          ok: true,
+          otherWindows: 0,
+        });
+
+        ports[0].close();
+      },
+    },
+  };
+
+  await assert.rejects(
+    () => assertSingleArchiveWindow(worker),
+    /niet worden bevestigd/
+  );
+});
+
+test('window check rejects communication failure', async () => {
+  const worker = {
+    controller: {
+      postMessage() {
+        throw new Error('Synthetic communication failure');
+      },
+    },
+  };
+
+  await assert.rejects(
+    () => assertSingleArchiveWindow(worker),
+    /niet beschikbaar/
   );
 });

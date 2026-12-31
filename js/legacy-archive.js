@@ -686,3 +686,78 @@ export async function revalidateLegacyArchive(
 
   return Object.freeze(snapshot);
 }
+/**
+ * Check for other Cryptotracker windows.
+ * Fail closed when the service worker cannot confirm.
+ */
+export async function assertSingleArchiveWindow(
+  serviceWorker = globalThis.navigator?.serviceWorker,
+  timeoutMs = 3000
+) {
+  const controller = serviceWorker?.controller;
+
+  if (!controller) {
+    throw new Error(
+      'De controle op andere appvensters is niet beschikbaar.'
+    );
+  }
+
+  const channel = new MessageChannel();
+
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(
+          'De controle op andere appvensters reageert niet.'
+        ));
+      }, timeoutMs);
+
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        resolve(event.data);
+      };
+
+      channel.port1.onmessageerror = () => {
+        clearTimeout(timer);
+        reject(new Error(
+          'De venstercontrole is mislukt.'
+        ));
+      };
+
+      try {
+        controller.postMessage(
+          { type: 'CPT_ARCHIVE_CHECK_WINDOWS' },
+          [channel.port2]
+        );
+      } catch {
+        clearTimeout(timer);
+        reject(new Error(
+          'De venstercontrole is niet beschikbaar.'
+        ));
+      }
+    });
+
+    if (
+      result?.type !== 'CPT_ARCHIVE_WINDOWS_RESULT' ||
+      result.ok !== true ||
+      !Number.isSafeInteger(result.otherWindows) ||
+      result.otherWindows < 0 ||
+      serviceWorker.controller !== controller
+    ) {
+      throw new Error(
+        'De venstercontrole kon niet worden bevestigd.'
+      );
+    }
+
+    if (result.otherWindows !== 0) {
+      throw new Error(
+        'Sluit alle andere Cryptotracker-vensters en probeer opnieuw.'
+      );
+    }
+
+    return true;
+  } finally {
+    channel.port1.close();
+    channel.port2.close();
+  }
+}
