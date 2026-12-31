@@ -1,3 +1,4 @@
+import { restoreLegacyArchive } from '../js/legacy-archive.js';
 import { assertSingleArchiveWindow } from '../js/legacy-archive.js';
 import { revalidateLegacyArchive } from '../js/legacy-archive.js';
 import { createClient } from '../js/core/github.js';
@@ -1701,4 +1702,198 @@ test('window check rejects communication failure', async () => {
     () => assertSingleArchiveWindow(worker),
     /niet beschikbaar/
   );
+});
+async function createRestoreFixture() {
+  const values = await createEncryptedStorage();
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  const local = new Map([
+    ['cpt.lock', values['cpt.lock']],
+    ['other-app', 'unchanged']
+  ]);
+
+  const writes = [];
+  let failKey = null;
+
+  const storage = {
+    getItem(key) {
+      return local.get(key) ?? null;
+    },
+
+    setItem(key, value) {
+      if (key === failKey) {
+        throw new DOMException(
+          'Storage full',
+          'QuotaExceededError'
+        );
+      }
+
+      writes.push(key);
+      local.set(key, value);
+    },
+
+    removeItem() {
+      throw new Error('Unexpected removal');
+    }
+  };
+
+  return {
+    values,
+    archive,
+    local,
+    writes,
+    storage,
+
+    failOn(key) {
+      failKey = key;
+    },
+
+    restore(
+      password = testPassword,
+      authorize = () => {},
+      checkWindow = async () => true
+    ) {
+      return restoreLegacyArchive(
+        storage,
+        archive,
+        password,
+        testLegacyCrypto,
+        authorize,
+        checkWindow
+      );
+    }
+  };
+}
+
+test('restore writes charts before vault', async () => {
+  const f = await createRestoreFixture();
+
+  const result = await f.restore();
+
+  assert.equal(result.restored, true);
+
+  assert.deepEqual(f.writes, [
+    'cpt.vcharts',
+    'cpt.vault'
+  ]);
+
+  for (const [key, value] of Object.entries(f.values)) {
+    assert.equal(f.local.get(key), value);
+  }
+
+  assert.equal(f.local.get('other-app'), 'unchanged');
+});
+
+test('restore rejects incorrect password', async () => {
+  const f = await createRestoreFixture();
+
+  await assert.rejects(f.restore('incorrect'));
+
+  assert.deepEqual(f.writes, []);
+});
+
+test('restore rejects different lock metadata', async () => {
+  const f = await createRestoreFixture();
+
+  f.local.set('cpt.lock', 'different');
+
+  await assert.rejects(f.restore());
+
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.local.get('cpt.lock'), 'different');
+});
+
+test('restore refuses existing vault', async () => {
+  const f = await createRestoreFixture();
+
+  f.local.set('cpt.vault', 'existing');
+
+  await assert.rejects(f.restore());
+
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.local.get('cpt.vault'), 'existing');
+});
+
+test('restore refuses different chart cache', async () => {
+  const f = await createRestoreFixture();
+
+  f.local.set('cpt.vcharts', 'different');
+
+  await assert.rejects(f.restore());
+
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.local.get('cpt.vcharts'), 'different');
+});
+
+test('restore fails safely when chart storage is full', async () => {
+  const f = await createRestoreFixture();
+
+  f.failOn('cpt.vcharts');
+
+  await assert.rejects(f.restore());
+
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.local.has('cpt.vault'), false);
+  assert.equal(f.local.has('cpt.vcharts'), false);
+});
+
+test('partial restore can be retried', async () => {
+  const f = await createRestoreFixture();
+
+  f.failOn('cpt.vault');
+
+  await assert.rejects(f.restore());
+
+  assert.equal(f.local.has('cpt.vault'), false);
+
+  assert.equal(
+    f.local.get('cpt.vcharts'),
+    f.values['cpt.vcharts']
+  );
+
+  f.failOn(null);
+
+  const result = await f.restore();
+
+  assert.equal(result.restored, true);
+
+  assert.deepEqual(f.writes, [
+    'cpt.vcharts',
+    'cpt.vault'
+  ]);
+});
+
+test('restore rejects other open windows', async () => {
+  const f = await createRestoreFixture();
+
+  await assert.rejects(
+    f.restore(
+      testPassword,
+      () => {},
+      async () => {
+        throw new Error('Other window');
+      }
+    )
+  );
+
+  assert.deepEqual(f.writes, []);
+});
+
+test('restore rejects expired authorization', async () => {
+  const f = await createRestoreFixture();
+
+  let calls = 0;
+
+  await assert.rejects(
+    f.restore(testPassword, () => {
+      if (++calls >= 2) {
+        throw new Error('Session expired');
+      }
+    })
+  );
+
+  assert.deepEqual(f.writes, []);
 });

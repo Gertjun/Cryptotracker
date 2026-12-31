@@ -761,3 +761,99 @@ export async function assertSingleArchiveWindow(
     channel.port2.close();
   }
 }
+export async function restoreLegacyArchive(
+  storage,
+  archive,
+  password,
+  legacyCrypto,
+  assertAuthorized,
+  assertSingleWindow
+) {
+  if (
+    typeof assertAuthorized !== 'function' ||
+    typeof assertSingleWindow !== 'function'
+  ) {
+    throw new Error('De herstelbeveiliging ontbreekt.');
+  }
+
+  assertAuthorized();
+
+  const candidate = structuredClone(archive);
+
+  await verifyLegacyRecovery(
+    candidate,
+    password,
+    legacyCrypto
+  );
+
+  const values = new Map(
+    candidate.entries.map(entry => [
+      entry.key,
+      entry.value
+    ])
+  );
+
+  await assertSingleWindow();
+  assertAuthorized();
+
+  const lock = values.get('cpt.lock');
+  const vault = values.get('cpt.vault');
+  const charts = values.get('cpt.vcharts');
+
+  if (storage.getItem('cpt.lock') !== lock) {
+    throw new Error(
+      'De lokale sleutelgegevens komen niet overeen met het archief.'
+    );
+  }
+
+  if (storage.getItem('cpt.vault') !== null) {
+    throw new Error(
+      'Er bestaat al een lokale kluis. Deze wordt niet overschreven.'
+    );
+  }
+
+  const existingCharts = storage.getItem('cpt.vcharts');
+
+  if (
+    existingCharts !== null &&
+    existingCharts !== charts
+  ) {
+    throw new Error(
+      'Er bestaat al een afwijkende lokale grafiekcache.'
+    );
+  }
+
+  try {
+    if (existingCharts === null) {
+      storage.setItem('cpt.vcharts', charts);
+    }
+
+    if (
+      storage.getItem('cpt.vcharts') !== charts ||
+      storage.getItem('cpt.lock') !== lock ||
+      storage.getItem('cpt.vault') !== null
+    ) {
+      throw new Error('De lokale opslag is gewijzigd.');
+    }
+
+    assertAuthorized();
+
+    storage.setItem('cpt.vault', vault);
+
+    if (
+      storage.getItem('cpt.vault') !== vault ||
+      storage.getItem('cpt.vcharts') !== charts ||
+      storage.getItem('cpt.lock') !== lock
+    ) {
+      throw new Error('De terugleescontrole is mislukt.');
+    }
+  } catch {
+    throw new Error(
+      'Het herstel kon niet volledig worden bevestigd. ' +
+      'Bewaar het archiefbestand en controleer de lokale opslag. ' +
+      'Er worden geen bestaande gegevens automatisch verwijderd.'
+    );
+  }
+
+  return Object.freeze({ restored: true });
+}
