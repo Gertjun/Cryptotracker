@@ -690,6 +690,52 @@ export async function revalidateLegacyArchive(
  * Check for other Cryptotracker windows.
  * Fail closed when the service worker cannot confirm.
  */
+export async function prepareArchiveUpdateGuard(
+  serviceWorker,
+  isUpdateReady
+) {
+  const controller = serviceWorker?.controller;
+
+  if (
+    !controller ||
+    typeof serviceWorker.getRegistration !== 'function' ||
+    typeof isUpdateReady !== 'function'
+  ) {
+    throw new Error(
+      'De updatecontrole is niet beschikbaar.'
+    );
+  }
+
+  let registration;
+
+  try {
+    registration = await serviceWorker.getRegistration();
+  } catch {
+    throw new Error(
+      'De updatecontrole is mislukt.'
+    );
+  }
+
+  const assertCurrent = () => {
+    if (
+      !registration ||
+      serviceWorker.controller !== controller ||
+      registration.active !== controller ||
+      controller.state !== 'activated' ||
+      registration.installing ||
+      registration.waiting ||
+      isUpdateReady() !== false
+    ) {
+      throw new Error(
+        'Vernieuw eerst de app voordat je lokale opslag verwijdert.'
+      );
+    }
+  };
+
+  assertCurrent();
+
+  return assertCurrent;
+}
 export async function assertSingleArchiveWindow(
   serviceWorker = globalThis.navigator?.serviceWorker,
   timeoutMs = 3000

@@ -29,6 +29,7 @@ let pairingOutBusy = false;
 let pairingGeneration = 0;
 let locking = false;
 let archivingLegacy = false;
+let verifiedArchiveReceipt = null;
 let archiveGeneration = 0;
 let securityOperations = 0;
 
@@ -771,6 +772,7 @@ async function archiveLegacyStorage(password) {
   };
 
   archivingLegacy = true;
+  verifiedArchiveReceipt = null;
 
   try {
     assertAuthorized();
@@ -780,17 +782,146 @@ async function archiveLegacyStorage(password) {
 
     assertAuthorized();
 
-    return await window.CryptoPortfolioLegacy.archiveLegacyStorage(
-      password,
-      path => github.createClient({ ...settings, path }),
-      assertAuthorized
-    );
+          const receipt =
+      await window.CryptoPortfolioLegacy.archiveLegacyStorage(
+        password,
+        path => github.createClient({ ...settings, path }),
+        assertAuthorized
+      );
+
+    assertAuthorized();
+
+    if (receipt?.verified !== true) {
+      throw new Error(
+        'Het archiefbewijs kon niet worden bevestigd.'
+      );
+    }
+
+    verifiedArchiveReceipt = Object.freeze({
+      receipt,
+      session,
+      generation,
+      archiveEpoch,
+      destination: Object.freeze({
+        owner: settings.owner,
+        repo: settings.repo,
+        branch: settings.branch,
+      }),
+    });
+
+    return receipt;
   } finally {
     archivingLegacy = false;
   }
 }
 
+async function removeLegacyArchive(password) {
+  const proof = verifiedArchiveReceipt;
+
+  if (!proof || !active || locking ||
+      !vault.isUnlocked() || !releaseSession || !adapter) {
+    throw new Error(
+      'Archiveer eerst de oude opslag binnen deze kluissessie.'
+    );
+  }
+
+  if (archivingLegacy || restoring || connectionTask ||
+      pairingOutBusy || syncPromise || securityOperations > 0 ||
+      $('#dlg-pair')?.open) {
+    throw new Error('Er loopt al een andere handeling.');
+  }
+
+  const settings = appGithubSettings();
+  const currentAdapter = adapter;
+
+  const assertAuthorized = () => {
+    const current = appGithubSettings();
+
+    if (
+      verifiedArchiveReceipt !== proof ||
+      !active || locking || !vault.isUnlocked() ||
+      releaseSession !== proof.session ||
+      adapter !== currentAdapter ||
+      pairingGeneration !== proof.generation ||
+      archiveGeneration !== proof.archiveEpoch ||
+      restoring || connectionTask || pairingOutBusy ||
+      syncPromise || securityOperations > 0 ||
+      $('#dlg-pair')?.open ||
+      deviceSettings.legacyMigrationVerified !== true ||
+      deviceSettings.syncEnabled !== true ||
+      !settings.token ||
+      current.token !== settings.token ||
+      current.owner !== proof.destination.owner ||
+      current.repo !== proof.destination.repo ||
+      current.branch !== proof.destination.branch
+    ) {
+      throw new Error(
+        'Het archiefbewijs of de kluissessie is niet meer geldig.'
+      );
+    }
+  };
+
+  archivingLegacy = true;
+
+  try {
+    assertAuthorized();
+
+    await adapter.flush();
+    await vault.flush();
+
+    assertAuthorized();
+
+    const storedSettings = await vault.getDeviceSettings();
+
+    assertAuthorized();
+
+    if (
+      !storedSettings ||
+      storedSettings.legacyMigrationVerified !== true ||
+      !vault.getData()
+    ) {
+      throw new Error(
+        'De actieve Core-kluis kon niet worden bevestigd.'
+      );
+    }
+
+    const assertReady = () => {
+      assertAuthorized();
+
+      const status = vault.getStorageStatus();
+
+      if (
+        status.pending !== false ||
+        status.lastError !== null ||
+        !Number.isInteger(status.requestedRevision) ||
+        !Number.isInteger(status.persistedRevision) ||
+        status.requestedRevision !== status.persistedRevision
+      ) {
+        throw new Error(
+          'De Core-opslag is niet volledig bevestigd. ' +
+          'Er worden geen verdere gegevens verwijderd.'
+        );
+      }
+    };
+
+    assertReady();
+
+    return await window.CryptoPortfolioLegacy.removeLegacyArchive(
+      proof.receipt,
+      password,
+      path => github.createClient({ ...settings, path }),
+      assertReady
+    );
+  } finally {
+    verifiedArchiveReceipt = null;
+    archivingLegacy = false;
+  }
+}
 async function cleanupLegacyStorage() {
+  return runSecurityOperation(cleanupLegacyStorageInternal);
+}
+
+async function cleanupLegacyStorageInternal() {
   if (archivingLegacy) {
     throw new Error('Wacht totdat de archivering is afgerond.');
   }
@@ -876,6 +1007,7 @@ function scheduleAutoLock() {
 async function lock() {
   if (!active || locking) return;
   locking = true;
+  verifiedArchiveReceipt = null;
   archiveGeneration++;
   pairingGeneration++;
   $('#dlg-pair')?.close();
@@ -904,11 +1036,34 @@ async function lock() {
   finally { locking = false; unlockScreen(); }
 }
 
+function hasVerifiedLegacyArchive() {
+  const proof = verifiedArchiveReceipt;
+
+  if (!proof || !active || locking ||
+      !vault.isUnlocked() || !releaseSession) {
+    return false;
+  }
+
+  const current = appGithubSettings();
+
+  return (
+    releaseSession === proof.session &&
+    pairingGeneration === proof.generation &&
+    archiveGeneration === proof.archiveEpoch &&
+    deviceSettings.legacyMigrationVerified === true &&
+    deviceSettings.syncEnabled === true &&
+    current.owner === proof.destination.owner &&
+    current.repo === proof.destination.repo &&
+    current.branch === proof.destination.branch
+  );
+}
 const runtime = Object.freeze({
   save,
   saveChartCache,
   cleanupLegacyStorage,
   archiveLegacyStorage,
+  hasVerifiedLegacyArchive,
+  removeLegacyArchive,
   isLegacyMigrationVerified: () => active && deviceSettings.legacyMigrationVerified === true,
   getInfo,
   getSyncInfo,
@@ -1187,7 +1342,8 @@ export async function initialize(coreModules) {
   });
   window.addEventListener('hashchange', receivePairLink);
   window.addEventListener('cpt-legacy-unlocked', () => setupScreen());
-  window.addEventListener('pagehide', () => {
+    window.addEventListener('pagehide', () => {
+    verifiedArchiveReceipt = null;
     pairingGeneration++;
     $('#dlg-pair')?.close();
     if (active) {

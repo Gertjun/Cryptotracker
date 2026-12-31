@@ -2146,3 +2146,164 @@ test('partial removal preserves recovery metadata', async () => {
 
   assert.equal(f.mock.calls.putFile, 1);
 });
+import {
+  prepareArchiveUpdateGuard
+} from '../js/legacy-archive.js';
+
+function createUpdateFixture() {
+  const controller = { state: 'activated' };
+
+  const registration = {
+    active: controller,
+    installing: null,
+    waiting: null
+  };
+
+  const worker = {
+    controller,
+    async getRegistration() {
+      return registration;
+    }
+  };
+
+  let updateReady = false;
+
+  return {
+    worker,
+    controller,
+    registration,
+    isUpdateReady: () => updateReady,
+    setUpdateReady: value => {
+      updateReady = value;
+    }
+  };
+}
+
+test('archive update guard accepts active current worker',
+  async () => {
+    const f = createUpdateFixture();
+
+    const guard = await prepareArchiveUpdateGuard(
+      f.worker, f.isUpdateReady
+    );
+
+    assert.doesNotThrow(guard);
+  }
+);
+
+test('archive update guard rejects available update',
+  async () => {
+    const f = createUpdateFixture();
+
+    f.setUpdateReady(true);
+
+    await assert.rejects(
+      () => prepareArchiveUpdateGuard(
+        f.worker, f.isUpdateReady
+      ),
+      /Vernieuw eerst/
+    );
+  }
+);
+
+test('archive update guard rejects installing worker',
+  async () => {
+    const f = createUpdateFixture();
+
+    f.registration.installing = {};
+
+    await assert.rejects(
+      () => prepareArchiveUpdateGuard(
+        f.worker, f.isUpdateReady
+      ),
+      /Vernieuw eerst/
+    );
+  }
+);
+
+test('archive update guard rejects waiting worker',
+  async () => {
+    const f = createUpdateFixture();
+
+    f.registration.waiting = {};
+
+    await assert.rejects(
+      () => prepareArchiveUpdateGuard(
+        f.worker, f.isUpdateReady
+      ),
+      /Vernieuw eerst/
+    );
+  }
+);
+
+test('archive update guard rejects controller replacement',
+  async () => {
+    const f = createUpdateFixture();
+
+    const guard = await prepareArchiveUpdateGuard(
+      f.worker, f.isUpdateReady
+    );
+
+    f.worker.controller = {
+      state: 'activated'
+    };
+
+    assert.throws(guard, /Vernieuw eerst/);
+  }
+);
+
+test('archive update guard rejects later available update',
+  async () => {
+    const f = createUpdateFixture();
+
+    const guard = await prepareArchiveUpdateGuard(
+      f.worker, f.isUpdateReady
+    );
+
+    f.setUpdateReady(true);
+
+    assert.throws(guard, /Vernieuw eerst/);
+  }
+);
+
+test('archive update guard rejects registration failure',
+  async () => {
+    const f = createUpdateFixture();
+
+    f.worker.getRegistration = async () => {
+      throw new Error('synthetic failure');
+    };
+
+    await assert.rejects(
+      () => prepareArchiveUpdateGuard(
+        f.worker, f.isUpdateReady
+      ),
+      /updatecontrole is mislukt/
+    );
+  }
+);
+
+test('archive update guard rejects missing controller',
+  async () => {
+    await assert.rejects(
+      () => prepareArchiveUpdateGuard(
+        {}, () => false
+      ),
+      /updatecontrole is niet beschikbaar/
+    );
+  }
+);
+
+test('archive update guard rejects redundant worker',
+  async () => {
+    const f = createUpdateFixture();
+
+    const guard = await prepareArchiveUpdateGuard(
+      f.worker, f.isUpdateReady
+    );
+
+    f.controller.state = 'redundant';
+
+    assert.throws(guard, /Vernieuw eerst/);
+  }
+);
