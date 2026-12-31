@@ -1,3 +1,4 @@
+import { verifyLegacyRecovery } from '../js/legacy-archive.js';
 import { validateLegacyContents } from '../js/legacy-archive.js';
 import { buildLegacyArchive } from '../js/legacy-archive.js';
 import test from 'node:test';
@@ -294,5 +295,333 @@ test('validation does not modify or expose contents', () => {
   assert.equal(
     JSON.stringify({ vault, charts }),
     before
+  );
+});
+
+/**
+ * Verify legacy archive recovery without changing app state.
+ * Uses the existing legacy cryptographic functions.
+ */
+const testLegacyCrypto = {
+  kdfRounds(value) {
+    const rounds = value ?? 250000;
+
+    if (![250000, 600000].includes(rounds)) {
+      throw new Error('Unsupported KDF');
+    }
+
+    return rounds;
+  },
+
+  b64ToBuf(value) {
+    return Uint8Array.from(
+      atob(value),
+      (char) => char.charCodeAt(0)
+    );
+  },
+
+  async deriveKey(password, salt, iterations) {
+    const base = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+
+    return crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt,
+        iterations,
+        hash: 'SHA-256',
+      },
+      base,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  },
+
+  importAes(raw) {
+    return crypto.subtle.importKey(
+      'raw',
+      raw,
+      'AES-GCM',
+      false,
+      ['encrypt', 'decrypt']
+    );
+  },
+
+  async aesDec(key, box) {
+    return new Uint8Array(
+      await crypto.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: this.b64ToBuf(box.iv),
+        },
+        key,
+        this.b64ToBuf(box.ct)
+      )
+    );
+  },
+};
+
+const testPassword = 'synthetic-test-password';
+
+async function testEncrypt(key, bytes) {
+  const iv = crypto.getRandomValues(
+    new Uint8Array(12)
+  );
+
+  const ct = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    bytes
+  );
+
+  const toB64 = (value) => Buffer
+    .from(value)
+    .toString('base64');
+
+  return {
+    iv: toB64(iv),
+    ct: toB64(ct),
+  };
+}
+
+async function createEncryptedStorage(
+  iterations = 600000
+) {
+  const encoder = new TextEncoder();
+  const raw = crypto.getRandomValues(
+    new Uint8Array(32)
+  );
+
+  const salt = crypto.getRandomValues(
+    new Uint8Array(16)
+  );
+
+  const key = await testLegacyCrypto.importAes(raw);
+
+  const wrappingKey =
+    await testLegacyCrypto.deriveKey(
+      testPassword,
+      salt,
+      iterations
+    );
+
+  const wrapped = await testEncrypt(
+    wrappingKey,
+    raw
+  );
+
+  const vault = await testEncrypt(
+    key,
+    encoder.encode(JSON.stringify({
+      data: { txs: [], v: 1 },
+      gh: { token: 'synthetic-secret' },
+    }))
+  );
+
+  const charts = await testEncrypt(
+    key,
+    encoder.encode(JSON.stringify({}))
+  );
+
+  raw.fill(0);
+
+  return {
+    'cpt.lock': JSON.stringify({
+      pw: {
+        ...wrapped,
+        salt: Buffer.from(salt).toString('base64'),
+        it: iterations,
+      },
+      pks: [],
+      autoLock: 5,
+    }),
+    'cpt.vault': JSON.stringify(vault),
+    'cpt.vcharts': JSON.stringify(charts),
+  };
+}
+
+test('recovery with 600000 iterations', async () => {
+  const values = await createEncryptedStorage(600000);
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  assert.equal(
+    await verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    true
+  );
+});
+
+test('recovery with 250000 iterations', async () => {
+  const values = await createEncryptedStorage(250000);
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  assert.equal(
+    await verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    true
+  );
+});
+
+test('recovery rejects incorrect password', async () => {
+  const values = await createEncryptedStorage();
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      'incorrect-password',
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects modified archive', async () => {
+  const values = await createEncryptedStorage();
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  archive.entries.find(
+    (entry) => entry.key === 'cpt.vault'
+  ).value = 'modified';
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /integriteitscontrole/
+  );
+});
+
+
+function damageEncryptedValue(value) {
+  const box = JSON.parse(value);
+  const bytes = Buffer.from(box.ct, 'base64');
+
+  bytes[0] ^= 1;
+
+  box.ct = bytes.toString('base64');
+  return JSON.stringify(box);
+}
+
+test('recovery rejects corrupted vault ciphertext', async () => {
+  const values = await createEncryptedStorage();
+
+  values['cpt.vault'] = damageEncryptedValue(
+    values['cpt.vault']
+  );
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects corrupted chart ciphertext', async () => {
+  const values = await createEncryptedStorage();
+
+  values['cpt.vcharts'] = damageEncryptedValue(
+    values['cpt.vcharts']
+  );
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects unsupported KDF settings', async () => {
+  const values = await createEncryptedStorage();
+  const lock = JSON.parse(values['cpt.lock']);
+
+  lock.pw.it = 1000;
+  values['cpt.lock'] = JSON.stringify(lock);
+
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Herstelcontrole mislukt/
+  );
+});
+
+test('recovery rejects duplicate archive entries', async () => {
+  const values = await createEncryptedStorage();
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  archive.entries[2] = {
+    ...archive.entries[1],
+  };
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /integriteitscontrole/
+  );
+});
+
+test('recovery rejects missing archive entries', async () => {
+  const values = await createEncryptedStorage();
+  const archive = await buildLegacyArchive(
+    createStorage(values)
+  );
+
+  archive.entries.pop();
+
+  await assert.rejects(
+    verifyLegacyRecovery(
+      archive,
+      testPassword,
+      testLegacyCrypto
+    ),
+    /Ongeldig herstelarchief/
   );
 });

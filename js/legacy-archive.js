@@ -160,3 +160,112 @@ export function validateLegacyContents(vault, charts) {
 
   return true;
 }
+
+
+/**
+ * Verify legacy archive recovery without changing app state.
+ * Uses the existing legacy cryptographic functions.
+ */
+export async function verifyLegacyRecovery(
+  archive,
+  password,
+  legacyCrypto
+) {
+  if (
+    archive?.format !== ARCHIVE_FORMAT ||
+    archive.version !== ARCHIVE_VERSION ||
+    !Array.isArray(archive.entries) ||
+    archive.entries.length !== LEGACY_KEYS.length
+  ) {
+    throw new Error('Ongeldig herstelarchief.');
+  }
+
+  const values = new Map();
+
+  for (const entry of archive.entries) {
+    if (
+      !entry ||
+      !LEGACY_KEYS.includes(entry.key) ||
+      values.has(entry.key) ||
+      typeof entry.value !== 'string' ||
+      entry.value.length === 0 ||
+      entry.bytes !== new TextEncoder()
+        .encode(entry.value).byteLength ||
+      entry.sha256 !== await sha256Text(entry.value)
+    ) {
+      throw new Error(
+        'De integriteitscontrole van het archief is mislukt.'
+      );
+    }
+
+    values.set(entry.key, entry.value);
+  }
+
+  if (typeof password !== 'string' || !password.length) {
+    throw new Error('Voer het oude herstelwachtwoord in.');
+  }
+
+  let raw;
+
+  try {
+    const lock = JSON.parse(values.get('cpt.lock'));
+    const vault = JSON.parse(values.get('cpt.vault'));
+    const charts = JSON.parse(values.get('cpt.vcharts'));
+
+    const wrapped = lock.pw;
+
+    if (!wrapped) {
+      throw new Error('Herstelmetadata ontbreekt.');
+    }
+
+    const rounds = legacyCrypto.kdfRounds(
+      wrapped.it
+    );
+
+    const wrappingKey = await legacyCrypto.deriveKey(
+      password,
+      legacyCrypto.b64ToBuf(wrapped.salt),
+      rounds
+    );
+
+    raw = await legacyCrypto.aesDec(
+      wrappingKey,
+      wrapped
+    );
+
+    if (!(raw instanceof Uint8Array) || raw.length !== 32) {
+      throw new Error('Ongeldige datasleutel.');
+    }
+
+    const key = await legacyCrypto.importAes(raw);
+    const decoder = new TextDecoder('utf-8', {
+      fatal: true,
+    });
+
+    const vaultContents = JSON.parse(
+      decoder.decode(
+        await legacyCrypto.aesDec(key, vault)
+      )
+    );
+
+    const chartContents = JSON.parse(
+      decoder.decode(
+        await legacyCrypto.aesDec(key, charts)
+      )
+    );
+
+    return validateLegacyContents(
+      vaultContents,
+      chartContents
+    );
+  } catch {
+    throw new Error(
+      'Herstelcontrole mislukt. Controleer het oude ' +
+      'herstelwachtwoord en de geldigheid van het archief.'
+    );
+  } finally {
+    if (raw instanceof Uint8Array) {
+      raw.fill(0);
+    }
+  }
+}
