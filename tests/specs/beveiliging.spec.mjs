@@ -242,3 +242,80 @@ test('EA-05 beschadigde transactie blokkeert financiële schermen en blijft onge
   await page.evaluate(()=>{data.txs=[];data.updated=Date.now();location.hash='';render()});
   await expect(page.locator('#integrity-recovery')).toHaveCount(0);
 });
+test('ontbrekende oude kluis blijft gesloten',async({page})=>{
+  await openApp(page);
+
+  const result=await page.evaluate(async()=>{
+    localStorage.removeItem(LS_VAULT);
+    locked=true;
+    DEK=null;
+    dekRaw=null;
+
+    const before=JSON.stringify(data);
+    let error='';
+
+    try{
+      await openVault(rnd(32));
+    }catch(e){
+      error=e.message;
+    }
+
+    return {
+      error,
+      locked,
+      keyAbsent:DEK===null&&dekRaw===null,
+      dataUnchanged:JSON.stringify(data)===before,
+      vaultAbsent:localStorage.getItem(LS_VAULT)===null
+    };
+  });
+
+  expect(result).toEqual({
+    error:'De oude versleutelde kluis ontbreekt. Herstel is vereist.',
+    locked:true,
+    keyAbsent:true,
+    dataUnchanged:true,
+    vaultAbsent:true
+  });
+});
+
+test('ongeldige oude kluis blijft gesloten',async({page})=>{
+  await openApp(page);
+
+  const result=await page.evaluate(async()=>{
+    const raw=rnd(32);
+    const key=await importAes(raw);
+    const encrypted=JSON.stringify(
+      await aesEnc(key,enc.encode('null'))
+    );
+
+    localStorage.setItem(LS_VAULT,encrypted);
+    locked=true;
+    DEK=null;
+    dekRaw=null;
+
+    const before=JSON.stringify(data);
+    let error='';
+
+    try{
+      await openVault(raw);
+    }catch(e){
+      error=e.message;
+    }
+
+    return {
+      error,
+      locked,
+      keyAbsent:DEK===null&&dekRaw===null,
+      dataUnchanged:JSON.stringify(data)===before,
+      vaultUnchanged:localStorage.getItem(LS_VAULT)===encrypted
+    };
+  });
+
+  expect(result).toEqual({
+    error:'De oude versleutelde kluis is ongeldig.',
+    locked:true,
+    keyAbsent:true,
+    dataUnchanged:true,
+    vaultUnchanged:true
+  });
+});

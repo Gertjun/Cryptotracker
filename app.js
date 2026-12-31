@@ -3034,7 +3034,12 @@ const SHEET_X='<div class="sheet-x-wrap"><button type="button" class="icon-btn s
 function openSheet(html){const d=$('#sheet');$('#sheetCard').innerHTML='<div class="grab" aria-hidden="true"></div>'+SHEET_X+html;enterHints($('#sheetCard'));titleDialog(d,'sheetTitle');
   if(!d.open){sheetReturn=rememberFocus();d.classList.remove('hidden');try{d.showModal()}catch(e){d.setAttribute('open','')}}
   document.body.style.overflow='hidden'}
-function closeSheet(){const d=$('#sheet');if(!d.open&&d.classList.contains('hidden'))return;d.classList.add('hidden');if(d.open)d.close();
+function closeSheet(){
+  for(const id of ['legacy-archive-password','legacy-remove-password']){
+    const field=document.getElementById(id);
+    if(field)field.value='';
+  }
+  const d=$('#sheet');if(!d.open&&d.classList.contains('hidden'))return;d.classList.add('hidden');if(d.open)d.close();
   document.body.style.overflow=$('#zoom')?'hidden':'';const r=sheetReturn;sheetReturn=null;restoreFocus(r)}
 $('#sheet').addEventListener('cancel',e=>{e.preventDefault();closeSheet()});
 $('#sheetBg').onclick=closeSheet;
@@ -3268,6 +3273,10 @@ function renderSettings(){
   <p class="hint">Een bestaande passkey kan opnieuw worden gekoppeld na herinstallatie. Een nieuwe passkey maakt een aparte credential voor deze app.</p>
   <button type="button" class="btn sec" data-act="corechpw">Core-wachtwoord wijzigen</button>
   ${coreRuntime?.isLegacyMigrationVerified?.()?'<p class="hint">De oude, onversleutelde gegevens blijven als herstelkopie op dit apparaat staan. Na controle kun je deze afzonderlijk opruimen.</p><button type="button" class="btn danger" data-act="corecleanup">Oude lokale opslag opruimen</button>':''}
+    ${coreRuntime?.isLegacyMigrationVerified?.()?`
+  <h3 class="h3">Opslagbeheer</h3>
+  <p class="hint">Archiveer de oude versleutelde kluis en grafiekcache op GitHub om deze later veilig lokaal te kunnen verwijderen.</p>
+  <button type="button" class="btn sec" data-act="corearchive">Opslagbeheer openen</button>`:''}
   <button type="button" class="btn danger" data-act="corelock">Kluis nu vergrendelen</button>`
   :lockCfg?`
   ${pks.length?`<div class="pk-list">${pks.map(k=>`<div class="pk-row">${ICONS.key}<div><b>${esc(k.name)}</b><div class="note-sm label">toegevoegd ${new Date(k.created).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}</div></div><button type="button" data-act="rmpk" data-id="${esc(k.id)}">Verwijder</button></div>`).join('')}</div>`:'<p class="mt-0 hint">Nog geen passkey op dit apparaat; ontgrendelen gaat nu alleen met je herstelwachtwoord.</p>'}
@@ -3598,8 +3607,17 @@ function deviceName(){const u=navigator.userAgent;return /iPhone/.test(u)?'iPhon
 
 async function openVault(raw){
   const key=await importAes(raw);
-  const v=JSON.parse(localStorage.getItem(LS_VAULT)||'null');
-  const obj=v?JSON.parse(dec.decode(await aesDec(key,v))):{};
+    const storedVault=localStorage.getItem(LS_VAULT);
+  if(!storedVault){
+    throw new Error(
+      'De oude versleutelde kluis ontbreekt. Herstel is vereist.'
+    );
+  }
+  const v=JSON.parse(storedVault);
+  const obj=JSON.parse(dec.decode(await aesDec(key,v)));
+  if(!obj||typeof obj!=='object'||Array.isArray(obj)){
+    throw new Error('De oude versleutelde kluis is ongeldig.');
+  }
   dekRaw=raw;DEK=key;
   data=Object.assign({txs:[],deleted:[],updated:0},obj.data);
   settings.gh=Object.assign({token:'',repo:'',path:'crypto-portfolio.enc.json',branch:'main',pass:''},obj.gh);
@@ -3715,6 +3733,157 @@ async function securityAction(act,el){
         if(next.length<12)return toast('Kies een wachtwoord van minimaal 12 tekens.');
         if(next!==confirmPw)return toast('De nieuwe wachtwoorden zijn niet gelijk.');
         el.disabled=true;try{await coreRuntime.changePassword(current,next);closeSheet();toast('Core-wachtwoord gewijzigd en gesynchroniseerd')}finally{el.disabled=false}return;
+      }
+            if(act==='corearchive'){
+        el.disabled=true;
+        try{
+          const info=await window.CryptoPortfolioLegacy.inspectLegacyArchive();
+          if(!coreMode||!coreRuntime.isActive())return;
+          const reference=coreRuntime.archiveReference();
+          const partial=info.entries.filter(e=>e.key!=='cpt.lock'&&e.present).length===1;
+          const size=(info.removableBytes/1000000).toLocaleString('nl-NL',{
+            minimumFractionDigits:2,
+            maximumFractionDigits:2
+          });
+
+          openSheet(`
+            <h2 class="h3">Opslagbeheer</h2>
+            ${partial?'<p role="alert">Oude opslag onvolledig. Mogelijk is de verwijdering onderbroken. Bewaar het archief en de actieve kluis. Herstel alleen in een leeg apart browserprofiel.</p>':''}
+            ${reference?`<p>Bewaar deze gegevens vóór verwijdering. Houd de repository privé en wijzig of verwijder het archief niet.</p>
+              <p>Repository ${esc(reference.owner)}/${esc(reference.repo)} • branch ${esc(reference.branch)}</p>
+              <p>Download <code>${esc(reference.path)}</code> en bewaar de Git-blob-SHA <code>${esc(reference.sha)}</code>.</p>`:''}
+            <p class="hint">Potentieel vrij te maken opslagruimte:</p>
+            <h3>${size} MB</h3>
+            <p>De actieve Core-kluis blijft ongewijzigd.</p>
+            <p class="hint">Oude versleutelde kluis: ${
+              info.entries.find(e=>e.key==='cpt.vault')?.present
+                ?'Aanwezig':'Niet aanwezig'
+            }</p>
+            <p class="hint">Oude versleutelde grafiekcache: ${
+              info.entries.find(e=>e.key==='cpt.vcharts')?.present
+                ?'Aanwezig':'Niet aanwezig'
+            }</p>
+                        ${info.complete && coreRuntime.hasVerifiedLegacyArchive()?`
+              <p role="status">
+                Het versleutelde GitHub-archief is gecontroleerd.
+              </p>
+              <h3 class="h3">Lokale opslag vrijmaken</h3>
+              <p>Sluit eerst alle andere Cryptotracker-vensters. Controleer de appversie en open oude installaties pas na het onderhoud en na verversen.
+              Het archief wordt opnieuw gecontroleerd voordat
+              lokale gegevens worden verwijderd.</p>
+              <div class="field">
+                <label for="legacy-remove-password">
+                  Oud herstelwachtwoord
+                </label>
+                <input id="legacy-remove-password"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false">
+              </div>
+              <button type="button" class="btn danger"
+                data-act="corearchive-remove">
+                Oude lokale opslag verwijderen
+              </button>
+            `:info.complete?`
+              <p>De oude versleutelde opslag wordt bewaard
+              in de map Archive/Cryptotracker van je
+              bestaande private synchronisatierepository.</p>
+              <div class="field">
+                <label for="legacy-archive-password">
+                  Oud herstelwachtwoord
+                </label>
+                <input id="legacy-archive-password"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false">
+              </div>
+              <button type="button" class="btn"
+                data-act="corearchive-save">
+                Archiveren op GitHub
+              </button>
+            `:'<p class="hint">De oude opslag is onvolledig. Archivering is niet beschikbaar.</p>'}
+            <p class="hint">Archivering verwijdert nog geen
+            lokale gegevens.</p>
+          `);
+        }finally{
+          el.disabled=false;
+        }
+        return;
+      }
+
+            if(act==='corearchive-remove'){
+        const field=$('#legacy-remove-password');
+        const password=field?.value||'';
+
+        if(field)field.value='';
+
+        if(!password){
+          return toast('Voer het oude herstelwachtwoord in.');
+        }
+
+        if(!coreRuntime.hasVerifiedLegacyArchive()){
+          return toast('Het archiefbewijs is niet meer geldig.');
+        }
+
+        if(!confirm(
+          'Wil je de oude versleutelde kluis en grafiekcache '+
+          'van dit apparaat verwijderen? Het GitHub-archief, '+
+          'de sleutelgegevens en de actieve Core-kluis blijven behouden.'
+        ))return;
+
+        el.disabled=true;
+
+        try{
+          const result=await coreRuntime.removeLegacyArchive(password);
+
+          if(!result?.removed){
+            throw new Error('Verwijdering niet bevestigd.');
+          }
+
+          if(!coreMode||!coreRuntime.isActive())return;
+
+          const size=(result.removedBytes/1000000)
+            .toLocaleString('nl-NL',{
+              minimumFractionDigits:2,
+              maximumFractionDigits:2
+            });
+
+          if(el.isConnected&&$('#sheet').open){
+            closeSheet();
+          }
+
+          toast('Oude lokale opslag verwijderd: '+size+' MB.');
+        }finally{
+          el.disabled=false;
+        }
+
+        return;
+      }
+      if(act==='corearchive-save'){
+        const field=$('#legacy-archive-password');
+        const password=field?.value||'';
+        if(field)field.value='';
+        if(!password)return toast('Voer het oude herstelwachtwoord in.');
+
+        if(!confirm('De oude versleutelde opslag archiveren in je private GitHub-repository? Er worden nog geen lokale gegevens verwijderd.'))return;
+
+        el.disabled=true;
+
+        try{
+          const result=await coreRuntime.archiveLegacyStorage(password);
+          if(!coreMode||!coreRuntime.isActive())return;
+          if(!result?.verified)throw new Error('Archiefcontrole mislukt.');
+
+                    if(el.isConnected&&$('#sheet').open){
+            closeSheet();
+          }
+
+          toast('Archief opgeslagen en gecontroleerd. '+
+            'Open Opslagbeheer opnieuw om lokale opslag vrij te maken.');
+          return;
+        }finally{
+          el.disabled=false;
+        }
       }
       if(act==='corecleanup'){
         if(!confirm('Oude lokale gegevens en instellingen opruimen? Dit verwijdert alleen cpt.data, cpt.settings, cpt.prices en cpt.charts. De Core-kluis, Core-grafiekcache (cpt:charts), oude versleutelde back-up (cpt.vault), herstel-/passkeygegevens (cpt.lock) en versleutelde grafiekcache (cpt.vcharts) blijven behouden. Dit kan niet ongedaan worden gemaakt.'))return;
@@ -3857,6 +4026,9 @@ document.addEventListener('click',e=>{
       refreshPrices()})();break;
     case 'add':$('#btnAdd').click();break;
     case 'unlockpk':tryPasskey(false);break;
+        case 'corearchive':
+    case 'corearchive-save':
+          case 'corearchive-remove':
     case 'corepasskey':case 'corepasskeynew':case 'corechpw':case 'corechpw-save':case 'corelock':case 'lockon':case 'lockon2':case 'addpk':case 'usepk':case 'rmpk':case 'chpw':case 'chpw2':case 'lockoff':securityAction(a.dataset.act,a);break;
     case 'privacy':settings.privacy=!settings.privacy;saveSettings();render();break;
     case 'settings':openSettings();break;
@@ -3958,6 +4130,125 @@ function start(){if(coreHandoffPending&&!coreMode)return;document.body.classList
   if(settings.gh.cgKey){if(!data.cfg?.cgKey){data.cfg=updateConfigField(data.cfg,'cgKey',settings.gh.cgKey);saveData()}settings.gh.cgKey='';saveSettings()}
   render();refreshPrices();refreshFng();refreshGlobalMarket();syncNow(true)}
 window.CryptoPortfolioLegacy=Object.freeze({
+  inspectLegacyArchive: async () => {
+    const { inspectLegacyArchive } = await import('./js/legacy-archive.js');
+    return inspectLegacyArchive(localStorage);
+  },
+    removeLegacyArchive: async (
+    receipt,
+    password,
+    createArchiveClient,
+    assertAuthorized
+  ) => {
+    const {
+      removeVerifiedLegacyArchive,
+      assertSingleArchiveWindow,
+      prepareArchiveUpdateGuard
+    } = await import('./js/legacy-archive.js');
+
+    assertAuthorized();
+
+    const assertCurrent =
+      await prepareArchiveUpdateGuard(
+        navigator.serviceWorker,
+        () => updReady
+      );
+
+    const assertSafe = () => {
+      assertAuthorized();
+      assertCurrent();
+    };
+
+    assertSafe();
+
+    return removeVerifiedLegacyArchive(
+      localStorage,
+      receipt,
+      password,
+      {
+        kdfRounds,
+        deriveKey,
+        b64ToBuf,
+        aesDec,
+        importAes
+      },
+      createArchiveClient,
+      assertSafe,
+      async () => {
+        assertSafe();
+
+        const result =
+          await assertSingleArchiveWindow();
+
+        assertSafe();
+
+        return result;
+      }
+    );
+  },
+  archiveLegacyStorage: async (
+    password,
+    createArchiveClient,
+    assertAuthorized
+  ) => {
+    const { uploadLegacyArchive } =
+      await import('./js/legacy-archive.js');
+
+    return uploadLegacyArchive(
+      localStorage,
+      password,
+      {
+        kdfRounds,
+        deriveKey,
+        b64ToBuf,
+        aesDec,
+        importAes
+      },
+      createArchiveClient,
+      assertAuthorized
+    );
+  },
+
+  restoreLegacyArchive: async (
+  archive,
+  password,
+  assertAuthorized
+) => {
+  const {
+    restoreLegacyArchive,
+    assertSingleArchiveWindow,
+    prepareArchiveUpdateGuard
+  } = await import('./js/legacy-archive.js');
+
+  const assertCurrent = await prepareArchiveUpdateGuard(navigator.serviceWorker, () => updReady);
+  return restoreLegacyArchive(
+    localStorage,
+    archive,
+    password,
+    {
+      kdfRounds,
+      deriveKey,
+      b64ToBuf,
+      aesDec,
+      importAes
+    },
+    () => { assertAuthorized(); assertCurrent(); },
+    assertSingleArchiveWindow
+  );
+},
+  verifyLegacyArchive: async (archive, password) => {
+    const { verifyLegacyRecovery } =
+      await import('./js/legacy-archive.js');
+
+    return verifyLegacyRecovery(archive, password, {
+      kdfRounds,
+      deriveKey,
+      b64ToBuf,
+      aesDec,
+      importAes
+    });
+  },
+
   snapshot:()=>({data:structuredClone(data),settings:structuredClone(settings),prices:structuredClone(prices),visit:settings.visit??null,chartCache:structuredClone(chartCache)}),
   // Eenmalige legacy-import: uitsluitend GET; de oude remote wordt nooit aangepast.
   readLegacyRemote:async()=>{
@@ -3991,6 +4282,10 @@ window.CryptoPortfolioLegacy=Object.freeze({
   },
   hasLegacyData:()=>!!(localStorage.getItem(LS_DATA)||localStorage.getItem(LS_VAULT)||localStorage.getItem(LS_LOCK)),
   legacyLocked:()=>!!lockCfg&&locked,
+    legacyRecoveryRequired:()=>(
+    localStorage.getItem(LS_LOCK)!==null &&
+    !localStorage.getItem(LS_VAULT)
+  ),
   startLegacy:({allowSync=true,coreHandoff=false}={})=>{coreGateActive=!allowSync;coreHandoffPending=!!coreHandoff;if(lockCfg){renderLock();if((lockCfg.pks||[]).length&&pkSupported())tryPasskey(true)}else start()},
   activateCore:(payload,box)=>{$('#core-gate')?.remove();coreMode=true;const app=box?.app||{};chartCache=structuredClone({...load(LS_CORE_CHARTS,{}),...(app.chartCache||{})});locked=false;data=structuredClone(payload||{txs:[],deleted:[],updated:0});settings={...settings,...(app.settings||{})};prices=structuredClone(app.prices||{});if(app.visit)settings.visit=app.visit;const gh=box?.github||{};settings.gh={...settings.gh,repo:gh.owner&&gh.repo?gh.owner+'/'+gh.repo:'',token:gh.token||'',path:'crypto-portfolio.pwa-core-v1.json',branch:gh.branch||'main',pass:''};applyTheme();start();coreRuntime?.saveChartCache(structuredClone(chartCache)).catch(e=>setSync('err',e.message||'Grafiekcache opslaan in Core mislukt'))},
   getCoreChartCache:()=>structuredClone(chartCache),

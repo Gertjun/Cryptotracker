@@ -190,3 +190,50 @@ Zoek op de functienaam; de volgorde in het bestand is ongeveer zoals hieronder.
 
 ## Onderhoud v5.6.1 – synchronisatiestatus
 `data.updated` omvat het gedeelde koersarchief; optioneel `adminUpdated` wordt bij overige gedeelde saves bijgewerkt en bij merge met max behouden, met transactie-mod als historische ondergrens. Lokale instellingen en actuele koerscache gebruiken een aparte save-optie zonder payloadwrite. De app-adapter combineert gedeelde snapshots met de actuele kluis via bestaande merge en verwijderledger; de runtime controleert tussentijdse saves en dirty-status vóór groen. Core-manifest en releasepin blijven ongewijzigd. De synchronisatiedetails tonen lokale stand, niet een garantie op gelijkheid met alle apparaten. KT-tests dekken synthetische situaties; fysieke acceptatie staat apart.
+
+## Onderhoud W70 – archivering van oude versleutelde opslag
+
+De archiveringsfunctionaliteit (D92) is applicatiespecifiek en gebruikt de bestaande PWA-Core v1.6.1 zonder wijzigingen aan de generieke Core-bestanden.
+
+### Verantwoordelijkheden
+
+| Bestand | Verantwoordelijkheid |
+| --- | --- |
+| `js/legacy-archive.js` | Inventarisatie, archiefformaat, integriteitscontrole, herstelverificatie, archivering, verwijdering en herstel. |
+| `js/core/runtime.js` | Sessiebewaking, opslagcontrole, synchronisatiebewaking en tijdelijk verificatiebewijs. |
+| `app.js` | Gebruikersinterface, bevestigingen en koppeling met bestaande cryptografische functies. |
+| `sw.js` | Venstercontrole en offline beschikbaarheid van de archiveringsmodule. |
+
+### Archivering en verwijdering
+
+1. Inventariseer `cpt.lock`, `cpt.vault` en `cpt.vcharts`.
+2. Controleer de herstelbaarheid met het oorspronkelijke wachtwoord.
+3. Maak een uniek archiefbestand aan onder `Archive/Cryptotracker/` in de bestaande private synchronisatierepository.
+4. Lees het archief terug en controleer de integriteit en herstelbaarheid.
+5. Bewaar het verificatiebewijs uitsluitend tijdelijk in het geheugen.
+6. Toon repository, branch, pad en Git-blob-SHA. Vraag afzonderlijke toestemming voor lokale verwijdering.
+7. Controleer opnieuw het externe archief, de lokale gegevens, de sessie, de actieve Core-opslag, andere appvensters en bekende appupdates.
+8. Verwijder uitsluitend `cpt.vault` en `cpt.vcharts`.
+
+Het archiefformaat bevat een eigen formaatversie, oorspronkelijke opslagwaarden, lengtes en SHA-256-controlesommen. De bestaande versleuteling en sleutelafleiding blijven ongewijzigd. Controlesommen vervangen de cryptografische authenticatie niet.
+
+### Herstel
+
+Een versleuteld archiefbestand kan offline worden gecontroleerd en hersteld met het oorspronkelijke wachtwoord. Herstel vereist afwezigheid van Core-opslag. Een leeg app-profiel mag de geverifieerde sleutelmetadata uit het archief overnemen. Alleen de navigatievoorkeur mag vooraf bestaan. Bij hervatting moeten aanwezige sleutelmetadata en grafiekcache exact overeenkomen. De uploadgrens en de herstelgrens zijn beide 16 MiB UTF-8. Beschikbare browseropslag kan kleiner zijn.
+
+De schrijfvolgorde is sleutelmetadata, grafiekcache, kluis. Elke stap controleert de geschreven waarden. Afwijkende bestaande gegevens worden niet overschreven. Bij een onderbroken herstel blijft een gecontroleerde nieuwe herstelpoging mogelijk.
+
+### Bevestiging van de actieve opslag
+
+De appbrug telt ook grafiek- en instellingenwrites vóór ze de adapter bereiken. Na de adapter- en Core-flush moeten de aangevraagde, opgeslagen en bij aanvang waargenomen revisie gelijk zijn. De brug valideert de Core-envelope, vergelijkt de opgeslagen bytes met de geserialiseerde geheugenstand en leest de versleutelde apparaatinstellingen via Core terug. De migratiebevestiging, synchronisatiebestemming en ingeschakelde synchronisatie moeten kloppen. De laatste synchrone controle vergelijkt ook de ongewijzigde apparaatbox en beide wachtrijen via de revisie en schrijfteller. Bij verandering stopt de verwijdering. Opslaan en synchroniseren houden hun normale werking.
+
+### Isolatie en beperkingen
+
+- Alle Core-opslagsleutels en `cpt.lock` blijven behouden.
+- Het actieve synchronisatiebestand wordt niet door de archiveringsfunctie overschreven.
+- Het gegevensschema, de financiële rekenmodules en de app-identiteit blijven ongewijzigd.
+- Een opslagfout, verlopen sessie, onvolledige verificatie of bekend updateconflict blokkeert verwijdering.
+- De venstercontrole is een momentopname en biedt geen absolute bescherming tegen een oud appvenster dat onmiddellijk daarna wordt geopend.
+- De controle van de private repositorystatus is geen atomaire garantie tegen gelijktijdige wijzigingen van repositoryinstellingen.
+
+De resterende veiligheidsbeoordeling en acceptatievoorwaarden worden bijgehouden onder W70 in `ROADMAP.md`.
