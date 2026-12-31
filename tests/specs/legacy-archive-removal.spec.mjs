@@ -292,7 +292,7 @@ test('geverifieerde verwijdering bewaart de actieve Core-kluis',
 
     await archiveStorage(page);
 
-    const coreBefore = await page.evaluate(() =>
+     const coreBefore = await page.evaluate(() =>
       window.PWACoreV1.vault.getData()
     );
 
@@ -734,5 +734,189 @@ test('beschikbare appupdate blokkeert archivering niet',
 
     expect(await readLegacy(page)).toEqual(before);
     expect(archiveWrites).toHaveLength(1);
+  }
+);
+test('werkelijke browserquota: archivering maakt opslagruimte vrij',
+  async ({ page }) => {
+    const { archiveWrites } = await prepareApp(page);
+
+    // Maak een grotere, geldig versleutelde oude grafiekcache.
+    await page.evaluate(async password => {
+      const lock = JSON.parse(
+        localStorage.getItem('cpt.lock')
+      );
+
+      const wrapped = lock.pw;
+
+      const key = await deriveKey(
+        password,
+        b64ToBuf(wrapped.salt),
+        kdfRounds(wrapped.it)
+      );
+
+      const raw = await aesDec(key, wrapped);
+
+      try {
+        const dek = await importAes(raw);
+
+        const charts = {
+          synthetic: {
+            ts: 1700000000000,
+            pts: Array.from(
+              { length: 20000 },
+              (_, i) => [
+                1700000000000 + i * 60000,
+                100 + i / 100
+              ]
+            )
+          }
+        };
+
+        const encrypted = await aesEnc(
+          dek,
+          new TextEncoder().encode(
+            JSON.stringify(charts)
+          )
+        );
+
+        localStorage.setItem(
+          'cpt.vcharts',
+          JSON.stringify(encrypted)
+        );
+      } finally {
+        raw.fill(0);
+      }
+    }, password);
+
+    const before = await readLegacy(page);
+
+        // Normaliseer de synthetische administratie.
+    await page.evaluate(async () => {
+      await window.PWACoreV1.runtime.save(
+        window.CryptoPortfolioLegacy.snapshot()
+      );
+
+      await window.PWACoreV1.runtime.syncNow(true);
+    });
+
+    expect(await page.evaluate(() =>
+      window.PWACoreV1.vault.getStorageStatus().pending
+    )).toBe(false);
+
+    const coreBefore = await page.evaluate(() =>
+      window.PWACoreV1.vault.getData()
+    );
+
+    expect(coreBefore).toMatchObject({
+      adminUpdated: 0,
+      hist: {},
+      watch: [],
+      alerts: [],
+      goals: [],
+      plans: [],
+      portfolios: [],
+      allocs: []
+    });
+
+    // Bereik de echte browserlimiet.
+    const quota = await page.evaluate(() => {
+      let count = 0;
+      let reached = false;
+
+      for (let i = 0; i < 256; i++) {
+        try {
+          localStorage.setItem(
+            'synthetic-quota-' + i,
+            'x'.repeat(65536)
+          );
+
+          count++;
+        } catch (error) {
+          if (error.name !== 'QuotaExceededError') {
+            throw error;
+          }
+
+          reached = true;
+          break;
+        }
+      }
+
+      return { count, reached };
+    });
+
+    expect(quota.count).toBeGreaterThan(0);
+    expect(quota.reached).toBe(true);
+
+    try {
+      // Archivering mag lokaal niets verwijderen.
+      await archiveStorage(page);
+
+      expect(await readLegacy(page)).toEqual(before);
+      expect(archiveWrites).toHaveLength(1);
+
+      // Verwijder uitsluitend de geverifieerde oude opslag.
+      await requestRemoval(page);
+
+      await expect.poll(async () =>
+        page.evaluate(() =>
+          localStorage.getItem('cpt.vault')
+        )
+      ).toBeNull();
+
+      const after = await readLegacy(page);
+
+      expect(after['cpt.vault']).toBeNull();
+      expect(after['cpt.vcharts']).toBeNull();
+
+      expect(after['cpt.lock'])
+        .toBe(before['cpt.lock']);
+
+      // De eerder geweigerde opslagomvang past nu wel.
+      const probe = await page.evaluate(() => {
+        const key = 'synthetic-quota-probe';
+
+        try {
+          localStorage.setItem(
+            key,
+            'x'.repeat(65536)
+          );
+
+          return localStorage.getItem(key).length;
+        } finally {
+          localStorage.removeItem(key);
+        }
+      });
+
+      expect(probe).toBe(65536);
+
+      // Core kan weer opslaan en synchroniseren.
+      await page.evaluate(async () => {
+        await window.PWACoreV1.runtime.save(
+          window.CryptoPortfolioLegacy.snapshot()
+        );
+
+        await window.PWACoreV1.runtime.syncNow(true);
+      });
+
+      expect(await page.evaluate(() =>
+        window.PWACoreV1.vault.getData()
+      )).toEqual(coreBefore);
+
+      expect(await page.evaluate(() =>
+        window.PWACoreV1.vault.getStorageStatus().pending
+      )).toBe(false);
+
+      expect(archiveWrites).toHaveLength(1);
+
+    } finally {
+      // Ruim uitsluitend de synthetische vulgegevens op.
+      await page.evaluate(() => {
+        for (const key of Object.keys(localStorage)) {
+          if (key.startsWith('synthetic-quota-')) {
+            localStorage.removeItem(key);
+          }
+        }
+      });
+    }
   }
 );
