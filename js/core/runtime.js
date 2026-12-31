@@ -29,6 +29,21 @@ let pairingOutBusy = false;
 let pairingGeneration = 0;
 let locking = false;
 let archivingLegacy = false;
+let archiveGeneration = 0;
+let securityOperations = 0;
+
+async function runSecurityOperation(operation) {
+  if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
+
+  securityOperations++;
+  try {
+    return await operation();
+  } finally {
+    securityOperations--;
+  }
+}
 
 const $ = (selector) => document.querySelector(selector);
 const clone = (value) => structuredClone(value ?? {});
@@ -362,6 +377,9 @@ function receivePairLink() {
 }
 
 async function openPairOut() {
+    if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
   if (!active || locking || !vault.isUnlocked()) throw new Error('Ontgrendel eerst de Core-kluis.');
   if (connectionTask) throw new Error('Synchronisatie-instellingen worden bijgewerkt.');
   if (!getSyncInfo().enabled || !getSyncInfo().configured) throw new Error('Activeer eerst Core-synchronisatie.');
@@ -394,24 +412,30 @@ async function unlockPasskey() {
 }
 
 async function enrollExistingPasskey() {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
-  await adapter.enrollExistingPasskey(biometric);
-  window.CryptoPortfolioLegacy.toast('Bestaande passkey aan Core gekoppeld');
+  return runSecurityOperation(async () => {
+    if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+    await adapter.enrollExistingPasskey(biometric);
+    window.CryptoPortfolioLegacy.toast('Bestaande passkey aan Core gekoppeld');
+  });
 }
 
 async function enrollNewPasskey() {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
-  if (!(await biometric.isSupported())) throw new Error('Passkeys met PRF worden niet door deze browser of dit apparaat ondersteund.');
-  await biometric.enroll(vault.getDataKey());
-  window.CryptoPortfolioLegacy.toast('Nieuwe Core-passkey toegevoegd');
+  return runSecurityOperation(async () => {
+    if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+    if (!(await biometric.isSupported())) throw new Error('Passkeys met PRF worden niet door deze browser of dit apparaat ondersteund.');
+    await biometric.enroll(vault.getDataKey());
+    window.CryptoPortfolioLegacy.toast('Nieuwe Core-passkey toegevoegd');
+  });
 }
 
 async function changePassword(current, next) {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
-  if (typeof next !== 'string' || next.length < 12) throw new Error('Kies een nieuw wachtwoord van minimaal 12 tekens.');
-  await vault.changePassword(current, next);
-  await vault.flush();
-  await syncNow(false);
+  return runSecurityOperation(async () => {
+    if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+    if (typeof next !== 'string' || next.length < 12) throw new Error('Kies een nieuw wachtwoord van minimaal 12 tekens.');
+    await vault.changePassword(current, next);
+    await vault.flush();
+    await syncNow(false);
+  });
 }
 
 function getSyncInfo() {
@@ -495,6 +519,9 @@ async function previewVersion(sha) {
 }
 
 async function restoreVersion(sha, password) {
+    if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
   if (!active || locking) throw new Error('Ontgrendel eerst de Core-kluis.');
   if (connectionTask || restoring) throw new Error('Er loopt al een synchronisatie- of herstelhandeling.');
   restoring = true;
@@ -535,7 +562,7 @@ async function updateGitHub(config) {
   // Wacht niet blind op een lopend verzoek: een upload naar de oude
   // bestemming kan al door GitHub zijn ontvangen. Laat die eerst eindigen
   // en laat de gebruiker daarna de bestemmingswissel opnieuw bevestigen.
-  if (connectionTask || syncPromise || restoring || pairingOutBusy || $('#dlg-pair')?.open) {
+  if (archivingLegacy || connectionTask || syncPromise || restoring || pairingOutBusy || $('#dlg-pair')?.open) {
     throw new Error('Er loopt nog een synchronisatie- of koppelhandeling. Probeer de instellingen daarna opnieuw op te slaan.');
   }
   const previous = appGithubSettings();
@@ -583,6 +610,7 @@ function syncNow(silent = true) {
     syncAgain = true;
     return syncPromise;
   }
+  archiveGeneration++;
   syncPromise = (async () => {
     do {
       syncAgain = false;
@@ -635,8 +663,9 @@ async function archiveLegacyStorage(password) {
     throw new Error('De eerdere migratie is niet bevestigd.');
   }
 
-  if (archivingLegacy || restoring || connectionTask ||
-      pairingOutBusy || syncPromise) {
+    if (archivingLegacy || restoring || connectionTask ||
+        pairingOutBusy || syncPromise || securityOperations > 0 ||
+        $('#dlg-pair')?.open) {
     throw new Error('Er loopt al een andere handeling.');
   }
 
@@ -649,6 +678,7 @@ async function archiveLegacyStorage(password) {
 
   const session = releaseSession;
   const generation = pairingGeneration;
+  const archiveEpoch = archiveGeneration;
 
   const assertAuthorized = () => {
     const current = appGithubSettings();
@@ -656,6 +686,8 @@ async function archiveLegacyStorage(password) {
     if (!active || locking || !vault.isUnlocked() ||
         releaseSession !== session ||
         pairingGeneration !== generation ||
+        archiveGeneration !== archiveEpoch ||
+        securityOperations > 0 ||
         restoring || connectionTask || pairingOutBusy ||
         syncPromise ||
         deviceSettings.legacyMigrationVerified !== true ||
@@ -691,6 +723,9 @@ async function archiveLegacyStorage(password) {
 }
 
 async function cleanupLegacyStorage() {
+  if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
   if (!active || !adapter || deviceSettings.legacyMigrationVerified !== true) {
     throw new Error('Opruimen is alleen beschikbaar na een gecontroleerde migratie op dit apparaat.');
   }
@@ -773,6 +808,7 @@ function scheduleAutoLock() {
 async function lock() {
   if (!active || locking) return;
   locking = true;
+  archiveGeneration++;
   pairingGeneration++;
   $('#dlg-pair')?.close();
   clearTimeout(lockTimer);
