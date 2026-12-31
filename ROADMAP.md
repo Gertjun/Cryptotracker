@@ -155,7 +155,7 @@ Een plaatje van je verdeling en je rendement in procenten, zonder bedragen, om t
 
 **Besluit:** D92, issue #116, Governance-reservering A-CPT-ARCHIVE.
 
-**Status:** implementatie lokaal uitgevoerd; technische eindacceptatie en publicatie open.
+**Status** — Correctieronde D93 op de ontwikkelbranch. [Bewijs en open poorten](docs/W70.md). Releaseacceptatie geblokkeerd.
 
 - [x] Versleutelde archivering in een afzonderlijk archiefpad.
 - [x] Controle van herstelbaarheid en externe archiefintegriteit.
@@ -163,8 +163,8 @@ Een plaatje van je verdeling en je rendement in procenten, zonder bedragen, om t
 - [x] Offline herstel vanuit een archiefbestand.
 - [x] Bescherming van de actieve Core-kluis.
 - [x] Venster- en updatecontroles.
-- [x] Gerichte browsertests: 34/34 PASS, inclusief de werkelijke browseropslaglimiet.
-- [ ] Centrale beoordeling van het resterende risico met oude appvensters.
+- [x] Historisch bewijs op dffa7d3 (34/34 verwijderingsproeven).
+- [ ] Onafhankelijke herbeoordeling van R1–R8, inclusief oude vensters, private bestemming en herstel op leeg profiel.
 - [ ] Beoordeling van de incidentele synchronisatietestfout.
 - [ ] Beoordeling van de syntaxprocedureafwijking en afhankelijkheidswaarschuwing.
 - [ ] Definitieve releasekandidaat, volledige CI en onafhankelijke beoordeling.

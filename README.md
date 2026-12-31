@@ -60,9 +60,10 @@ Bijgewerkt 31 december 2026. **Gepubliceerd: v5.8.1** met PWA-Core v1.6.1 (PR #1
 
 De nieuwe functionaliteit maakt het mogelijk de oude versleutelde kluis en grafiekcache gecontroleerd te archiveren in de bestaande private synchronisatierepository. Lokale verwijdering vereist afzonderlijke bevestiging en hernieuwde verificatie van het archief.
 
-- **Getest:** 197/197 unittests op de voorafgaande implementatiecommit en 34/34 gerichte verwijderingsbrowsertests op de huidige implementatiecommit, inclusief de werkelijke Chromium-opslaglimiet. Alle archiveringstests gebruiken synthetische gegevens.
-- **Ongewijzigd:** PWA-Core v1.6.1, financiële berekeningen, gegevensschema, actieve synchronisatie en app-identiteit.
-- **Acceptatie:** de definitieve technische beoordeling, volledige CI, centrale veiligheidsbeoordeling en fysieke praktijkacceptatie staan nog open. Zie W70 in de ROADMAP.
+- **Herstel** werkt ook zonder het oorspronkelijke apparaat. Download het gecontroleerde bestand en bewaar pad, branch en Git-blob-SHA uit Opslagbeheer apart. Houd de repository privé en laat het archief intact. Bewaar het oorspronkelijke wachtwoord veilig.
+- **Voor verwijdering** controleer je de appversie. Sluit andere vensters en oude installaties. Open ze pas na het onderhoud en ververs ze eerst. Een oud venster kan na de laatste controle nog schrijven.
+- **Bij onderbreking** bewaar je de actieve kluis, de resterende opslag en het archief. Wis niets handmatig. Gebruik voor herstel een apart leeg browserprofiel met de actuele app. Kies ‘Oud versleuteld archief herstellen’, selecteer het bestand, controleer en herstel het met het oude wachtwoord. Herlaad daarna. Zie [praktijkplan](docs/W70.md).
+- **Technische stand** op ontwikkelcommit 03794a8 zijn 202 unittests geslaagd. Core v1.6.1, financiële modules, opslagprefix en gegevensschema zijn ongewijzigd. De [centrale beoordeling](https://github.com/Gertjun/Cryptotracker/issues/116#issuecomment-8255597296) vereist correcties en herbeoordeling. Releaseacceptatie blijft geblokkeerd.
 
 De eerdere bewijzen staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md) en de [CHANGELOG](CHANGELOG.md). De resterende werkzaamheden staan uitsluitend in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
 

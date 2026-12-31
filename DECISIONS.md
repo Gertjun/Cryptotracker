@@ -549,3 +549,11 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 **Beperkingen:** het restrisico van een oud appvenster dat na de venstercontrole wordt geopend, vereist centrale beoordeling. Een eerder mislukte Core-opslaghandeling blijft een blokkade. De fysieke praktijkacceptatie en definitieve releasevalidatie staan nog open.
 
 Dit afzonderlijk geautoriseerde onderhoud heropent de functionele roadmap uit D88 niet. Het besluit vormt geen toestemming voor merge, publicatie of verwijdering van productiegegevens.
+
+### D93 – W70 uitbreiden naar een leeg herstelprofiel
+
+Geert autoriseerde [W70.1–W70.6](https://github.com/Gertjun/Cryptotracker/issues/116#issuecomment-8256021451) als aanvulling op D92. Een geïsoleerd leeg profiel mag na verificatie de oorspronkelijke cpt.lock overnemen. Beide versleutelde onderdelen worden met bestaande functies afzonderlijk geauthenticeerd. De kluis wordt als laatste geschreven. Bij uitval blijven exact passende tussenresultaten bruikbaar voor hervatting. Afwijkende opslag en actieve Core-opslag blokkeren herstel.
+
+De app controleert vóór lokale verwijdering ook de feitelijk opgeslagen Core-envelope en apparaatinstellingen. Er komt geen extra opslagpoging of nieuwe cryptografie. Verwijdering over twee sleutels blijft niet-atomair. Bij gedeeltelijke verwijdering stopt de procedure. Herstel gebeurt in een apart profiel, met behoud van de actieve kluis.
+
+[Bewijs en resterende beslispunten](docs/W70.md). D64/D75/D85 en de bestaande acceptatiepoorten blijven gelden. Geen vrijgave voor release of productiehandelingen.
