@@ -1,3 +1,4 @@
+import { validateLegacyContents } from '../js/legacy-archive.js';
 import { buildLegacyArchive } from '../js/legacy-archive.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -185,5 +186,113 @@ test('archive rejects changing storage', async () => {
   await assert.rejects(
     buildLegacyArchive(storage),
     /gewijzigd/
+  );
+});
+
+test('valid historical financial data', () => {
+  for (const version of [undefined, 1, 2]) {
+    const data = {
+      txs: [],
+      deleted: [],
+      updated: 0,
+    };
+
+    if (version !== undefined) {
+      data.v = version;
+    }
+
+    assert.equal(
+      validateLegacyContents({ data }, {}),
+      true
+    );
+  }
+});
+
+test('invalid vault is rejected', () => {
+  assert.throws(
+    () => validateLegacyContents(null, {}),
+    /kluis/
+  );
+});
+
+test('invalid financial data is rejected', () => {
+  assert.throws(
+    () => validateLegacyContents({
+      data: { txs: 'invalid' },
+    }, {}),
+    /financiële gegevens/
+  );
+});
+
+test('unsupported data version is rejected', () => {
+  assert.throws(
+    () => validateLegacyContents({
+      data: { v: 999, txs: [] },
+    }, {}),
+    /financiële gegevens/
+  );
+});
+
+test('valid chart cache is accepted', () => {
+  assert.equal(
+    validateLegacyContents(
+      { data: { txs: [] } },
+      {
+        'synthetic-coin': {
+          ts: 1700000000000,
+          pts: [
+            [1699999000000, 100],
+            [1700000000000, 110],
+          ],
+        },
+      }
+    ),
+    true
+  );
+});
+
+test('invalid chart cache is rejected', () => {
+  assert.throws(
+    () => validateLegacyContents(
+      { data: { txs: [] } },
+      []
+    ),
+    /grafiekcache/
+  );
+});
+
+test('invalid chart point is rejected', () => {
+  assert.throws(
+    () => validateLegacyContents(
+      { data: { txs: [] } },
+      {
+        'synthetic-coin': {
+          ts: 1700000000000,
+          pts: [[1700000000000, 'invalid']],
+        },
+      }
+    ),
+    /koerspunten/
+  );
+});
+
+test('validation does not modify or expose contents', () => {
+  const vault = {
+    data: { txs: [], v: 1 },
+    gh: { token: 'synthetic-secret' },
+    unknownField: { preserve: true },
+  };
+
+  const charts = {};
+  const before = JSON.stringify({ vault, charts });
+
+  assert.equal(
+    validateLegacyContents(vault, charts),
+    true
+  );
+
+  assert.equal(
+    JSON.stringify({ vault, charts }),
+    before
   );
 });

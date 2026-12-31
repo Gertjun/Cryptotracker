@@ -1,4 +1,4 @@
-
+import { validateCryptotrackerPayload } from './payload-validation.js';
 /**
  * Cryptotracker legacy archive.
  * App-specific archive preparation.
@@ -103,4 +103,60 @@ export async function buildLegacyArchive(storage) {
     createdAt: new Date().toISOString(),
     entries,
   };
+}
+
+/**
+ * Validate decrypted legacy contents without changing app state.
+ * Never return decrypted contents or synchronization settings.
+ */
+export function validateLegacyContents(vault, charts) {
+  const isObject = (value) =>
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value);
+
+  if (!isObject(vault)) {
+    throw new Error('De oude kluis is ongeldig.');
+  }
+
+  if (!validateCryptotrackerPayload(vault.data)) {
+    throw new Error(
+      'De oude financiële gegevens zijn ongeldig.'
+    );
+  }
+
+  if (!isObject(charts)) {
+    throw new Error('De oude grafiekcache is ongeldig.');
+  }
+
+  for (const [key, chart] of Object.entries(charts)) {
+    if (
+      !key.trim() ||
+      ['__proto__', 'constructor', 'prototype'].includes(key) ||
+      !isObject(chart) ||
+      !Number.isFinite(chart.ts) ||
+      chart.ts < 0 ||
+      !Array.isArray(chart.pts)
+    ) {
+      throw new Error(
+        'De oude grafiekcache bevat ongeldige gegevens.'
+      );
+    }
+
+    for (const point of chart.pts) {
+      if (
+        !Array.isArray(point) ||
+        point.length !== 2 ||
+        !Number.isFinite(point[0]) ||
+        point[0] < 0 ||
+        !Number.isFinite(point[1])
+      ) {
+        throw new Error(
+          'De oude grafiekcache bevat ongeldige koerspunten.'
+        );
+      }
+    }
+  }
+
+  return true;
 }
