@@ -20,6 +20,8 @@ let syncAgain = false;
 let connectionTask = null;
 let restoring = false;
 let dataSaveSequence = 0;
+// Ook apparaat- en grafiekwrites kunnen nog vóór de Core-queue wachten.
+let adapterSequence = 0;
 let lastHiddenAt = 0;
 let lockTimer = null;
 let pendingMigration = null;
@@ -28,6 +30,23 @@ let gateBusy = false;
 let pairingOutBusy = false;
 let pairingGeneration = 0;
 let locking = false;
+let archivingLegacy = false;
+let verifiedArchiveReceipt = null;
+let archiveGeneration = 0;
+let securityOperations = 0;
+
+async function runSecurityOperation(operation) {
+  if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
+
+  securityOperations++;
+  try {
+    return await operation();
+  } finally {
+    securityOperations--;
+  }
+}
 
 const $ = (selector) => document.querySelector(selector);
 const clone = (value) => structuredClone(value ?? {});
@@ -73,11 +92,25 @@ function updatePairingFields() {
   $('#core-manual-setup').hidden = Boolean(code);
 }
 
+// Alleen een schoon profiel of een afgebroken herstel met lokale lock.
+function canRecoverArchive() {
+  const keys = Object.keys(localStorage).filter(key => key !== 'cpt:nav-collapsed' && /^cpt[.:]/.test(key));
+  return !hasLocalCoreVault() && (keys.length === 0 ||
+    (window.CryptoPortfolioLegacy.legacyRecoveryRequired() &&
+     keys.every(key => key === 'cpt.lock' || key === 'cpt.vcharts')));
+}
+
 function setupScreen(error = '') {
   const incoming = incomingPair;
   incomingPair = null;
   if (incoming?.invalid) error = 'Deze koppellink is ongeldig. Maak een nieuwe koppelcode.';
-  const hasLegacy = core.legacyAdapter && window.CryptoPortfolioLegacy.hasLegacyData();
+    const recoveryRequired =
+    window.CryptoPortfolioLegacy.legacyRecoveryRequired();
+
+  const hasLegacy =
+    !recoveryRequired &&
+    core.legacyAdapter &&
+    window.CryptoPortfolioLegacy.hasLegacyData();
   const oldGh = hasLegacy ? window.CryptoPortfolioLegacy.snapshot().settings?.gh || {} : {};
   const repo = typeof oldGh.repo === 'string' ? oldGh.repo.split('/') : [];
   const initial = {
@@ -87,8 +120,13 @@ function setupScreen(error = '') {
     branch: oldGh.branch || 'main',
   };
   const legacyChoice = hasLegacy ? `<button class="btn" type="button" data-core-action="migrate">Bestaande gegevens op dit apparaat overzetten</button>` : '';
-  show('PWA-Core instellen',
-    'De nieuwe kluis staat los van de oude opslag. De bestaande gegevens en het oude synchronisatiebestand blijven behouden.',
+    show(
+    recoveryRequired
+      ? 'Crypto Portfolio herstellen'
+      : 'PWA-Core instellen',
+    recoveryRequired
+      ? 'Herstel een bestaande kluis of controleer een oud versleuteld archiefbestand.'
+      : 'De nieuwe kluis staat los van de oude opslag. De bestaande gegevens en het oude synchronisatiebestand blijven behouden.',
     `<div class="core-actions">
       <div class="field"><label for="core-pair-code">Koppelcode of QR-link</label><textarea id="core-pair-code" class="pair-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
       <div id="core-pair-legacy" hidden>
@@ -98,12 +136,51 @@ function setupScreen(error = '') {
       <button class="btn" type="button" data-core-action="pair">Koppelen en ophalen</button>
       <div class="core-actions" id="core-manual-setup">
       ${legacyChoice}
+            ${canRecoverArchive() ? `
+        <details>
+          <summary>Oud versleuteld archief herstellen</summary>
+          <div class="mt-2">
+            <p class="hint">
+              Selecteer het versleutelde archiefbestand
+              dat je eerder vanaf GitHub hebt gedownload.
+            </p>
+            <div class="field">
+              <label for="core-archive-file">Archiefbestand</label>
+              <input id="core-archive-file" type="file"
+                accept=".json,application/json">
+            </div>
+            ${formField(
+              'core-archive-password',
+              'Oud kluiswachtwoord',
+              'password',
+              '',
+              'current-password'
+            )}
+            <button class="btn sec" type="button"
+              data-core-action="verify-archive">
+              Archief controleren
+            </button>
+              <p id="core-archive-result"
+              class="hint" role="status"></p>
+              <button class="btn sec" type="button"
+               data-core-action="restore-archive">
+               Archief herstellen
+              </button>
+              <p class="hint">
+               Voor herstel moet je het oude kluiswachtwoord
+               opnieuw invoeren. Bestaande gegevens worden
+               niet overschreven.
+              </p>
+          </div>
+        </details>` : ''}
       <button class="btn sec" type="button" data-core-action="import">Bestaande Core-kluis van GitHub openen</button>
       <details><summary>GitHub-instellingen</summary><div class="mt-2">${githubFields(initial)}</div></details>
       <p class="hint">Gebruik een nieuw Core-wachtwoord van minimaal 12 tekens. Dit is niet het oude synchronisatiewachtwoord.</p>
       ${formField('core-password', 'Core-wachtwoord (nieuw bij migratie, bestaand bij koppelen)', 'password', '', 'current-password')}
       ${formField('core-password-confirm', 'Herhaal Core-wachtwoord', 'password', '', 'new-password')}
-      <button class="btn sec" type="button" data-core-action="empty">Nieuwe lege kluis maken</button>
+      ${recoveryRequired
+  ? '<p class="hint">Herstel eerst een bestaande kluis. Het aanmaken van een lege kluis is geblokkeerd.</p>'
+  : '<button class="btn sec" type="button" data-core-action="empty">Nieuwe lege kluis maken</button>'}
       </div>
     </div>`, error);
   const input = $('#core-pair-code');
@@ -183,6 +260,9 @@ async function activate() {
 }
 
 async function createFromLegacy() {
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const pw = $('#core-password')?.value || '';
   const confirm = $('#core-password-confirm')?.value || '';
   if (pw.length < 12) throw new Error('Kies een Core-wachtwoord van minimaal 12 tekens.');
@@ -223,9 +303,15 @@ async function createFromLegacy() {
 }
 
 async function confirmLegacyMigration() {
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   if (!pendingMigration) throw new Error('Er staat geen migratie ter bevestiging klaar. Begin opnieuw.');
   const pending = pendingMigration;
   await acquireSession();
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const migrationSnapshot = {
     ...pending.snapshot,
     data: pending.migrationData,
@@ -255,11 +341,17 @@ async function confirmLegacyMigration() {
 }
 
 async function createEmpty() {
+    if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const pw = $('#core-password')?.value || '';
   const confirm = $('#core-password-confirm')?.value || '';
   if (pw.length < 12) throw new Error('Kies een Core-wachtwoord van minimaal 12 tekens.');
   if (pw !== confirm) throw new Error('De wachtwoorden zijn niet gelijk.');
-  await acquireSession();
+    await acquireSession();
+  if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    throw new Error('Herstel eerst de bestaande kluis.');
+  }
   const settingsBox = {
     autoLockMinutes: 5,
     syncEnabled: false,
@@ -357,10 +449,16 @@ function receivePairLink() {
   }
   if (gateBusy) { setError('Er loopt al een handeling. Open de koppellink opnieuw zodra deze klaar is.'); return; }
   incomingPair = incoming;
-  if (!window.CryptoPortfolioLegacy.legacyLocked()) setupScreen();
+    if (
+    window.CryptoPortfolioLegacy.legacyRecoveryRequired() ||
+    !window.CryptoPortfolioLegacy.legacyLocked()
+  ) setupScreen();
 }
 
 async function openPairOut() {
+    if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
   if (!active || locking || !vault.isUnlocked()) throw new Error('Ontgrendel eerst de Core-kluis.');
   if (connectionTask) throw new Error('Synchronisatie-instellingen worden bijgewerkt.');
   if (!getSyncInfo().enabled || !getSyncInfo().configured) throw new Error('Activeer eerst Core-synchronisatie.');
@@ -393,24 +491,30 @@ async function unlockPasskey() {
 }
 
 async function enrollExistingPasskey() {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
-  await adapter.enrollExistingPasskey(biometric);
-  window.CryptoPortfolioLegacy.toast('Bestaande passkey aan Core gekoppeld');
+  return runSecurityOperation(async () => {
+    if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+    await adapter.enrollExistingPasskey(biometric);
+    window.CryptoPortfolioLegacy.toast('Bestaande passkey aan Core gekoppeld');
+  });
 }
 
 async function enrollNewPasskey() {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
-  if (!(await biometric.isSupported())) throw new Error('Passkeys met PRF worden niet door deze browser of dit apparaat ondersteund.');
-  await biometric.enroll(vault.getDataKey());
-  window.CryptoPortfolioLegacy.toast('Nieuwe Core-passkey toegevoegd');
+  return runSecurityOperation(async () => {
+    if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+    if (!(await biometric.isSupported())) throw new Error('Passkeys met PRF worden niet door deze browser of dit apparaat ondersteund.');
+    await biometric.enroll(vault.getDataKey());
+    window.CryptoPortfolioLegacy.toast('Nieuwe Core-passkey toegevoegd');
+  });
 }
 
 async function changePassword(current, next) {
-  if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
-  if (typeof next !== 'string' || next.length < 12) throw new Error('Kies een nieuw wachtwoord van minimaal 12 tekens.');
-  await vault.changePassword(current, next);
-  await vault.flush();
-  await syncNow(false);
+  return runSecurityOperation(async () => {
+    if (!active) throw new Error('Ontgrendel eerst de Core-kluis.');
+    if (typeof next !== 'string' || next.length < 12) throw new Error('Kies een nieuw wachtwoord van minimaal 12 tekens.');
+    await vault.changePassword(current, next);
+    await vault.flush();
+    await syncNow(false);
+  });
 }
 
 function getSyncInfo() {
@@ -494,6 +598,9 @@ async function previewVersion(sha) {
 }
 
 async function restoreVersion(sha, password) {
+    if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
   if (!active || locking) throw new Error('Ontgrendel eerst de Core-kluis.');
   if (connectionTask || restoring) throw new Error('Er loopt al een synchronisatie- of herstelhandeling.');
   restoring = true;
@@ -534,7 +641,7 @@ async function updateGitHub(config) {
   // Wacht niet blind op een lopend verzoek: een upload naar de oude
   // bestemming kan al door GitHub zijn ontvangen. Laat die eerst eindigen
   // en laat de gebruiker daarna de bestemmingswissel opnieuw bevestigen.
-  if (connectionTask || syncPromise || restoring || pairingOutBusy || $('#dlg-pair')?.open) {
+  if (archivingLegacy || connectionTask || syncPromise || restoring || pairingOutBusy || $('#dlg-pair')?.open) {
     throw new Error('Er loopt nog een synchronisatie- of koppelhandeling. Probeer de instellingen daarna opnieuw op te slaan.');
   }
   const previous = appGithubSettings();
@@ -582,6 +689,7 @@ function syncNow(silent = true) {
     syncAgain = true;
     return syncPromise;
   }
+  archiveGeneration++;
   syncPromise = (async () => {
     do {
       syncAgain = false;
@@ -623,7 +731,227 @@ function syncNow(silent = true) {
   return syncPromise;
 }
 
+
+async function archiveLegacyStorage(password) {
+  if (!active || locking || !vault.isUnlocked()) {
+    throw new Error('Ontgrendel eerst de Core-kluis.');
+  }
+
+  if (!releaseSession || !adapter ||
+      deviceSettings.legacyMigrationVerified !== true) {
+    throw new Error('De eerdere migratie is niet bevestigd.');
+  }
+
+    if (archivingLegacy || restoring || connectionTask ||
+        pairingOutBusy || syncPromise || securityOperations > 0 ||
+        $('#dlg-pair')?.open) {
+    throw new Error('Er loopt al een andere handeling.');
+  }
+
+  const settings = appGithubSettings();
+
+  if (!settings.owner || !settings.repo || !settings.token ||
+      deviceSettings.syncEnabled !== true) {
+    throw new Error('Stel eerst Core-synchronisatie in.');
+  }
+
+  const session = releaseSession;
+  const generation = pairingGeneration;
+  const archiveEpoch = archiveGeneration;
+
+  const assertAuthorized = () => {
+    const current = appGithubSettings();
+
+    if (!active || locking || !vault.isUnlocked() ||
+        releaseSession !== session ||
+        pairingGeneration !== generation ||
+        archiveGeneration !== archiveEpoch ||
+        securityOperations > 0 ||
+        restoring || connectionTask || pairingOutBusy ||
+        syncPromise ||
+        deviceSettings.legacyMigrationVerified !== true ||
+        deviceSettings.syncEnabled !== true ||
+        current.owner !== settings.owner ||
+        current.repo !== settings.repo ||
+        current.branch !== settings.branch ||
+        current.token !== settings.token) {
+      throw new Error(
+        'De kluissessie of synchronisatie-instellingen zijn gewijzigd.'
+      );
+    }
+  };
+
+  archivingLegacy = true;
+  verifiedArchiveReceipt = null;
+
+  try {
+    assertAuthorized();
+
+    await adapter.flush();
+    await vault.flush();
+
+    assertAuthorized();
+
+          const receipt =
+      await window.CryptoPortfolioLegacy.archiveLegacyStorage(
+        password,
+        path => github.createClient({ ...settings, path }),
+        assertAuthorized
+      );
+
+    assertAuthorized();
+
+    if (receipt?.verified !== true) {
+      throw new Error(
+        'Het archiefbewijs kon niet worden bevestigd.'
+      );
+    }
+
+    verifiedArchiveReceipt = Object.freeze({
+      receipt,
+      session,
+      generation,
+      archiveEpoch,
+      destination: Object.freeze({
+        owner: settings.owner,
+        repo: settings.repo,
+        branch: settings.branch,
+      }),
+    });
+
+    return receipt;
+  } finally {
+    archivingLegacy = false;
+  }
+}
+
+async function removeLegacyArchive(password) {
+  const proof = verifiedArchiveReceipt;
+
+  if (!proof || !active || locking ||
+      !vault.isUnlocked() || !releaseSession || !adapter) {
+    throw new Error(
+      'Archiveer eerst de oude opslag binnen deze kluissessie.'
+    );
+  }
+
+  if (archivingLegacy || restoring || connectionTask ||
+      pairingOutBusy || syncPromise || securityOperations > 0 ||
+      $('#dlg-pair')?.open) {
+    throw new Error('Er loopt al een andere handeling.');
+  }
+
+  const settings = appGithubSettings();
+  const currentAdapter = adapter;
+  const sequence = adapterSequence;
+  const revision = vault.getRevision();
+  const envelope = vault.getEnvelope();
+  vault.validateEnvelope(envelope);
+  const storedEnvelope = JSON.stringify(envelope);
+  const deviceBox = localStorage.getItem(vault.KEYS.device);
+
+  const assertAuthorized = () => {
+    const current = appGithubSettings();
+
+    if (
+      verifiedArchiveReceipt !== proof ||
+      !active || locking || !vault.isUnlocked() ||
+      releaseSession !== proof.session ||
+      adapter !== currentAdapter ||
+      sequence !== adapterSequence ||
+      revision !== vault.getRevision() ||
+      pairingGeneration !== proof.generation ||
+      archiveGeneration !== proof.archiveEpoch ||
+      restoring || connectionTask || pairingOutBusy ||
+      syncPromise || securityOperations > 0 ||
+      $('#dlg-pair')?.open ||
+      deviceSettings.legacyMigrationVerified !== true ||
+      deviceSettings.syncEnabled !== true ||
+      !settings.token ||
+      current.token !== settings.token ||
+      current.owner !== proof.destination.owner ||
+      current.repo !== proof.destination.repo ||
+      current.branch !== proof.destination.branch
+    ) {
+      throw new Error(
+        'Het archiefbewijs of de kluissessie is niet meer geldig.'
+      );
+    }
+  };
+
+  archivingLegacy = true;
+
+  try {
+    assertAuthorized();
+
+    await adapter.flush();
+    await vault.flush();
+
+    assertAuthorized();
+
+    const storedSettings = await vault.getDeviceSettings();
+
+    assertAuthorized();
+
+    if (
+      !storedSettings ||
+      storedSettings.legacyMigrationVerified !== true ||
+      storedSettings.syncEnabled !== true ||
+      !storedSettings.app ||
+      ['owner', 'repo', 'branch', 'token'].some(key =>
+        storedSettings.github?.[key] !== settings[key]) ||
+      !vault.getData()
+    ) {
+      throw new Error(
+        'De actieve Core-kluis kon niet worden bevestigd.'
+      );
+    }
+
+    const assertReady = () => {
+      assertAuthorized();
+
+      const status = vault.getStorageStatus();
+
+      if (
+        !deviceBox ||
+        localStorage.getItem(vault.KEYS.device) !== deviceBox ||
+        localStorage.getItem(vault.KEYS.vault) !== storedEnvelope ||
+        JSON.stringify(vault.getEnvelope()) !== storedEnvelope ||
+        status.requestedRevision !== revision ||
+        status.pending !== false ||
+        status.lastError !== null ||
+        !Number.isInteger(status.requestedRevision) ||
+        !Number.isInteger(status.persistedRevision) ||
+        status.requestedRevision !== status.persistedRevision
+      ) {
+        throw new Error(
+          'De Core-opslag is niet volledig bevestigd. ' +
+          'Er worden geen verdere gegevens verwijderd.'
+        );
+      }
+    };
+
+    assertReady();
+
+    return await window.CryptoPortfolioLegacy.removeLegacyArchive(
+      proof.receipt,
+      password,
+      path => github.createClient({ ...settings, path }),
+      assertReady
+    );
+  } finally {
+    verifiedArchiveReceipt = null;
+    archivingLegacy = false;
+  }
+}
 async function cleanupLegacyStorage() {
+  return runSecurityOperation(cleanupLegacyStorageInternal);
+}
+
+async function cleanupLegacyStorageInternal() {
+  if (archivingLegacy) {
+    throw new Error('Wacht totdat de archivering is afgerond.');
+  }
   if (!active || !adapter || deviceSettings.legacyMigrationVerified !== true) {
     throw new Error('Opruimen is alleen beschikbaar na een gecontroleerde migratie op dit apparaat.');
   }
@@ -654,6 +982,7 @@ async function cleanupLegacyStorage() {
 }
 
 async function saveChartCache(chartCache) {
+  adapterSequence++;
   if (connectionTask) await connectionTask.catch(() => {});
   if (!active || !adapter) return;
   try {
@@ -665,6 +994,7 @@ async function saveChartCache(chartCache) {
 }
 
 async function save(snapshot, {dataChanged = true} = {}) {
+  adapterSequence++;
   // Bewaar de snapshot ook bij een mislukte bestemmingswijziging; gebruik
   // steeds de daadwerkelijk geïnstalleerde configuratie ná de overgang.
   if (connectionTask) await connectionTask.catch(() => {});
@@ -706,6 +1036,8 @@ function scheduleAutoLock() {
 async function lock() {
   if (!active || locking) return;
   locking = true;
+  verifiedArchiveReceipt = null;
+  archiveGeneration++;
   pairingGeneration++;
   $('#dlg-pair')?.close();
   clearTimeout(lockTimer);
@@ -733,10 +1065,39 @@ async function lock() {
   finally { locking = false; unlockScreen(); }
 }
 
+function hasVerifiedLegacyArchive() {
+  const proof = verifiedArchiveReceipt;
+
+  if (!proof || !active || locking ||
+      !vault.isUnlocked() || !releaseSession) {
+    return false;
+  }
+
+  const current = appGithubSettings();
+
+  return (
+    releaseSession === proof.session &&
+    pairingGeneration === proof.generation &&
+    archiveGeneration === proof.archiveEpoch &&
+    deviceSettings.legacyMigrationVerified === true &&
+    deviceSettings.syncEnabled === true &&
+    current.owner === proof.destination.owner &&
+    current.repo === proof.destination.repo &&
+    current.branch === proof.destination.branch
+  );
+}
 const runtime = Object.freeze({
   save,
   saveChartCache,
   cleanupLegacyStorage,
+  archiveLegacyStorage,
+  hasVerifiedLegacyArchive,
+  archiveReference() {
+    if (!hasVerifiedLegacyArchive()) return null;
+    const { destination, receipt } = verifiedArchiveReceipt;
+    return { ...destination, path: receipt.path, sha: receipt.sha };
+  },
+  removeLegacyArchive,
   isLegacyMigrationVerified: () => active && deviceSettings.legacyMigrationVerified === true,
   getInfo,
   getSyncInfo,
@@ -776,7 +1137,211 @@ function handleGateError(error) {
   } else setError(error);
 }
 
+async function verifyArchiveFile() {
+  const assertRecoveryAllowed = () => {
+    if (
+      active ||
+      hasLocalCoreVault() ||
+      !canRecoverArchive()
+    ) {
+      throw new Error(
+        'Archiefherstel is in deze toestand niet toegestaan.'
+      );
+    }
+  };
+
+  assertRecoveryAllowed();
+
+  const fileInput = $('#core-archive-file');
+  const passwordInput = $('#core-archive-password');
+  const result = $('#core-archive-result');
+
+  const file = fileInput?.files?.[0];
+  const password = passwordInput?.value || '';
+
+  if (result) result.textContent = '';
+  if (passwordInput) passwordInput.value = '';
+
+  if (!file) {
+    throw new Error('Selecteer eerst een archiefbestand.');
+  }
+
+  if (!password) {
+    throw new Error('Voer het oude kluiswachtwoord in.');
+  }
+
+  if (file.size === 0 || file.size > 16 * 1024 * 1024) {
+    throw new Error(
+      'Het archiefbestand is leeg of te groot.'
+    );
+  }
+
+  let archive;
+
+  try {
+    archive = JSON.parse(await file.text());
+  } catch {
+    throw new Error(
+      'Het geselecteerde bestand is geen geldig archiefbestand.'
+    );
+  }
+
+  assertRecoveryAllowed();
+
+  await window.CryptoPortfolioLegacy.verifyLegacyArchive(
+    archive,
+    password
+  );
+
+  assertRecoveryAllowed();
+
+  if (
+    !result?.isConnected ||
+    fileInput.files?.[0] !== file
+  ) {
+    throw new Error(
+      'De bestandsselectie is tijdens de controle gewijzigd.'
+    );
+  }
+
+  result.textContent =
+    'Archief gecontroleerd. De oude kluis en grafiekcache ' +
+    'zijn leesbaar met het opgegeven wachtwoord. ' +
+    'Er zijn nog geen gegevens teruggezet.';
+
+  $('#core-gate-error').textContent = '';
+}
+async function restoreArchiveFile() {
+  const generation = pairingGeneration;
+  const controller = navigator.serviceWorker?.controller;
+  const assertRecoveryAllowed = () => {
+    if (
+      active ||
+      hasLocalCoreVault() ||
+      !canRecoverArchive()
+    ) {
+      throw new Error(
+        'Archiefherstel is in deze toestand niet toegestaan.'
+      );
+    }
+  };
+
+  assertRecoveryAllowed();
+
+  const fileInput = $('#core-archive-file');
+  const passwordInput = $('#core-archive-password');
+  const result = $('#core-archive-result');
+
+  const file = fileInput?.files?.[0];
+  const password = passwordInput?.value || '';
+
+  if (result) result.textContent = '';
+  if (passwordInput) passwordInput.value = '';
+
+  if (!file || !password) {
+    throw new Error(
+      'Selecteer het archief en voer het oude kluiswachtwoord in.'
+    );
+  }
+
+  if (file.size === 0 || file.size > 16 * 1024 * 1024) {
+    throw new Error(
+      'Het archiefbestand is leeg of te groot.'
+    );
+  }
+
+  let archive;
+
+  try {
+    archive = JSON.parse(await file.text());
+  } catch {
+    throw new Error('Ongeldig archiefbestand.');
+  }
+
+  assertRecoveryAllowed();
+
+  await window.CryptoPortfolioLegacy.verifyLegacyArchive(
+    archive,
+    password
+  );
+
+  assertRecoveryAllowed();
+
+  if (!confirm(
+    'Wil je de oude versleutelde kluis en grafiekcache ' +
+    'terugplaatsen op dit apparaat? ' +
+    'Bestaande gegevens worden niet overschreven.'
+  )) {
+    return;
+  }
+
+  if (releaseSession || sessionTask) {
+    throw new Error('Er is al een andere sessie actief.');
+  }
+
+  await acquireSession();
+
+  const recoverySession = releaseSession;
+
+  try {
+    const assertAuthorized = () => {
+      assertRecoveryAllowed();
+
+      if (
+        !controller || navigator.serviceWorker?.controller !== controller ||
+        generation !== pairingGeneration ||
+        !recoverySession ||
+        releaseSession !== recoverySession ||
+        !result?.isConnected ||
+        fileInput.files?.[0] !== file
+      ) {
+        throw new Error(
+          'De herstelsessie is niet meer geldig.'
+        );
+      }
+    };
+
+    assertAuthorized();
+
+    const restored =
+      await window.CryptoPortfolioLegacy.restoreLegacyArchive(
+        archive,
+        password,
+        assertAuthorized
+      );
+
+    if (restored?.restored !== true) {
+      throw new Error('Het herstel is niet bevestigd.');
+    }
+
+    result.textContent =
+      'De oude versleutelde kluis is hersteld. ' +
+      'Herlaad de app om verder te gaan.';
+
+    $('#core-gate-error').textContent = '';
+
+    // Een schoon profiel bood ook lege setup aan. Na herstel eerst herladen.
+    for (const control of document.querySelectorAll('#core-gate [data-core-action]')) {
+      if (control.dataset.coreAction !== 'restore-archive') control.disabled = true;
+    }
+    fileInput.disabled = true;
+
+    const button = $(
+      '[data-core-action="restore-archive"]'
+    );
+
+    if (button) button.hidden = true;
+
+  } finally {
+  if (releaseSession === recoverySession) {
+    releaseSession = null;
+    await recoverySession?.();
+  }
+  }
+}
 async function handleAction(action) {
+  if (action === 'verify-archive') return verifyArchiveFile();
+  if (action === 'restore-archive') return restoreArchiveFile();
   if (action === 'invalid-recovery') return exportInvalidRecovery();
   if (action === 'migrate') return createFromLegacy();
   if (action === 'confirm-migrate') return confirmLegacyMigration();
@@ -819,7 +1384,8 @@ export async function initialize(coreModules) {
   });
   window.addEventListener('hashchange', receivePairLink);
   window.addEventListener('cpt-legacy-unlocked', () => setupScreen());
-  window.addEventListener('pagehide', () => {
+    window.addEventListener('pagehide', () => {
+    verifiedArchiveReceipt = null;
     pairingGeneration++;
     $('#dlg-pair')?.close();
     if (active) {
@@ -841,6 +1407,9 @@ export async function initialize(coreModules) {
     const message = incomingPair ? 'Op dit apparaat bestaat al een kluis. Er is niets gewijzigd.' : '';
     incomingPair = null;
     unlockScreen(message);
+  }
+    else if (window.CryptoPortfolioLegacy.legacyRecoveryRequired()) {
+    setupScreen('De oude lokale kluis ontbreekt. Herstel een bestaande kluis.');
   }
   else if (window.CryptoPortfolioLegacy.legacyLocked()) window.CryptoPortfolioLegacy.startLegacy({ allowSync: false, coreHandoff: true });
   else setupScreen();

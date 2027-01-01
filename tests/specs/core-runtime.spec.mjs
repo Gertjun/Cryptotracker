@@ -297,7 +297,7 @@ test('nieuw apparaat opent dezelfde Core-kluis via het nieuwe GitHub-bestand',as
   await attachGitHub(pageB);
   await pageB.goto('/index.html');
   // GitHub-velden staan bewust achter de inklapbare instellingen.
-  await pageB.locator('#core-gate details summary').click();
+  await pageB.getByText('GitHub-instellingen', {exact:true}).click();
   await pageB.locator('#core-owner').fill('Gertjun');
   await pageB.locator('#core-repo').fill('SyncData');
   await pageB.locator('#core-token').fill('test-token');
@@ -508,7 +508,7 @@ test('Core sync preserves changes from two devices during concurrent synchronisa
   expect(remoteText).toBeTruthy();
 
   const B=await makePage();
-  await B.page.locator('#core-gate details summary').click();
+  await B.page.getByText('GitHub-instellingen', {exact:true}).click();
   await B.page.locator('#core-owner').fill('Gertjun');
   await B.page.locator('#core-repo').fill('SyncData');
   await B.page.locator('#core-token').fill('synthetic-token');
@@ -613,7 +613,7 @@ test('Core sync retains an offline edit across reload and merges a remote device
   const pageB=await contextB.newPage();
   await attachGitHub(pageB);
   await pageB.goto('/index.html');
-  await pageB.locator('#core-gate details summary').click();
+  await pageB.getByText('GitHub-instellingen', {exact:true}).click();
   await pageB.locator('#core-owner').fill('Gertjun');
   await pageB.locator('#core-repo').fill('SyncData');
   await pageB.locator('#core-token').fill('synthetic-token');
@@ -654,7 +654,23 @@ test('Core sync retains an offline edit across reload and merges a remote device
   await recoveredPage.goto('/index.html');
   await recoveredPage.locator('#core-unlock-password').fill(password);
   await recoveredPage.locator('#core-unlock-form button[type=submit]').click();
-  await recoveredPage.waitForFunction(()=>window.PWACoreV1?.runtime?.isActive()===true);
+  // Meet bij de fout, zonder opnieuw te ontgrendelen of de lock te beïnvloeden.
+  await recoveredPage.waitForFunction(() =>
+    window.PWACoreV1?.runtime?.isActive() === true ||
+    document.querySelector('#core-gate-error')?.textContent.trim()
+  );
+  const recovery = await recoveredPage.evaluate(async () => {
+    const {held, pending} = await navigator.locks.query();
+    const session = lock => lock.name === 'pwa-core:cpt:unlocked-session';
+    return {
+      active: window.PWACoreV1.runtime.isActive(),
+      held: held.filter(session).length,
+      pending: pending.filter(session).length,
+      busy: /ander tabblad/.test(document.querySelector('#core-gate-error')?.textContent || '')
+    };
+  });
+  expect(contextA.pages()).toHaveLength(1);
+  expect(recovery).toEqual({active:true, held:1, pending:0, busy:false});
   const localAfterReload=await recoveredPage.evaluate(async()=>{
     const vault=await import('/js/core/vault.js');
     return vault.getData().txs.map(tx=>tx.id);
@@ -678,4 +694,76 @@ test('Core sync retains an offline edit across reload and merges a remote device
   expect(ids).toContain('online-device-change');
   await contextA.close();
   await contextB.close();
+});
+test('ontbrekende legacykluis opent veilige herstelmodus', async ({page}) => {
+  const githubCalls = [];
+
+  await page.addInitScript(() => {
+    localStorage.setItem('cpt.lock', JSON.stringify({
+      pw: null,
+      pks: [],
+      autoLock: 5
+    }));
+  });
+
+  await page.route('https://api.github.com/**', route => {
+    githubCalls.push(route.request().url());
+    return route.fulfill({
+      status: 404,
+      json: {message: 'Not Found'}
+    });
+  });
+
+  await page.goto('/index.html');
+
+  await expect(page.locator('#core-gate')).toBeVisible();
+
+  await expect(page.locator('#core-gate')).toContainText(
+    'De oude lokale kluis ontbreekt'
+  );
+
+  await expect(
+    page.locator('[data-core-action=empty]')
+  ).toHaveCount(0);
+
+  await expect(
+    page.locator('[data-core-action=migrate]')
+  ).toHaveCount(0);
+
+  await expect(
+    page.locator('[data-core-action=import]')
+  ).toHaveCount(1);
+
+  await expect(
+    page.locator('[data-core-action=pair]')
+  ).toHaveCount(1);
+
+  const state = await page.evaluate(() => ({
+    lockPresent: localStorage.getItem('cpt.lock') !== null,
+    legacyVault: localStorage.getItem('cpt.vault'),
+    coreVault: localStorage.getItem('cpt:vault')
+  }));
+
+  expect(state).toEqual({
+    lockPresent: true,
+    legacyVault: null,
+    coreVault: null
+  });
+
+  expect(githubCalls).toEqual([]);
+});
+
+
+test('nieuwe installatie zonder legacykluis behoudt normale setup', async ({page}) => {
+  await page.goto('/index.html');
+
+  await expect(page.locator('#core-gate')).toBeVisible();
+
+  await expect(
+    page.locator('[data-core-action=empty]')
+  ).toHaveCount(1);
+
+  expect(await page.evaluate(() =>
+    window.CryptoPortfolioLegacy.legacyRecoveryRequired()
+  )).toBe(false);
 });

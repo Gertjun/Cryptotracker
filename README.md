@@ -54,21 +54,26 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt 28 december 2026. **Gepubliceerd: v5.8.0** met PWA-Core v1.6.0 (PR #105).
+Bijgewerkt 1 januari 2027. **Gepubliceerd: v5.8.1** met PWA-Core v1.6.1 (PR #115, D91).
 
-**Kandidaat v5.8.1, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.1 herstelt gegevensverlies bij een wachtwoordwijziging terwijl er nog een opslag loopt (D91). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk. Opnieuw koppelen is niet nodig; werk na publicatie wel alle apparaten bij.
+**Onderhoudskandidaat W70 – nog niet gepubliceerd:** veilige archivering van oude versleutelde opslag om lokale opslagruimte vrij te maken (D92).
 
-- **Getest:** de nieuwe browsertest faalt met Core v1.6.0 en slaagt met v1.6.1. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
-- **Nog niet getest:** echte iPhone, iPad en Windows, en synchroniseren tussen echte apparaten.
-- **Tot de update op een apparaat staat:** wijzig het wachtwoord alleen online en houd de app open tot de synchronisatie is geslaagd.
+De nieuwe functionaliteit maakt het mogelijk de oude versleutelde kluis en grafiekcache gecontroleerd te archiveren in de bestaande private synchronisatierepository. Lokale verwijdering vereist afzonderlijke bevestiging en hernieuwde verificatie van het archief.
 
-De bewijzen van v5.8.0 staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md), oudere in de [CHANGELOG](CHANGELOG.md), resterende wensen in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
+- **Herstel** werkt ook zonder het oorspronkelijke apparaat. Download het gecontroleerde bestand en bewaar pad, branch en Git-blob-SHA uit Opslagbeheer apart. Houd de repository privé en laat het archief intact. Bewaar het oorspronkelijke wachtwoord veilig.
+- **Voor verwijdering** controleer je de appversie. Sluit andere vensters en oude installaties. Open ze pas na het onderhoud en ververs ze eerst. Een oud venster kan na de laatste controle nog schrijven.
+- **Bij onderbreking** bewaar je de actieve kluis, de resterende opslag en het archief. Wis niets handmatig. Gebruik voor herstel een apart leeg browserprofiel met de actuele app. Kies ‘Oud versleuteld archief herstellen’, selecteer het bestand, controleer en herstel het met het oude wachtwoord. Herlaad daarna. Zie [praktijkplan](docs/W70.md).
+- **Technische stand** op ontwikkelcommit 03794a8 zijn 202 unittests geslaagd. Core v1.6.1, financiële modules, opslagprefix en gegevensschema zijn ongewijzigd. De [herbeoordeling](https://github.com/Gertjun/Cryptotracker/pull/117#issuecomment-8277077370) bevestigt de gerichte correcties. De [R5-proef](docs/W70.md#r5--vrijgave-na-sluiten) toont een tijdelijk bezet slot na sluiten. De oorzaak van de historische fout vraagt onafhankelijke beoordeling. De acht gerichte browsergevallen slagen lokaal. Volledige release-CI en apparaatproeven staan open. Releaseacceptatie blijft geblokkeerd.
+
+De eerdere bewijzen staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md) en de [CHANGELOG](CHANGELOG.md). De resterende werkzaamheden staan uitsluitend in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
 
 **Goed om te weten**
 - GitHub Pages cachet 10 minuten. De service worker vangt dat op sinds 3.3.2; een apparaat met een heel oude versie heeft het één keer.
 - De bescherming met de gegevensversie (D32) werkt alleen op apparaten met 3.19.0 of nieuwer. Werk alle apparaten bij voordat `DATA_V` ooit omhoog gaat.
 - De app draait bewust niet op het PWA-template, wel op PWA-Core (D36).
 - Controleer bij een screenshot met een "bug" eerst het versienummer in Instellingen: een oude versie uit de cache was eerder de oorzaak.
+- Werk alle apparaten bij naar v5.8.1 of nieuwer voordat je het wachtwoord wijzigt. Opnieuw koppelen is voor deze Core-update niet nodig.
+
 
 ## Koersen
 

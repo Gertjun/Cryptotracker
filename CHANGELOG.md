@@ -2,6 +2,12 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## In ontwikkeling — W70
+
+- Opslagbeheer toont de archiefreferentie en waarschuwt bij gedeeltelijke verwijdering.
+- Extra opslagcontroles beschermen de actieve Core-kluis tijdens archiefverificatie.
+- Offline herstel kan in een leeg profiel vanuit de versleutelde sleutelmetadata. Een bekende appupdate blokkeert herstel.
+
 ## 5.8.1 – 28 december 2026
 - **Gegevensverlies hersteld bij een wachtwoordwijziging.** Wijzigde je het Core-wachtwoord terwijl er nog een opslag liep, of na een mislukte opslag, dan kon de app oude gegevens over nieuwe heen zetten en dat toch als opgeslagen melden. De app bewaart nu altijd de nieuwste gegevens. Een opslag die tijdens de wijziging nog liep, kan ook het oude wachtwoord niet meer terugzetten.
 - Vergrendelen of een back-up herstellen tijdens een wachtwoordwijziging breekt die wijziging nu af met een melding; het oude wachtwoord blijft dan geldig.
