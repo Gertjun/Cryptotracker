@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: open punten, praktijktests en wensen. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe de app in elkaar zit → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 31 december 2026 · gepubliceerd 5.8.1 · onderhoudskandidaat W70 in ontwikkeling · eerdere functionele roadmap afgesloten
+Bijgewerkt: 1 januari 2027 · gepubliceerd 5.8.1 · onderhoudskandidaat W70 in ontwikkeling · eerdere functionele roadmap afgesloten
 
 **Zo werkt deze lijst**
 - Elk punt heeft een vast nummer (W1, W2, …). Dat nummer verandert nooit, ook niet als er punten bij komen of af gaan. Volgende vrije nummer: W71.
@@ -155,7 +155,7 @@ Een plaatje van je verdeling en je rendement in procenten, zonder bedragen, om t
 
 **Besluit:** D92, issue #116, Governance-reservering A-CPT-ARCHIVE.
 
-**Status** — Correctieronde D93 op de ontwikkelbranch. [Bewijs en open poorten](docs/W70.md). Releaseacceptatie geblokkeerd.
+**Status** — D93 getest. Beoordeel R5 onafhankelijk en houd [R7](https://github.com/Gertjun/Cryptotracker/pull/118) apart tot afstemming van de testafhankelijkheden. [Bewijs en open poorten](docs/W70.md). Releaseacceptatie geblokkeerd.
 
 - [x] Versleutelde archivering in een afzonderlijk archiefpad.
 - [x] Controle van herstelbaarheid en externe archiefintegriteit.
