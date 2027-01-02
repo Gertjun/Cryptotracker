@@ -54,13 +54,13 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt 28 december 2026. **Gepubliceerd: v5.8.0** met PWA-Core v1.6.0 (PR #105).
+Bijgewerkt 2 januari 2027. **Gepubliceerd: v5.8.1** met PWA-Core v1.6.1 (PR #115).
 
-**Kandidaat v5.8.1, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.1 herstelt gegevensverlies bij een wachtwoordwijziging terwijl er nog een opslag loopt (D91). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk. Opnieuw koppelen is niet nodig; werk na publicatie wel alle apparaten bij.
+**Kandidaat v5.8.2, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.2 voorkomt dat een apparaat met volle opslag na heropenen nieuwere gegevens op GitHub overschrijft (D94). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk.
 
-- **Getest:** de nieuwe browsertest faalt met Core v1.6.0 en slaagt met v1.6.1. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
+- **Let op:** meldde een apparaat al "opslag vol" en is de app daarna gesloten, dan helpt de update daar niet. Synchroniseer dat apparaat niet. Zet het offline, open de app, maak zo nodig een back-up, wis de app op dat apparaat en koppel opnieuw. Andere apparaten hoef je niet opnieuw te koppelen; werk ze na publicatie wel allemaal bij.
+- **Getest:** de nieuwe browsertest faalt met Core v1.6.1 en slaagt met v1.6.2. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
 - **Nog niet getest:** echte iPhone, iPad en Windows, en synchroniseren tussen echte apparaten.
-- **Tot de update op een apparaat staat:** wijzig het wachtwoord alleen online en houd de app open tot de synchronisatie is geslaagd.
 
 De bewijzen van v5.8.0 staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md), oudere in de [CHANGELOG](CHANGELOG.md), resterende wensen in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
 

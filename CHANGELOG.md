@@ -2,6 +2,12 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.8.2 – 2 januari 2027
+- **Gegevensverlies hersteld bij volle opslag.** Paste een opgehaalde versie niet meer in de opslag van een apparaat en opende je de app daarna opnieuw, dan kon dat apparaat zijn oude stand over nieuwere gegevens op GitHub zetten. De app haalt de nieuwere gegevens nu opnieuw op. Blijft de opslag vol, dan blijft synchroniseren mislukken met een melding en verandert er niets op GitHub.
+- **Let op: de update helpt niet op een apparaat dat al "opslag vol" meldde en daarna is gesloten.** Synchroniseer dat apparaat niet, want dan kan het alsnog oude gegevens op GitHub zetten. Zet het eerst offline, open de app en maak zo nodig een back-up. Wis daarna de app op dat apparaat en koppel het opnieuw.
+- Officiële [PWA-Core v1.6.2](https://github.com/Gertjun/PWA-Core/releases/tag/v1.6.2), commit `bd18d3fd196cb6d489e1d54f151257113fffeb94`. Van de gedeelde bestanden wijzigt alleen `js/core/vault-factory.js`. Kluisformaat, gegevensschema, synchronisatiepad, passkeys en berekeningen blijven gelijk; andere apparaten hoef je niet opnieuw te koppelen.
+- Nieuwe browsertest `specs/core-full-storage.spec.mjs`. Niet uitgevoerd: controle op echte iPhone, iPad en Windows.
+
 ## 5.8.1 – 28 december 2026
 - **Gegevensverlies hersteld bij een wachtwoordwijziging.** Wijzigde je het Core-wachtwoord terwijl er nog een opslag liep, of na een mislukte opslag, dan kon de app oude gegevens over nieuwe heen zetten en dat toch als opgeslagen melden. De app bewaart nu altijd de nieuwste gegevens. Een opslag die tijdens de wijziging nog liep, kan ook het oude wachtwoord niet meer terugzetten.
 - Vergrendelen of een back-up herstellen tijdens een wachtwoordwijziging breekt die wijziging nu af met een melding; het oude wachtwoord blijft dan geldig.
