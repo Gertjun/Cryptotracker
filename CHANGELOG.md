@@ -2,6 +2,19 @@
 
 Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
+## 5.8.2 – 2 januari 2027
+- **Gegevensverlies hersteld bij volle opslag.** Paste een opgehaalde versie niet meer in de opslag van een apparaat en opende je de app daarna opnieuw, dan kon dat apparaat zijn oude stand over nieuwere gegevens op GitHub zetten. De app haalt de nieuwere gegevens nu opnieuw op. Blijft de opslag vol, dan blijft synchroniseren mislukken met een melding en verandert er niets op GitHub.
+- **Let op: de update helpt niet op een apparaat dat al een van deze meldingen gaf en daarna is gesloten:** "Opslag van revisie … is niet bevestigd" of "De opslag op dit apparaat is vol". Zo'n apparaat kan alsnog oude gegevens op GitHub zetten. Gebruik op zo'n apparaat **niet** de knop "Alle transacties wissen": die wist ook de transacties op je andere apparaten. Volg deze stappen:
+  1. Ontgrendel op dat apparaat geen enkele app met internet aan. Wis niets, ook geen sitegegevens, en zet geen back-up terug.
+  2. Zet een goed apparaat op vliegtuigstand (ook wifi uit), open Cryptotracker, noteer het aantal transacties en de laatste transactie en maak een export. Laat het offline.
+  3. Op de computer: zet internet uit, sluit de apps en blokkeer in het oude Chrome-profiel JavaScript voor `https://gertjun.github.io` (Site-instellingen). Laat dat profiel verder met rust.
+  4. Zet internet aan, maak een nieuw Chrome-profiel zonder Google-account en koppel daar met handmatig ingevoerde gegevens. Vergelijk met stap 2.
+  5. Gelijk: gebruik voortaan het nieuwe profiel; het goede apparaat mag online. Minder of ouder: stop, voer niets in en laat het goede apparaat offline.
+
+  Op iPhone en iPad is deze route niet beproefd: laat de app daar dicht. De route is beproefd in Chromium met verzonnen gegevens en een nagebootste GitHub, niet op een echte Windows-pc. Wat alleen op het getroffen apparaat was ingevoerd, blijft in het oude profiel bewaard.
+- Officiële [PWA-Core v1.6.2](https://github.com/Gertjun/PWA-Core/releases/tag/v1.6.2), commit `bd18d3fd196cb6d489e1d54f151257113fffeb94`. Van de gedeelde bestanden wijzigt alleen `js/core/vault-factory.js`. Kluisformaat, gegevensschema, synchronisatiepad, passkeys en berekeningen blijven gelijk; andere apparaten hoef je niet opnieuw te koppelen.
+- Nieuwe browsertest `specs/core-full-storage.spec.mjs`. Niet uitgevoerd: controle op echte iPhone, iPad en Windows.
+
 ## 5.8.1 – 28 december 2026
 - **Gegevensverlies hersteld bij een wachtwoordwijziging.** Wijzigde je het Core-wachtwoord terwijl er nog een opslag liep, of na een mislukte opslag, dan kon de app oude gegevens over nieuwe heen zetten en dat toch als opgeslagen melden. De app bewaart nu altijd de nieuwste gegevens. Een opslag die tijdens de wijziging nog liep, kan ook het oude wachtwoord niet meer terugzetten.
 - Vergrendelen of een back-up herstellen tijdens een wachtwoordwijziging breekt die wijziging nu af met een melding; het oude wachtwoord blijft dan geldig.

@@ -525,3 +525,9 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 - **Besluit:** neem de officiële onderhoudsversie v1.6.1 over in een eigen distributie-PR. De opdrachtgever koos op 28 december 2026 voor voorbereiding; merge en publicatie vragen apart akkoord.
 - **Waarom:** in v1.6.0 kan een wachtwoordwijziging tijdens een lopende opslag nieuwe gegevens met oude overschrijven. De onderhoudsversie wijzigt alleen `js/core/vault-factory.js`.
 - **Niet gekozen:** overstap naar de nieuwste Core-reeks, omdat die meer wijzigt dan deze reparatie; een lokale aanpassing van het Core-bestand. D85 en D88 blijven gelden.
+
+### D94 – Spoedreparatie volle opslag via PWA-Core v1.6.2 (2 januari 2027, v5.8.2 kandidaat)
+- **Besluit:** neem de officiële onderhoudsversie v1.6.2 over in een eigen distributie-PR. De opdrachtgever koos op 2 januari 2027 voor voorbereiding; merge en publicatie vragen apart akkoord. D92 en D93 zijn in gebruik in PR #119.
+- **Waarom:** in v1.6.1 kan een apparaat met volle opslag na heropenen zijn oude stand over nieuwere gegevens op GitHub zetten. De onderhoudsversie wijzigt alleen `js/core/vault-factory.js`.
+- **Grens:** een apparaat waarop het ophalen al met de oude versie mislukte en dat daarna is gesloten, is niet te herkennen. Herstel zonder iets te wissen: het oude browserprofiel blokkeren en bewaren, in een nieuw profiel opnieuw koppelen en vergelijken met een goed apparaat (stappen in de CHANGELOG). Niet met "Alle transacties wissen", want dat verwijdert ook op de andere apparaten. Ook geen sitegegevens wissen: dat raakt de oude kluis (D59) en alle andere apps in die browser.
+- **Niet gekozen:** overstap naar Core v1.14.0, omdat die meer wijzigt dan deze reparatie; een lokale aanpassing van het Core-bestand; meenemen van de archivering uit PR #119. D85 en D88 blijven gelden.

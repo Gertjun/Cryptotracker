@@ -54,13 +54,13 @@ Werkafspraken voor Claude: [`CLAUDE.md`](CLAUDE.md). Testen: [`tests/README.md`]
 
 ## Stand
 
-Bijgewerkt 28 december 2026. **Gepubliceerd: v5.8.0** met PWA-Core v1.6.0 (PR #105).
+Bijgewerkt 2 januari 2027. **Gepubliceerd: v5.8.1** met PWA-Core v1.6.1 (PR #115).
 
-**Kandidaat v5.8.1, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.1 herstelt gegevensverlies bij een wachtwoordwijziging terwijl er nog een opslag loopt (D91). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk. Opnieuw koppelen is niet nodig; werk na publicatie wel alle apparaten bij.
+**Kandidaat v5.8.2, nog niet gemerged of gepubliceerd:** PWA-Core v1.6.2 voorkomt dat een apparaat met volle opslag na heropenen nieuwere gegevens op GitHub overschrijft (D94). Gegevensschema, kluisformaat, synchronisatiepad, passkeys en berekeningen blijven gelijk.
 
-- **Getest:** de nieuwe browsertest faalt met Core v1.6.0 en slaagt met v1.6.1. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
+- **Let op:** gaf een apparaat al de melding "Opslag van revisie … is niet bevestigd" of "De opslag op dit apparaat is vol" en is de app daarna gesloten, dan helpt de update daar niet. Open de app daar niet met internet aan. Gebruik op zo'n apparaat **niet** de knop "Alle transacties wissen": die wist ook de transacties op je andere apparaten. Wis ook geen sitegegevens in de browser. Volg de herstelstappen bij 5.8.2 in de [CHANGELOG](CHANGELOG.md). Andere apparaten hoef je niet opnieuw te koppelen; werk ze na publicatie wel allemaal bij.
+- **Getest:** de nieuwe browsertest faalt met Core v1.6.1 en slaagt met v1.6.2. De volledige testuitslag van de kandidaat staat bij de checks van de PR.
 - **Nog niet getest:** echte iPhone, iPad en Windows, en synchroniseren tussen echte apparaten.
-- **Tot de update op een apparaat staat:** wijzig het wachtwoord alleen online en houd de app open tot de synchronisatie is geslaagd.
 
 De bewijzen van v5.8.0 staan in [PWA-FASE-8.md](docs/PWA-FASE-8.md), oudere in de [CHANGELOG](CHANGELOG.md), resterende wensen in de [ROADMAP](ROADMAP.md). De functionele ontwikkeling blijft afgesloten (D88).
 
