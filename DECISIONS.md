@@ -529,5 +529,5 @@ Verfijnt D75. Tijdens ontwikkeling gerichte syntax-, unit- en functietests op co
 ### D94 – Spoedreparatie volle opslag via PWA-Core v1.6.2 (2 januari 2027, v5.8.2 kandidaat)
 - **Besluit:** neem de officiële onderhoudsversie v1.6.2 over in een eigen distributie-PR. De opdrachtgever koos op 2 januari 2027 voor voorbereiding; merge en publicatie vragen apart akkoord. D92 en D93 zijn in gebruik in PR #119.
 - **Waarom:** in v1.6.1 kan een apparaat met volle opslag na heropenen zijn oude stand over nieuwere gegevens op GitHub zetten. De onderhoudsversie wijzigt alleen `js/core/vault-factory.js`.
-- **Grens:** een apparaat waarop het ophalen al met de oude versie mislukte en dat daarna is gesloten, is niet te herkennen. Dat apparaat moet offline worden gewist en opnieuw gekoppeld.
+- **Grens:** een apparaat waarop het ophalen al met de oude versie mislukte en dat daarna is gesloten, is niet te herkennen. Herstel: offline exporteren, de sitegegevens in de browser wissen, opnieuw koppelen en zo nodig de export importeren (stappen in de CHANGELOG). Niet met "Alle transacties wissen", want dat verwijdert ook op de andere apparaten.
 - **Niet gekozen:** overstap naar Core v1.14.0, omdat die meer wijzigt dan deze reparatie; een lokale aanpassing van het Core-bestand; meenemen van de archivering uit PR #119. D85 en D88 blijven gelden.

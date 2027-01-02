@@ -4,7 +4,12 @@ Alle noemenswaardige wijzigingen aan de app. De nieuwste versie staat bovenaan.
 
 ## 5.8.2 – 2 januari 2027
 - **Gegevensverlies hersteld bij volle opslag.** Paste een opgehaalde versie niet meer in de opslag van een apparaat en opende je de app daarna opnieuw, dan kon dat apparaat zijn oude stand over nieuwere gegevens op GitHub zetten. De app haalt de nieuwere gegevens nu opnieuw op. Blijft de opslag vol, dan blijft synchroniseren mislukken met een melding en verandert er niets op GitHub.
-- **Let op: de update helpt niet op een apparaat dat al "opslag vol" meldde en daarna is gesloten.** Synchroniseer dat apparaat niet, want dan kan het alsnog oude gegevens op GitHub zetten. Zet het eerst offline, open de app en maak zo nodig een back-up. Wis daarna de app op dat apparaat en koppel het opnieuw.
+- **Let op: de update helpt niet op een apparaat dat al een van deze meldingen gaf en daarna is gesloten:** "Opslag van revisie … is niet bevestigd" of "De opslag op dit apparaat is vol". Zo'n apparaat kan alsnog oude gegevens op GitHub zetten. Gebruik op zo'n apparaat **niet** de knop "Alle transacties wissen": die wist ook de transacties op je andere apparaten. Volg deze stappen:
+  1. Zorg dat je het wachtwoord en de koppelgegevens bij de hand hebt. Synchroniseer eerst je andere apps in dezelfde browser en open Cryptotracker daarbij niet. Gaf een andere app ook zo'n melding, stop dan en synchroniseer die app niet. Zet daarna internet uit, vóór je Cryptotracker ontgrendelt, want de app synchroniseert daarna vanzelf.
+  2. Open de app en kies **Instellingen**, **Gegevens**, **Exporteren**. Dat bestand is niet versleuteld; bewaar het veilig.
+  3. Sluit de app en wis in de browser de sitegegevens van `gertjun.github.io`. Daarmee wis je de gegevens van al je apps in die browser.
+  4. Zet internet aan en koppel Cryptotracker opnieuw. Koppel daarna ook de andere apps opnieuw.
+  5. Ontbreekt er nog iets, importeer dan het bestand uit stap 2. Importeren voegt samen.
 - Officiële [PWA-Core v1.6.2](https://github.com/Gertjun/PWA-Core/releases/tag/v1.6.2), commit `bd18d3fd196cb6d489e1d54f151257113fffeb94`. Van de gedeelde bestanden wijzigt alleen `js/core/vault-factory.js`. Kluisformaat, gegevensschema, synchronisatiepad, passkeys en berekeningen blijven gelijk; andere apparaten hoef je niet opnieuw te koppelen.
 - Nieuwe browsertest `specs/core-full-storage.spec.mjs`. Niet uitgevoerd: controle op echte iPhone, iPad en Windows.
 
